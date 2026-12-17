@@ -31,6 +31,7 @@ useHead({
             <NuxtLink :to="`${prefix}/tools/json`" class="hover:underline">JSON</NuxtLink>
             <NuxtLink :to="`${prefix}/tools/csv`" class="hover:underline">CSV</NuxtLink>
             <NuxtLink :to="`${prefix}/merge`" class="hover:underline">{{ t('merge') }}</NuxtLink>
+            <NuxtLink :to="`${prefix}/desktop/sync`" class="hover:underline">{{ t('desktop') }}</NuxtLink>
             <NuxtLink :to="`${prefix}/tools/github-diff`" class="hover:underline">{{ t('githubDiff') }}</NuxtLink>
             <NuxtLink :to="`${prefix}/team`" class="hover:underline">{{ t('team') }}</NuxtLink>
             <NuxtLink :to="`${prefix}/account`" class="hover:underline">{{ t('account') }}</NuxtLink>

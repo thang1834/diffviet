@@ -1,0 +1,110 @@
+name: Desktop (Tauri)
+
+# Feature 65: build the real Tauri GUI + unsigned installers, separate
+# from the main CI so web/server jobs stay light. Signing/notarization
+# and publishing are a release gate (docs/06-operations-customers/
+# app-release-rules.md section 4) and are deliberately NOT done here:
+# artifacts are unsigned, kept 14 days, and named accordingly.
+#
+# Identifier: tauri.conf.json carries the placeholder
+# `vn.diffviet.desktop`. Set the repository variable
+# DIFFVIET_DESKTOP_IDENTIFIER to override it at build time
+# (`tauri build --config '{"identifier": "..."}'`) without editing the
+# config; confirm the official identifier before any release, because
+# changing it later breaks update continuity.
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "apps/desktop/**"
+      - "apps/web/**"
+      - "crates/diffviet-core/**"
+      - "packages/**"
+      - "package.json"
+      - "package-lock.json"
+      - ".github/workflows/desktop.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: desktop-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+  DIFFVIET_DESKTOP_IDENTIFIER: ${{ vars.DIFFVIET_DESKTOP_IDENTIFIER }}
+
+jobs:
+  build:
+    name: Build desktop (${{ matrix.name }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # Pinned 22.04: known-good webkit2gtk-4.1 for Tauri 2.
+          - name: linux-x64
+            os: ubuntu-22.04
+            bundles: deb,appimage
+          - name: windows-x64
+            os: windows-latest
+            bundles: nsis,msi
+          # macos-latest is Apple Silicon; Intel (macos-13) is being
+          # retired by GitHub, so no x64 mac build until demand shows.
+          - name: macos-arm64
+            os: macos-latest
+            bundles: dmg,app
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+      - name: Cài Rust stable
+        uses: dtolnay/rust-toolchain@stable
+      - name: Cache cargo desktop
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: apps/desktop/src-tauri
+          key: ${{ matrix.name }}
+      - name: Cài thư viện hệ thống Linux (webkit2gtk/gtk)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            libwebkit2gtk-4.1-dev \
+            libgtk-3-dev \
+            libayatana-appindicator3-dev \
+            librsvg2-dev \
+            libxdo-dev \
+            libssl-dev \
+            build-essential \
+            curl wget file patchelf
+      - name: Cài dependencies web (npm ci) và Tauri CLI
+        shell: bash
+        run: |
+          npm ci --no-audit --no-fund
+          npm install --prefix apps/desktop --no-audit --no-fund
+      - name: Test desktop commands headless (không GUI)
+        run: cargo test --manifest-path apps/desktop/src-tauri/Cargo.toml --no-default-features
+      - name: Build Tauri (frontend generate + bundle, unsigned)
+        shell: bash
+        run: |
+          cd apps/desktop
+          args=(--bundles "${{ matrix.bundles }}")
+          if [ -n "$DIFFVIET_DESKTOP_IDENTIFIER" ]; then
+            echo "Identifier override: $DIFFVIET_DESKTOP_IDENTIFIER"
+            args+=(--config "{\"identifier\":\"$DIFFVIET_DESKTOP_IDENTIFIER\"}")
+          fi
+          npm run tauri -- build "${args[@]}"
+      - name: Upload installer artifact (unsigned)
+        uses: actions/upload-artifact@v4
+        with:
+          name: diffviet-desktop-${{ matrix.name }}-unsigned
+          path: apps/desktop/src-tauri/target/release/bundle/**/*
+          if-no-files-found: error
+          retention-days: 14

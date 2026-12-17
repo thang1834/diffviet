@@ -1,1 +1,42 @@
-{"$schema":"https://schema.tauri.app/config/2","app":{"security":{"csp":"default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; script-src 'self'"},"windows":[{"height":800,"label":"main","minHeight":560,"minWidth":800,"title":"DiffViet","width":1280}]},"build":{"beforeBuildCommand":"npm --prefix ../../web run generate","beforeDevCommand":"npm --prefix ../../web run dev","devUrl":"http://localhost:3000","frontendDist":"../../web/.output/public"},"bundle":{"active":true,"icon":["icons/32x32.png","icons/128x128.png","icons/128x128@2x.png","icons/icon.png"],"targets":"all"},"identifier":"vn.diffviet.desktop","productName":"DiffViet","version":"1.0.0"}
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "DiffViet",
+  "version": "1.0.0",
+  "identifier": "vn.diffviet.desktop",
+  "build": {
+    "beforeDevCommand": "npm --prefix ../../web run dev",
+    "devUrl": "http://localhost:3000",
+    "beforeBuildCommand": "npm --prefix ../../web run generate",
+    "frontendDist": "../../web/.output/public"
+  },
+  "app": {
+    "withGlobalTauri": true,
+    "windows": [
+      {
+        "label": "main",
+        "title": "DiffViet",
+        "width": 1280,
+        "height": 800,
+        "minWidth": 800,
+        "minHeight": 560
+      }
+    ],
+    "security": {
+      "csp": "default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' ipc: http://ipc.localhost; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'"
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": "all",
+    "icon": [
+      "icons/32x32.png",
+      "icons/128x128.png",
+      "icons/128x128@2x.png",
+      "icons/icon.icns",
+      "icons/icon.ico"
+    ],
+    "category": "DeveloperTool",
+    "shortDescription": "DiffViet — so sánh diff offline",
+    "longDescription": "DiffViet desktop: so sánh text/code/thư mục, đồng bộ hai chiều có backup, diff file rất lớn dạng stream và merge 3 chiều. Xử lý 100% trên máy, không gửi nội dung lên máy chủ."
+  }
+}

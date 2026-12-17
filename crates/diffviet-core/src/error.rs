@@ -17,6 +17,9 @@ pub enum CoreError {
     NotUtf8 { path: PathBuf },
     /// Caller passed something structurally invalid (e.g. file vs folder).
     InvalidInput(String),
+    /// The caller cancelled a long-running operation (feature 67 large
+    /// file streaming checks a shared flag between chunks).
+    Cancelled,
 }
 
 impl CoreError {
@@ -45,6 +48,7 @@ impl fmt::Display for CoreError {
                 write!(f, "{} is not valid UTF-8 text", path.display())
             }
             CoreError::InvalidInput(msg) => write!(f, "{msg}"),
+            CoreError::Cancelled => write!(f, "operation cancelled by user"),
         }
     }
 }
