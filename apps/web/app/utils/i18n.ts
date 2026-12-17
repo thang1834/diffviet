@@ -74,6 +74,10 @@ export const messages = {
     home: 'Trang chủ',
     account: 'Tài khoản',
     shareLink: 'Tạo link chia sẻ (mã hoá)',
+    team: 'Team',
+    merge: 'Merge 3 chiều',
+    admin: 'Quản trị',
+    githubDiff: 'Diff từ GitHub/URL',
   },
   en: {
     tagline: 'Multi-format diff — processed 100% in your browser',
@@ -146,6 +150,10 @@ export const messages = {
     home: 'Home',
     account: 'Account',
     shareLink: 'Create share link (encrypted)',
+    team: 'Team',
+    merge: '3-way merge',
+    admin: 'Admin',
+    githubDiff: 'GitHub/URL diff',
   },
 } as const
 

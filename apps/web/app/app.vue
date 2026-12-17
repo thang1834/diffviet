@@ -22,6 +22,9 @@ const otherLocalePath = computed(() => {
             <NuxtLink :to="`${prefix}/tools/code`" class="hover:underline">Code</NuxtLink>
             <NuxtLink :to="`${prefix}/tools/json`" class="hover:underline">JSON</NuxtLink>
             <NuxtLink :to="`${prefix}/tools/csv`" class="hover:underline">CSV</NuxtLink>
+            <NuxtLink :to="`${prefix}/merge`" class="hover:underline">{{ t('merge') }}</NuxtLink>
+            <NuxtLink :to="`${prefix}/tools/github-diff`" class="hover:underline">{{ t('githubDiff') }}</NuxtLink>
+            <NuxtLink :to="`${prefix}/team`" class="hover:underline">{{ t('team') }}</NuxtLink>
             <NuxtLink :to="`${prefix}/account`" class="hover:underline">{{ t('account') }}</NuxtLink>
             <NuxtLink :to="`${prefix}/about`" class="hover:underline">{{ t('about') }}</NuxtLink>
             <NuxtLink :to="`${prefix}/privacy`" class="hover:underline">{{ t('privacy') }}</NuxtLink>

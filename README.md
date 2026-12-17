@@ -6,17 +6,21 @@ tại trình duyệt của người dùng** (kể cả DOCX/XLSX/PDF/ảnh), kh�
 khoản để so sánh, có ignore dấu tiếng Việt, share link mã hoá phía client
 kèm hết hạn, và desktop offline ở giai đoạn sau.
 
-> **Trạng thái hiện tại (17/12/2026): GĐ0+GĐ1+GĐ2 client-side đã có;
-> GĐ3 (tính năng 41–52) đang triển khai** — backend Rust Axum
-> `apps/server` (tài khoản, share/lịch sử mã hoá, billing mock) và
-> web UI account/share nối API. **Chưa deploy production.**
+> **Trạng thái hiện tại (17/12/2026): GĐ0–GĐ4 đã triển khai** —
+> client-side diff/định dạng, backend Rust Axum `apps/server`
+> (tài khoản, share/lịch sử mã hoá, billing mock, team/API key/API
+> diff/webhook/admin), merge 3-way, tích hợp GitHub/URL chống SSRF.
+> **Chưa deploy production.** GĐ5 vẫn là thiết kế đích.
 > Tên DiffViet và repo `thang1834/diffviet` (private) đã được Walter chốt.
 > Web Nuxt 4 + Nuxt UI v4 prerender trang công cụ SEO, diff chạy 100%
 > client-side trong Web Worker (jsdiff), PWA offline; không cần tài
-> khoản để so sánh. Phiên bản **1.0.0**. GĐ4–GĐ5 vẫn là thiết kế
-> đích trong docs/catalog.
+> khoản để so sánh. Phiên bản **1.0.0**.
 >
-> Giới hạn GĐ3 chưa kiểm chứng: OAuth Google/GitHub (43) là khung
+> Giới hạn chưa kiểm chứng: SSO OIDC (61) là khung discovery/code
+> exchange, chưa verify chữ ký id_token nên không cấp phiên, SAML
+> chưa làm; API diff file (56) hỗ trợ text/csv/json/docx/xlsx/pdf
+> text-layer/ảnh PPM-PGM-RGBA, định dạng khác trả lỗi rõ ràng;
+> OAuth Google/GitHub (43) là khung
 > tắt khi thiếu credential; email xác thực/đặt lại mật khẩu đi qua
 > dev outbox (email thật chưa tích hợp); billing (49/50) chỉ mock
 > khung — **giá, nhà cung cấp thanh toán, domain và license chưa

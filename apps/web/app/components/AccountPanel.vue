@@ -91,6 +91,8 @@ const L = computed(() => locale.value === 'vi' ? {
   noReceipts: 'Chưa có biên nhận nào.', subscription: 'Đăng ký hiện tại',
   billingDone: 'Đã ghi nhận thao tác mock.',
   refresh: 'Tải lại',
+  teamLink: 'Team & API key', mergeLink: 'Merge 3 chiều', adminLink: 'Quản trị', githubLink: 'Diff từ GitHub/URL',
+  oidcLogin: 'Đăng nhập SSO (OIDC)', oidcIssuer: 'Nhà cung cấp SSO',
 } : {
   title: 'Account',
   intro: 'An account is optional: the free diff runs 100% in your browser, needs no sign-in, and is never blocked when the server is off.',
@@ -146,6 +148,8 @@ const L = computed(() => locale.value === 'vi' ? {
   noReceipts: 'No receipts yet.', subscription: 'Current subscription',
   billingDone: 'Mock action recorded.',
   refresh: 'Reload',
+  teamLink: 'Team & API keys', mergeLink: '3-way merge', adminLink: 'Admin', githubLink: 'GitHub/URL diff',
+  oidcLogin: 'SSO sign-in (OIDC)', oidcIssuer: 'SSO provider',
 })
 
 // --- auth forms -----------------------------------------------------------
@@ -497,8 +501,19 @@ async function loadAll() {
   }))
 }
 
+// OIDC SSO (phase 4): status is public; start is a plain server link.
+const oidc = ref<{ enabled: boolean, issuer?: string } | null>(null)
+const oidcStartUrl = computed(() => `${api.baseUrl}/api/v1/auth/oidc/start`)
+
+async function loadOidcStatus() {
+  if (!api.enabled.value) return
+  const status = await api.request<{ enabled?: boolean, oidcEnabled?: boolean, issuer?: string }>('/auth/oidc/status').catch(() => null)
+  oidc.value = status ? { enabled: !!(status.enabled ?? status.oidcEnabled), issuer: status.issuer } : null
+}
+
 onMounted(async () => {
   await acct.ensureLoaded()
+  void loadOidcStatus()
   if (state.value.status === 'authed') await loadAll()
 })
 </script>
@@ -508,6 +523,12 @@ onMounted(async () => {
     <div>
       <h1 class="text-2xl font-bold">{{ L.title }}</h1>
       <p class="mt-1 text-sm text-neutral-600 dark:text-neutral-300">{{ L.intro }}</p>
+      <p class="mt-2 flex flex-wrap gap-3 text-sm">
+        <NuxtLink :to="`${prefix}/team`" class="underline">{{ L.teamLink }}</NuxtLink>
+        <NuxtLink :to="`${prefix}/merge`" class="underline">{{ L.mergeLink }}</NuxtLink>
+        <NuxtLink :to="`${prefix}/tools/github-diff`" class="underline">{{ L.githubLink }}</NuxtLink>
+        <NuxtLink :to="`${prefix}/admin`" class="underline">{{ L.adminLink }}</NuxtLink>
+      </p>
     </div>
 
     <p v-if="!api.enabled.value" role="status" class="rounded-md bg-amber-50 p-3 text-amber-900 dark:bg-amber-950 dark:text-amber-100">
@@ -526,7 +547,9 @@ onMounted(async () => {
         <div class="flex gap-2">
           <UButton size="sm" variant="soft" :to="acct.oauthStartUrl('google')" external>Google</UButton>
           <UButton size="sm" variant="soft" :to="acct.oauthStartUrl('github')" external>GitHub</UButton>
+          <UButton v-if="oidc?.enabled" size="sm" variant="soft" :to="oidcStartUrl" external>{{ L.oidcLogin }}</UButton>
         </div>
+        <p v-if="oidc?.enabled && oidc.issuer" class="break-all text-xs text-neutral-500">{{ L.oidcIssuer }}: {{ oidc.issuer }}</p>
         <p class="text-xs text-neutral-500">{{ L.oauthNote }}</p>
         <p class="text-sm text-neutral-500">{{ L.orEmail }}</p>
       </div>

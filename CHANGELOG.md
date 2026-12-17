@@ -9,7 +9,27 @@ dụng nên các mục dưới đây ghi thay đổi tài liệu và quyết đ�
 
 ## [Unreleased]
 
-### Added
+### Added (GĐ4)
+
+- GĐ4 (tính năng 53–64), **chưa deploy**: workspace team + vai trò
+  owner/admin/member/viewer + mời qua token hash/hết hạn (mail dev
+  outbox), quyền share trong team (view/comment/edit, thu hồi,
+  share thuộc workspace, kiểm quyền mọi endpoint share/comment);
+  API key hash/prefix/scope/thu hồi + API diff text/JSON và file
+  (csv/docx/xlsx/pdf text-layer/ảnh PPM-PGM-RGBA; định dạng chưa
+  port trả lỗi rõ ràng — 56 một phần), quota credit theo gói giả
+  định, nội dung API không lưu; webhook HMAC-SHA256 + retry 3 lần
+  + log giao hàng không nội dung; merge 3-way diff-core + UI chọn
+  từng xung đột; GitHub diff tại client (token chỉ sessionStorage);
+  so file từ URL qua proxy chống SSRF; profile so sánh team +
+  version conflict; báo cáo usage team/API + cảnh báo quota; quản
+  trị nền tảng quota/khoá tài khoản/audit log. SSO OIDC (61) là
+  khung discovery/authorize/code-exchange/JWKS, chưa verify chữ ký
+  id_token nên không cấp phiên; SAML chưa làm. Migration
+  `0002_phase4.sql` (không sửa migration cũ). Giá/payment/domain/
+  license vẫn chưa chốt.
+
+### Added (GĐ3)
 
 - GĐ3 (tính năng 41–52) đang triển khai, **chưa deploy**: backend
   Rust Axum `apps/server` modular monolith — kho in-memory cho

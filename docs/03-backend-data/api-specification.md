@@ -1,7 +1,7 @@
 # Đặc tả API — DiffViet
 
-> Trạng thái GĐ3 (17/12/2026): backend Rust Axum `apps/server` đang
-> được triển khai cho tính năng 41–52 — kho in-memory cho dev/test,
+> Trạng thái GĐ4 (17/12/2026): backend Rust Axum `apps/server` đã
+> triển khai tính năng 41–64 (56/61 một phần/khung) — kho in-memory cho dev/test,
 > PostgreSQL + sqlx khi đặt `DATABASE_URL`. Chưa deploy production;
 > OAuth (43) là khung tắt khi thiếu credential, billing (49/50) chỉ
 > mock khung vì giá/nhà cung cấp chưa chốt, email thật chưa tích hợp
@@ -183,64 +183,152 @@ chứng. Tính năng 49/50 ở trạng thái khung/Refs.
 | 42 | GET | `/api/v1/dev/outbox` | GĐ3 | dev | Hộp thư dev: token xác thực/đặt lại mật khẩu; chỉ dev/test, tắt ở production |
 | 43 | POST | `/api/v1/admin/cleanup-expired` | GĐ3 | platform-admin | Dọn share hết hạn/vượt lượt xem; cần `ADMIN_CLEANUP_TOKEN`, trống là tắt |
 
-## 5. GĐ4: team, API công khai, webhook, GitHub, admin (+16)
+## 5. GĐ4: team, API công khai, webhook, GitHub, admin (+39)
 
-### 5.1 Team/workspace và thành viên (6)
+Trạng thái triển khai 17/12/2026: các endpoint dưới đây đã có trong
+`apps/server` (migration `0002_phase4.sql`), trừ ghi chú khung ở
+OIDC/GitHub. RBAC kiểm mọi endpoint team/admin/API key; quota/credit
+là giả định chưa chốt, cấu hình qua `.env.example`.
+
+### 5.1 Team/workspace, thành viên, mời (10) — tính năng 53
+
+Vai trò `owner`/`admin`/`member`/`viewer`. Mời bằng email: token
+chỉ lưu hash, hết hạn 7 ngày, gửi qua mail adapter (dev outbox ở
+dev, token chỉ hiện trong response khi `APP_ENV=development`).
+Không gỡ/hạ owner cuối cùng.
 
 | # | Method | Path | Giai đoạn | Vai trò | Mô tả |
 |---|---|---|---|---|---|
-| 44 | POST | `/api/v1/teams` | GĐ4 | user | Tạo workspace team |
-| 45 | GET | `/api/v1/teams/{teamId}` | GĐ4 | user | Xem workspace và vai trò của mình |
-| 46 | PATCH | `/api/v1/teams/{teamId}` | GĐ4 | team-admin | Đổi tên/cài đặt workspace |
-| 47 | POST | `/api/v1/teams/{teamId}/members` | GĐ4 | team-admin | Mời thành viên bằng email |
-| 48 | PATCH | `/api/v1/teams/{teamId}/members/{memberId}` | GĐ4 | team-admin | Đổi vai trò thành viên |
-| 49 | DELETE | `/api/v1/teams/{teamId}/members/{memberId}` | GĐ4 | team-admin | Gỡ thành viên khỏi workspace |
+| 44 | POST | `/api/v1/teams` | GĐ4 | user | Tạo workspace team (người tạo là owner) |
+| 45 | GET | `/api/v1/teams` | GĐ4 | user | Liệt kê team của mình + vai trò |
+| 46 | GET | `/api/v1/teams/{teamId}` | GĐ4 | viewer+ | Xem workspace và vai trò của mình |
+| 47 | PATCH | `/api/v1/teams/{teamId}` | GĐ4 | team-admin | Đổi tên workspace |
+| 48 | GET | `/api/v1/teams/{teamId}/members` | GĐ4 | viewer+ | Thành viên + lời mời đang chờ |
+| 49 | POST | `/api/v1/teams/{teamId}/invitations` | GĐ4 | team-admin | Mời thành viên bằng email + vai trò |
+| 50 | POST | `/api/v1/teams/invitations/accept` | GĐ4 | user | Chấp nhận mời bằng token (đúng email tài khoản) |
+| 51 | PATCH | `/api/v1/teams/{teamId}/members/{accountId}` | GĐ4 | team-admin | Đổi vai trò thành viên |
+| 52 | DELETE | `/api/v1/teams/{teamId}/members/{accountId}` | GĐ4 | team-admin | Gỡ thành viên khỏi workspace |
+| 53 | GET | `/api/v1/teams/{teamId}/shares` | GĐ4 | viewer+ | Share thuộc workspace (metadata) |
 
-### 5.2 API key và API diff công khai (4)
+### 5.2 Quyền share trong team (3) — tính năng 54
+
+Share có `workspaceId` + `visibility=link|team` (tạo/sửa share ở
+mục 4.3). Share `team`: chỉ thành viên/grantee có quyền đủ mức
+(`view`/`comment`/`edit`) mới đọc/bình luận/sửa được, kể cả khi có
+link; grant theo tài khoản hoặc theo vai trò, thu hồi được.
+
+| # | Method | Path | Giai đoạn | Vai trò | Mô tả |
+|---|---|---|---|---|---|
+| 54 | POST | `/api/v1/teams/{teamId}/share-grants` | GĐ4 | member+/chủ share | Cấp quyền view/comment/edit cho tài khoản/vai trò |
+| 55 | GET | `/api/v1/teams/{teamId}/share-grants` | GĐ4 | viewer+ | Liệt kê grant của team |
+| 56 | DELETE | `/api/v1/teams/{teamId}/share-grants/{grantId}` | GĐ4 | chủ share/team-admin | Thu hồi quyền |
+
+### 5.3 API key và API diff công khai (5) — tính năng 55/56
 
 API diff công khai là nơi duy nhất nội dung diff được gửi lên máy
-chủ để tính, do người gọi chủ động dùng API key. Nội dung không
-được lưu lại sau khi trả kết quả, trừ nhật ký vận hành không chứa
-nội dung.
+chủ để tính, do người gọi chủ động dùng API key — khác hẳn luồng
+web 100% client-side. Nội dung xử lý trong bộ nhớ, **không lưu**,
+không log; chỉ ghi usage record (loại, byte, credit). API key chỉ
+lưu hash, hiện secret một lần, prefix hiển thị, scope
+`diff:text|diff:json|diff:file|url:fetch`, thu hồi được, rate-limit
+theo key, quota credit tháng theo gói giả định (file tính ×5).
+
+Ví dụ:
+
+```bash
+curl -X POST "$API/api/v1/diff" \
+  -H "X-Api-Key: dvk_..." -H "Content-Type: application/json" \
+  -d '{"left":"a\nb","right":"a\nc","format":"text"}'
+curl -X POST "$API/api/v1/diff/files" \
+  -H "X-Api-Key: dvk_..." -H "Content-Type: application/json" \
+  -d '{"leftBase64":"...","rightBase64":"...","format":"xlsx"}'
+```
+
+Định dạng file phía server: text, csv, json, docx (đoạn văn),
+xlsx (ô theo sheet, shared strings), pdf (text layer, không OCR),
+ảnh PPM/PGM/RGBA thô. PNG/JPEG/PPTX/định dạng khác trả
+`422 format_unsupported_server` rõ ràng — phần này của 56 là một
+phần, dùng web client cho định dạng còn lại.
 
 | # | Method | Path | Giai đoạn | Vai trò | Mô tả |
 |---|---|---|---|---|---|
-| 50 | POST | `/api/v1/api-keys` | GĐ4 | user/team-admin | Tạo API key (chỉ hiển thị một lần) |
-| 51 | GET | `/api/v1/api-keys` | GĐ4 | user/team-admin | Liệt kê API key (metadata, không lộ khoá) |
-| 52 | DELETE | `/api/v1/api-keys/{keyId}` | GĐ4 | user/team-admin | Thu hồi API key |
-| 53 | POST | `/api/v1/diff` | GĐ4 | api-key | Tính diff text/JSON qua API, tính quota theo kích thước |
+| 57 | POST | `/api/v1/api-keys` | GĐ4 | user/team-admin | Tạo API key (secret hiện một lần) |
+| 58 | GET | `/api/v1/api-keys` | GĐ4 | user | Liệt kê API key của mình (metadata) |
+| 59 | DELETE | `/api/v1/api-keys/{keyId}` | GĐ4 | chủ key/team-admin | Thu hồi API key |
+| 82 | POST | `/api/v1/diff` | GĐ4 | api-key | Diff text/JSON qua API, tính credit theo byte |
+| 83 | POST | `/api/v1/diff/files` | GĐ4 | api-key | Diff file base64 (định dạng trên), credit ×5 |
 
-### 5.3 Webhook đi (2)
+### 5.4 Webhook đi (5) — tính năng 57
 
-| # | Method | Path | Giai đoạn | Vai trò | Mô tả |
-|---|---|---|---|---|---|
-| 54 | POST | `/api/v1/webhooks` | GĐ4 | team-admin | Đăng ký webhook nhận sự kiện team/share |
-| 55 | DELETE | `/api/v1/webhooks/{webhookId}` | GĐ4 | team-admin | Huỷ đăng ký webhook |
-
-### 5.4 Tích hợp GitHub (2)
-
-| # | Method | Path | Giai đoạn | Vai trò | Mô tả |
-|---|---|---|---|---|---|
-| 56 | POST | `/api/v1/integrations/github/connect` | GĐ4 | user/team-admin | Kết nối tài khoản/tổ chức GitHub qua OAuth |
-| 57 | DELETE | `/api/v1/integrations/github` | GĐ4 | user/team-admin | Ngắt kết nối GitHub, thu hồi token đã lưu |
-
-### 5.5 Admin, quota và chống lạm dụng (2)
+Sự kiện: `team.created`, `share.grant_created`, `share.expired`,
+`api.diff_completed`, `quota.warning`, `webhook.test`. Ký
+`X-DiffViet-Signature: sha256=<HMAC-SHA256(secret, raw JSON)>`,
+secret dẫn xuất từ pepper máy chủ (không lưu secret), retry tối đa
+3 lần, log giao hàng không chứa nội dung diff. URL receiver qua
+kiểm tra SSRF; `http://localhost` chỉ khi cấu hình dev cho phép.
 
 | # | Method | Path | Giai đoạn | Vai trò | Mô tả |
 |---|---|---|---|---|---|
-| 58 | GET | `/api/v1/admin/usage` | GĐ4 | platform-admin | Thống kê sử dụng/quota tổng hợp, không chứa nội dung |
-| 59 | PATCH | `/api/v1/admin/accounts/{accountId}/limits` | GĐ4 | platform-admin | Điều chỉnh giới hạn/khoá tài khoản lạm dụng |
+| 84 | POST | `/api/v1/webhooks` | GĐ4 | user/team-admin | Đăng ký webhook (secret hiện một lần) |
+| 85 | GET | `/api/v1/webhooks` | GĐ4 | user | Liệt kê webhook của mình |
+| 86 | DELETE | `/api/v1/webhooks/{webhookId}` | GĐ4 | chủ/team-admin | Huỷ đăng ký webhook |
+| 87 | GET | `/api/v1/webhooks/{webhookId}/deliveries` | GĐ4 | chủ webhook | Log giao hàng (attempt/status, không nội dung) |
+| 66 | POST | `/api/v1/webhooks/{webhookId}/test` | GĐ4 | chủ webhook | Gửi sự kiện `webhook.test` |
 
-## 6. GĐ5: desktop, AI, plugin (+6)
+### 5.5 URL công khai chống SSRF, GitHub, OIDC (6) — tính năng 59/60/61
+
+`url-fetch`: chỉ https, cổng 80/443, không credential, chặn
+localhost/.local/.internal, IP private/loopback/link-local/
+multicast/CGNAT và host resolve ra các IP đó, redirect tối đa 3
+lần có kiểm tra lại từng chặng, giới hạn byte/thời gian/content-type
+text-like. Còn cửa sổ TOCTOU DNS rebinding giữa kiểm tra và kết
+nối — ghim IP đã kiểm chứng kèm TLS SNI là việc phải làm trước
+production. GitHub diff chạy tại client; token người dùng tự nhập
+chỉ ở sessionStorage, không gửi lên server DiffViet. OIDC là khung:
+discovery/authorize/state/nonce/code-exchange/JWKS fetch đã có,
+nhưng **chưa verify chữ ký id_token nên không cấp phiên**; SAML
+chưa triển khai.
 
 | # | Method | Path | Giai đoạn | Vai trò | Mô tả |
 |---|---|---|---|---|---|
-| 60 | GET | `/api/v1/desktop/sync` | GĐ5 | user | Tải cài đặt/lịch sử mã hoá về desktop Tauri |
-| 61 | PUT | `/api/v1/desktop/sync` | GĐ5 | user | Đẩy cài đặt/lịch sử mã hoá từ desktop lên |
-| 62 | POST | `/api/v1/ai/summaries` | GĐ5 | user | Tạo job AI tóm tắt khác biệt (chỉ khi người dùng chủ động gửi) |
-| 63 | GET | `/api/v1/ai/summaries/{jobId}` | GĐ5 | user | Lấy trạng thái/kết quả job AI tóm tắt |
-| 64 | POST | `/api/v1/plugin-tokens` | GĐ5 | user | Cấp token phạm vi hẹp cho extension/plugin |
-| 65 | DELETE | `/api/v1/plugin-tokens/{tokenId}` | GĐ5 | user | Thu hồi token plugin |
+| 67 | POST | `/api/v1/url-fetch` | GĐ4 | user/api-key `url:fetch` | Tải file text từ URL công khai qua proxy chống SSRF |
+| 68 | POST | `/api/v1/integrations/github/connect` | GĐ4 | user | Khai báo chế độ client-token (không lưu token) |
+| 69 | DELETE | `/api/v1/integrations/github` | GĐ4 | user | Ngắt kết nối (không có token phía server) |
+| 70 | GET | `/api/v1/auth/oidc/status` | GĐ4 | guest | Trạng thái OIDC/SAML (khung) |
+| 71 | GET | `/api/v1/auth/oidc/start` | GĐ4 | guest | Bắt đầu OIDC qua discovery (tắt khi thiếu env) |
+| 72 | GET | `/api/v1/auth/oidc/callback` | GĐ4 | guest | Callback OIDC (khung, chưa cấp phiên) |
+
+### 5.6 Profile team, usage, admin (9) — tính năng 62/63/64
+
+Profile so sánh dùng chung: settings ignore/context/pattern được
+validate chặt, sửa kèm `version` (xung đột trả 409). Usage từ
+usage records thật, cảnh báo khi chạm 80% quota giả định. Admin
+nền tảng qua `PLATFORM_ADMIN_EMAILS` hoặc `X-Admin-Token`: chỉ số
+liệu tổng hợp/metadata, không xem nội dung diff; khoá tài khoản
+thu hồi mọi phiên; mọi thao tác admin ghi audit log.
+
+| # | Method | Path | Giai đoạn | Vai trò | Mô tả |
+|---|---|---|---|---|---|
+| 73 | POST | `/api/v1/teams/{teamId}/profiles` | GĐ4 | member+ | Tạo profile so sánh team |
+| 74 | GET | `/api/v1/teams/{teamId}/profiles` | GĐ4 | viewer+ | Liệt kê profile team |
+| 75 | PATCH | `/api/v1/teams/{teamId}/profiles/{profileId}` | GĐ4 | người tạo/team-admin | Sửa profile kèm version |
+| 76 | DELETE | `/api/v1/teams/{teamId}/profiles/{profileId}` | GĐ4 | người tạo/team-admin | Xoá profile |
+| 77 | GET | `/api/v1/teams/{teamId}/usage` | GĐ4 | viewer+ | Usage theo thành viên/API key/loại + cảnh báo quota |
+| 78 | GET | `/api/v1/admin/usage` | GĐ4 | platform-admin | Thống kê tổng hợp, không nội dung |
+| 79 | GET | `/api/v1/admin/accounts` | GĐ4 | platform-admin | Tài khoản + plan/credit (metadata) |
+| 80 | PATCH | `/api/v1/admin/accounts/{accountId}/limits` | GĐ4 | platform-admin | Khoá/mở tài khoản, đặt trần credit |
+| 81 | GET | `/api/v1/admin/audit-logs` | GĐ4 | platform-admin | Audit log gần nhất |
+
+## 6. GĐ5: desktop, AI, plugin (+6, chưa triển khai)
+
+| # | Method | Path | Giai đoạn | Vai trò | Mô tả |
+|---|---|---|---|---|---|
+| 82 | GET | `/api/v1/desktop/sync` | GĐ5 | user | Tải cài đặt/lịch sử mã hoá về desktop Tauri |
+| 83 | PUT | `/api/v1/desktop/sync` | GĐ5 | user | Đẩy cài đặt/lịch sử mã hoá từ desktop lên |
+| 84 | POST | `/api/v1/ai/summaries` | GĐ5 | user | Tạo job AI tóm tắt khác biệt (chỉ khi người dùng chủ động gửi) |
+| 85 | GET | `/api/v1/ai/summaries/{jobId}` | GĐ5 | user | Lấy trạng thái/kết quả job AI tóm tắt |
+| 86 | POST | `/api/v1/plugin-tokens` | GĐ5 | user | Cấp token phạm vi hẹp cho extension/plugin |
+| 87 | DELETE | `/api/v1/plugin-tokens/{tokenId}` | GĐ5 | user | Thu hồi token plugin |
 
 Job AI là tính năng tuỳ chọn có đồng ý rõ ràng: nội dung chỉ rời
 máy khi người dùng bấm tạo tóm tắt và được thông báo trước. Mặc
@@ -252,11 +340,11 @@ máy khi người dùng bấm tạo tóm tắt và được thông báo trước
 |---|---|---:|
 | GĐ3 (vận hành) | Health/version | 2 |
 | GĐ3 | Xác thực 11 + hồ sơ/cài đặt/đồng bộ 4 + share 5 + bình luận 3 + lịch sử/thư mục 8 + billing mock 8 + dev/admin 2 | 41 |
-| GĐ4 | Team 6 + API key/diff công khai 4 + webhook 2 + GitHub 2 + admin 2 | 16 |
+| GĐ4 | Team 10 + grant 3 + API key/diff 5 + webhook 5 + URL/GitHub/OIDC 6 + profile/usage/admin 9 | 39 |
 | GĐ5 | Đồng bộ desktop 2 + AI tóm tắt 2 + token plugin 2 | 6 |
-| **Tổng** |  | **65** |
+| **Tổng** |  | **88** |
 
-Tổng 65 khớp với bảng đánh số 1–65 ở trên (trong đó 1 endpoint
+Tổng 88 khớp với bảng đánh số 1–88 ở trên (GĐ3 43 + GĐ4 39 đã triển khai, GĐ5 6 thiết kế đích) (trong đó 1 endpoint
 dev-only là dev outbox, tắt ở production). Con số này thay cho
 ước lượng 42 endpoint của đợt docs khởi tạo, khi verify-email,
 OAuth start, danh sách share, bình luận, thư mục lịch sử, đồng

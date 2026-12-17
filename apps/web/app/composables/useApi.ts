@@ -61,6 +61,37 @@ const ERROR_MESSAGES: Record<string, { vi: string, en: string }> = {
   rate_limited: { vi: 'Thao tác quá nhanh. Chờ một lát rồi thử lại.', en: 'Too many attempts. Wait a moment and try again.' },
   payload_too_large: { vi: 'Nội dung quá lớn so với giới hạn của máy chủ.', en: 'Content exceeds the server size limit.' },
   plan_not_available: { vi: 'Gói này chưa mở bán.', en: 'This plan is not available yet.' },
+  quota_exceeded: {
+    vi: 'Đã vượt hạn mức (quota) của gói/team. Xem mục sử dụng để biết chi tiết.',
+    en: 'Quota exceeded for this plan/team. See the usage section for details.',
+  },
+  invalid_api_key: { vi: 'API key không hợp lệ hoặc đã bị thu hồi.', en: 'The API key is invalid or was revoked.' },
+  team_not_found: { vi: 'Không tìm thấy team (hoặc bạn không thuộc team này).', en: 'Team not found (or you are not a member).' },
+  member_exists: { vi: 'Người này đã là thành viên của team.', en: 'This person is already a team member.' },
+  invitation_invalid: { vi: 'Lời mời không hợp lệ, đã dùng hoặc đã hết hạn.', en: 'The invitation is invalid, already used, or expired.' },
+  invitation_expired: { vi: 'Lời mời đã hết hạn. Hãy xin lời mời mới.', en: 'The invitation has expired. Ask for a new one.' },
+  ssrf_blocked: {
+    vi: 'URL bị máy chủ chặn vì lý do an toàn (SSRF): chỉ URL công khai http/https mới được tải.',
+    en: 'The server blocked this URL for safety (SSRF): only public http/https URLs can be fetched.',
+  },
+  url_not_allowed: {
+    vi: 'URL không được phép tải (địa chỉ nội bộ/riêng tư hoặc scheme không hỗ trợ).',
+    en: 'This URL may not be fetched (private/internal address or unsupported scheme).',
+  },
+  url_fetch_failed: { vi: 'Máy chủ không tải được URL này. Kiểm tra link rồi thử lại.', en: 'The server could not fetch this URL. Check the link and retry.' },
+  url_host_blocked: {
+    vi: 'URL bị chặn vì host trỏ tới địa chỉ riêng tư/nội bộ (chống SSRF). Chỉ URL công khai mới tải được.',
+    en: 'URL blocked: the host resolves to a private/internal address (SSRF protection). Only public URLs can be fetched.',
+  },
+  url_content_type_blocked: {
+    vi: 'URL trả về loại nội dung không phải text nên không tải để diff được.',
+    en: 'The URL returned non-text content, so it cannot be fetched for diffing.',
+  },
+  api_key_scope_missing: { vi: 'API key thiếu scope cần thiết cho thao tác này.', en: 'The API key lacks the scope required for this operation.' },
+  oidc_not_configured: {
+    vi: 'Đăng nhập SSO (OIDC) chưa được cấu hình trên máy chủ.',
+    en: 'SSO (OIDC) sign-in is not configured on the server yet.',
+  },
   billing_not_configured: {
     vi: 'Thanh toán chưa được cấu hình; giá và nhà cung cấp chưa chốt.',
     en: 'Billing is not configured yet; pricing and provider are undecided.',
@@ -174,4 +205,36 @@ export function asArray<T>(data: unknown, keys: string[]): T[] {
     }
   }
   return []
+}
+
+/** Tolerant object extraction: `{team: {...}}` or the object itself. */
+export function unwrapObject<T extends Record<string, unknown>>(data: unknown, keys: string[]): T | null {
+  if (!data || typeof data !== 'object' || Array.isArray(data)) return null
+  const record = data as Record<string, unknown>
+  for (const key of keys) {
+    const value = record[key]
+    if (value && typeof value === 'object' && !Array.isArray(value)) return value as T
+  }
+  return record as T
+}
+
+/** Render unknown usage/quota payloads as label/value rows without faking data. */
+export function objectEntries(value: unknown): [string, string][] {
+  if (!value || typeof value !== 'object') return []
+  if (Array.isArray(value)) {
+    return value.map((item, index) => [String(index + 1), displayValue(item)] as [string, string])
+  }
+  return Object.entries(value as Record<string, unknown>)
+    .filter(([, item]) => item !== null && item !== undefined)
+    .map(([key, item]) => [key, displayValue(item)] as [string, string])
+}
+
+export function displayValue(value: unknown): string {
+  if (value === null || value === undefined) return ''
+  if (typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean') return String(value)
+  try {
+    return JSON.stringify(value)
+  } catch {
+    return String(value)
+  }
 }

@@ -17,7 +17,7 @@ const csp = [
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data: blob:",
   "font-src 'self' data:",
-  `connect-src 'self'${apiOrigin ? ` ${apiOrigin}` : ''}`,
+  `connect-src 'self' https://api.github.com https://raw.githubusercontent.com https://github.com${apiOrigin ? ` ${apiOrigin}` : ''}`,
   "worker-src 'self' blob:",
   "object-src 'none'",
   "base-uri 'self'",
@@ -58,10 +58,10 @@ export default defineNuxtConfig({
       routes: [
         '/', '/tools/text', '/tools/code', '/tools/json', '/tools/csv', '/tools/log', '/tools/markdown',
         '/tools/yaml', '/tools/xml', '/tools/excel', '/tools/pdf', '/tools/word', '/tools/powerpoint', '/tools/image', '/tools/folder',
-        '/about', '/privacy', '/terms', '/account', '/share/new',
+        '/about', '/privacy', '/terms', '/account', '/share/new', '/team', '/admin', '/merge', '/tools/github-diff',
         '/en', '/en/tools/text', '/en/tools/code', '/en/tools/json', '/en/tools/csv', '/en/tools/log', '/en/tools/markdown',
         '/en/tools/yaml', '/en/tools/xml', '/en/tools/excel', '/en/tools/pdf', '/en/tools/word', '/en/tools/powerpoint', '/en/tools/image', '/en/tools/folder',
-        '/en/about', '/en/privacy', '/en/terms', '/en/account', '/en/share/new',
+        '/en/about', '/en/privacy', '/en/terms', '/en/account', '/en/share/new', '/en/team', '/en/admin', '/en/merge', '/en/tools/github-diff',
         // Share viewer pages (/s/**, /en/s/**) are intentionally NOT
         // prerendered: they depend on the id + fragment key at runtime.
       ],

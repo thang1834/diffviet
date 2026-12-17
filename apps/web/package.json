@@ -19,7 +19,9 @@
     "postinstall": "nuxt prepare",
     "preview": "nuxt preview",
     "test:crypto": "node --experimental-strip-types --test tests/crypto-share.test.ts",
-    "typecheck": "nuxt typecheck"
+    "typecheck": "nuxt typecheck",
+    "test:phase4": "node --experimental-strip-types --test tests/phase4-utils.test.ts",
+    "test": "node --experimental-strip-types --test tests/crypto-share.test.ts tests/phase4-utils.test.ts"
   },
   "type": "module",
   "version": "1.0.0"
