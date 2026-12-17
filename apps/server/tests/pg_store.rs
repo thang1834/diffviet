@@ -90,6 +90,8 @@ async fn pg_store_migration_and_crud() {
             expires_at: now + Duration::days(7),
             created_at: now,
             updated_at: now,
+            workspace_id: None,
+            visibility: "link".to_string(),
         })
         .await
         .expect("create share");

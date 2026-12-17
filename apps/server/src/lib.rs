@@ -1,4 +1,4 @@
-//! DiffViet phase-3 backend: modular monolith (identity, share, history,
+//! DiffViet phase-4 backend: modular monolith (identity, share, history,
 //! billing, platform) over Axum + Tokio + sqlx/PostgreSQL.
 //!
 //! Privacy boundary: the server stores accounts, metadata and
@@ -97,6 +97,7 @@ pub fn build_app(state: AppState) -> Router {
         .merge(modules::share::routes())
         .merge(modules::history::routes())
         .merge(modules::billing::routes())
+        .merge(modules::phase4::routes())
         .fallback(not_found)
         .layer(DefaultBodyLimit::max(body_limit))
         .layer(cors)
@@ -132,6 +133,7 @@ fn cors_layer(config: &Config) -> CorsLayer {
             axum::http::HeaderName::from_static("x-share-password"),
             axum::http::HeaderName::from_static("x-request-id"),
             axum::http::HeaderName::from_static("x-admin-token"),
+            axum::http::HeaderName::from_static("x-api-key"),
         ])
         .expose_headers([axum::http::HeaderName::from_static("x-request-id")])
 }

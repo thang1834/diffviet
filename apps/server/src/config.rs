@@ -86,9 +86,38 @@ pub struct Config {
     pub comment_rate_window_secs: u64,
     pub share_view_rate_limit: usize,
     pub share_view_rate_window_secs: u64,
+    // Phase 4 (assumptions undecided, env-tunable).
+    pub platform_admin_emails: Vec<String>,
+    pub api_rate_limit: usize,
+    pub api_rate_window_secs: u64,
+    pub api_free_monthly_credits: i64,
+    pub api_pro_monthly_credits: i64,
+    pub api_team_monthly_credits: i64,
+    pub api_max_input_bytes: usize,
+    pub url_fetch_max_bytes: usize,
+    pub url_fetch_timeout_secs: u64,
+    pub webhook_allow_http_localhost: bool,
+    pub webhook_signing_pepper: String,
+    pub oidc_issuer: Option<String>,
+    pub oidc_client_id: Option<String>,
+    pub oidc_client_secret: Option<String>,
+    pub oidc_redirect_uri: Option<String>,
 }
 
 impl Config {
+    pub fn api_monthly_credits(&self, plan: &str) -> i64 {
+        match plan {
+            "pro" => self.api_pro_monthly_credits,
+            "team" => self.api_team_monthly_credits,
+            _ => self.api_free_monthly_credits,
+        }
+    }
+    pub fn oidc_configured(&self) -> bool {
+        self.oidc_issuer.is_some()
+            && self.oidc_client_id.is_some()
+            && self.oidc_client_secret.is_some()
+            && self.oidc_redirect_uri.is_some()
+    }
     pub fn limits_for_plan(&self, plan: &str) -> &PlanLimits {
         match plan {
             "pro" => &self.pro_limits,
@@ -159,6 +188,21 @@ impl Config {
             comment_rate_window_secs: 3600,
             share_view_rate_limit: 300,
             share_view_rate_window_secs: 3600,
+            platform_admin_emails: Vec::new(),
+            api_rate_limit: 120,
+            api_rate_window_secs: 60,
+            api_free_monthly_credits: 100,
+            api_pro_monthly_credits: 5000,
+            api_team_monthly_credits: 50000,
+            api_max_input_bytes: 1024 * 1024,
+            url_fetch_max_bytes: 2 * 1024 * 1024,
+            url_fetch_timeout_secs: 10,
+            webhook_allow_http_localhost: true,
+            webhook_signing_pepper: "dev-only-webhook-pepper-change-me".to_string(),
+            oidc_issuer: None,
+            oidc_client_id: None,
+            oidc_client_secret: None,
+            oidc_redirect_uri: None,
         }
     }
 
@@ -341,6 +385,47 @@ impl Config {
         }
         if let Some(v) = non_empty("SHARE_VIEW_RATE_LIMIT") {
             cfg.share_view_rate_limit = parse(&v, "SHARE_VIEW_RATE_LIMIT")?;
+        }
+        if let Some(v) = non_empty("PLATFORM_ADMIN_EMAILS") {
+            cfg.platform_admin_emails = v
+                .split(',')
+                .map(|s| s.trim().to_ascii_lowercase())
+                .filter(|s| !s.is_empty())
+                .collect();
+        }
+        if let Some(v) = non_empty("API_RATE_LIMIT") {
+            cfg.api_rate_limit = parse(&v, "API_RATE_LIMIT")?;
+        }
+        if let Some(v) = non_empty("API_FREE_MONTHLY_CREDITS") {
+            cfg.api_free_monthly_credits = parse(&v, "API_FREE_MONTHLY_CREDITS")?;
+        }
+        if let Some(v) = non_empty("API_PRO_MONTHLY_CREDITS") {
+            cfg.api_pro_monthly_credits = parse(&v, "API_PRO_MONTHLY_CREDITS")?;
+        }
+        if let Some(v) = non_empty("API_TEAM_MONTHLY_CREDITS") {
+            cfg.api_team_monthly_credits = parse(&v, "API_TEAM_MONTHLY_CREDITS")?;
+        }
+        if let Some(v) = non_empty("API_MAX_INPUT_BYTES") {
+            cfg.api_max_input_bytes = parse(&v, "API_MAX_INPUT_BYTES")?;
+        }
+        if let Some(v) = non_empty("URL_FETCH_MAX_BYTES") {
+            cfg.url_fetch_max_bytes = parse(&v, "URL_FETCH_MAX_BYTES")?;
+        }
+        if let Some(v) = non_empty("URL_FETCH_TIMEOUT_SECS") {
+            cfg.url_fetch_timeout_secs = parse(&v, "URL_FETCH_TIMEOUT_SECS")?;
+        }
+        if let Some(v) = non_empty("WEBHOOK_ALLOW_HTTP_LOCALHOST") {
+            cfg.webhook_allow_http_localhost = parse_bool(&v, "WEBHOOK_ALLOW_HTTP_LOCALHOST")?;
+        }
+        if let Some(v) = non_empty("WEBHOOK_SIGNING_PEPPER") {
+            cfg.webhook_signing_pepper = v;
+        }
+        cfg.oidc_issuer = non_empty("OIDC_ISSUER");
+        cfg.oidc_client_id = non_empty("OIDC_CLIENT_ID");
+        cfg.oidc_client_secret = non_empty("OIDC_CLIENT_SECRET");
+        cfg.oidc_redirect_uri = non_empty("OIDC_REDIRECT_URI");
+        if cfg.oidc_issuer.is_some() != cfg.oidc_client_id.is_some() {
+            return Err("OIDC_ISSUER and OIDC_CLIENT_ID must be set together".into());
         }
         Ok(cfg)
     }

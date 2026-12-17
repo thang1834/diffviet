@@ -205,13 +205,13 @@ async fn health_ok() {
 }
 
 #[tokio::test]
-async fn version_reports_phase3() {
+async fn version_reports_phase4() {
     let t = test_app();
     let (status, _, body) = req(&t.app, Method::GET, "/api/v1/version", None, &[]).await;
     assert_eq!(status, StatusCode::OK);
     assert_eq!(body["version"], "1.0.0");
     assert_eq!(body["apiVersion"], "v1");
-    assert_eq!(body["phase"], 3);
+    assert_eq!(body["phase"], 4);
 }
 
 #[tokio::test]
@@ -813,6 +813,8 @@ async fn share_expired_clears_blob() {
             expires_at: now - Duration::hours(1),
             created_at: now - Duration::days(8),
             updated_at: now - Duration::days(8),
+            workspace_id: None,
+            visibility: "link".to_string(),
         })
         .await
         .unwrap();
@@ -1515,6 +1517,8 @@ async fn admin_cleanup_requires_token_and_deletes_expired() {
             expires_at: now - Duration::hours(2),
             created_at: now - Duration::days(9),
             updated_at: now - Duration::days(9),
+            workspace_id: None,
+            visibility: "link".to_string(),
         })
         .await
         .unwrap();

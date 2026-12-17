@@ -179,6 +179,43 @@ pub trait Store: Send + Sync {
 
     fn cleanup_expired<'a>(&'a self, now: DateTime<Utc>)
         -> BoxFuture<'a, ApiResult<CleanupCounts>>;
+
+    // Phase 4 generic JSON records. `kind` is an allowlisted table name
+    // (teams, team_members, ...); handlers own the domain rules and never
+    // store plaintext diff content in these records.
+    fn p4_put<'a>(
+        &'a self,
+        kind: &'a str,
+        id: &'a str,
+        data: Value,
+    ) -> BoxFuture<'a, ApiResult<Value>>;
+    fn p4_get<'a>(&'a self, kind: &'a str, id: &'a str) -> BoxFuture<'a, ApiResult<Option<Value>>>;
+    fn p4_list<'a>(&'a self, kind: &'a str) -> BoxFuture<'a, ApiResult<Vec<Value>>>;
+    fn p4_delete<'a>(&'a self, kind: &'a str, id: &'a str) -> BoxFuture<'a, ApiResult<bool>>;
+    fn list_accounts<'a>(&'a self) -> BoxFuture<'a, ApiResult<Vec<Account>>>;
+    fn list_all_shares<'a>(&'a self) -> BoxFuture<'a, ApiResult<Vec<Share>>>;
+}
+
+pub const P4_KINDS: &[&str] = &[
+    "teams",
+    "team_members",
+    "team_invitations",
+    "api_keys",
+    "webhooks",
+    "webhook_deliveries",
+    "share_grants",
+    "comparison_profiles",
+    "usage_records",
+    "audit_logs",
+    "oidc_states",
+    "account_limits",
+];
+pub fn p4_table(kind: &str) -> ApiResult<&'static str> {
+    P4_KINDS
+        .iter()
+        .copied()
+        .find(|k| *k == kind)
+        .ok_or_else(ApiError::internal)
 }
 
 fn version_conflict() -> ApiError {
@@ -212,6 +249,7 @@ struct MemoryInner {
     checkouts: HashMap<Uuid, CheckoutSession>,
     receipts: Vec<BillingReceipt>,
     billing_events: Vec<BillingEvent>,
+    p4: HashMap<(String, String), Value>,
 }
 
 #[derive(Default)]
@@ -863,6 +901,62 @@ impl Store for InMemoryStore {
             })
         })
     }
+    fn p4_put<'a>(
+        &'a self,
+        kind: &'a str,
+        id: &'a str,
+        data: Value,
+    ) -> BoxFuture<'a, ApiResult<Value>> {
+        Box::pin(async move {
+            p4_table(kind)?;
+            self.lock()
+                .p4
+                .insert((kind.to_string(), id.to_string()), data.clone());
+            Ok(data)
+        })
+    }
+    fn p4_get<'a>(&'a self, kind: &'a str, id: &'a str) -> BoxFuture<'a, ApiResult<Option<Value>>> {
+        Box::pin(async move {
+            p4_table(kind)?;
+            Ok(self
+                .lock()
+                .p4
+                .get(&(kind.to_string(), id.to_string()))
+                .cloned())
+        })
+    }
+    fn p4_list<'a>(&'a self, kind: &'a str) -> BoxFuture<'a, ApiResult<Vec<Value>>> {
+        Box::pin(async move {
+            p4_table(kind)?;
+            Ok(self
+                .lock()
+                .p4
+                .iter()
+                .filter(|((k, _), _)| k == kind)
+                .map(|(_, v)| v.clone())
+                .collect())
+        })
+    }
+    fn p4_delete<'a>(&'a self, kind: &'a str, id: &'a str) -> BoxFuture<'a, ApiResult<bool>> {
+        Box::pin(async move {
+            p4_table(kind)?;
+            Ok(self
+                .lock()
+                .p4
+                .remove(&(kind.to_string(), id.to_string()))
+                .is_some())
+        })
+    }
+    fn list_accounts<'a>(&'a self) -> BoxFuture<'a, ApiResult<Vec<Account>>> {
+        Box::pin(async move {
+            let mut v: Vec<_> = self.lock().accounts.values().cloned().collect();
+            v.sort_by_key(|a| a.created_at);
+            Ok(v)
+        })
+    }
+    fn list_all_shares<'a>(&'a self) -> BoxFuture<'a, ApiResult<Vec<Share>>> {
+        Box::pin(async move { Ok(self.lock().shares.values().cloned().collect()) })
+    }
 }
 
 // ---- PostgreSQL implementation ------------------------------------------
@@ -898,7 +992,8 @@ const SESSION_COLS: &str = "id, account_id, family_id, access_token_hash, refres
     csrf_token_hash, access_expires_at, refresh_expires_at, revoked_at, refresh_used_at, \
     created_at, last_seen_at";
 const SHARE_COLS: &str = "id, owner_id, encrypted_blob, blob_format_version, title, \
-    password_hash, max_views, view_count, blob_cleared, expires_at, created_at, updated_at";
+    password_hash, max_views, view_count, blob_cleared, expires_at, created_at, updated_at, \
+    workspace_id, visibility";
 const HISTORY_COLS: &str = "id, owner_id, encrypted_blob, blob_format_version, title, \
     format_kind, folder_id, version, created_at, updated_at";
 const SUBSCRIPTION_COLS: &str = "id, account_id, plan, status, current_period_end, provider, \
@@ -1209,7 +1304,7 @@ impl Store for PgStore {
     fn create_share<'a>(&'a self, share: Share) -> BoxFuture<'a, ApiResult<Share>> {
         Box::pin(async move {
             let sql = format!(
-                "INSERT INTO shares ({SHARE_COLS}) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12) RETURNING {SHARE_COLS}"
+                "INSERT INTO shares ({SHARE_COLS}) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14) RETURNING {SHARE_COLS}"
             );
             Ok(
                 sqlx::query_as::<_, Share>(sqlx::AssertSqlSafe(sql.as_str()))
@@ -1225,6 +1320,8 @@ impl Store for PgStore {
                     .bind(share.expires_at)
                     .bind(share.created_at)
                     .bind(share.updated_at)
+                    .bind(share.workspace_id)
+                    .bind(&share.visibility)
                     .fetch_one(&self.pool)
                     .await?,
             )
@@ -1258,18 +1355,19 @@ impl Store for PgStore {
         Box::pin(async move {
             // Metadata only: blob, view counter and cleared flag are preserved.
             let sql = format!(
-                "UPDATE shares SET title=$3, password_hash=$4, max_views=$5, expires_at=$6, \
-                 updated_at=$7 WHERE id=$1 AND owner_id=$2 RETURNING {SHARE_COLS}"
+                "UPDATE shares SET title=$2, password_hash=$3, max_views=$4, expires_at=$5, \
+                 updated_at=$6, workspace_id=$7, visibility=$8 WHERE id=$1 RETURNING {SHARE_COLS}"
             );
             Ok(
                 sqlx::query_as::<_, Share>(sqlx::AssertSqlSafe(sql.as_str()))
                     .bind(&share.id)
-                    .bind(share.owner_id)
                     .bind(&share.title)
                     .bind(&share.password_hash)
                     .bind(share.max_views)
                     .bind(share.expires_at)
                     .bind(share.updated_at)
+                    .bind(share.workspace_id)
+                    .bind(&share.visibility)
                     .fetch_one(&self.pool)
                     .await?,
             )
@@ -1746,6 +1844,80 @@ impl Store for PgStore {
                 sessions_deleted: sessions.rows_affected(),
                 auth_tokens_deleted: tokens.rows_affected(),
             })
+        })
+    }
+
+    fn p4_put<'a>(
+        &'a self,
+        kind: &'a str,
+        id: &'a str,
+        data: Value,
+    ) -> BoxFuture<'a, ApiResult<Value>> {
+        Box::pin(async move {
+            let table = p4_table(kind)?;
+            let sql = format!("INSERT INTO {table} (id, data) VALUES ($1,$2) ON CONFLICT (id) DO UPDATE SET data=EXCLUDED.data, updated_at=now() RETURNING data");
+            Ok(
+                sqlx::query_scalar::<_, Value>(sqlx::AssertSqlSafe(sql.as_str()))
+                    .bind(id)
+                    .bind(&data)
+                    .fetch_one(&self.pool)
+                    .await?,
+            )
+        })
+    }
+    fn p4_get<'a>(&'a self, kind: &'a str, id: &'a str) -> BoxFuture<'a, ApiResult<Option<Value>>> {
+        Box::pin(async move {
+            let table = p4_table(kind)?;
+            let sql = format!("SELECT data FROM {table} WHERE id=$1");
+            Ok(
+                sqlx::query_scalar::<_, Value>(sqlx::AssertSqlSafe(sql.as_str()))
+                    .bind(id)
+                    .fetch_optional(&self.pool)
+                    .await?,
+            )
+        })
+    }
+    fn p4_list<'a>(&'a self, kind: &'a str) -> BoxFuture<'a, ApiResult<Vec<Value>>> {
+        Box::pin(async move {
+            let table = p4_table(kind)?;
+            let sql = format!("SELECT data FROM {table} ORDER BY created_at");
+            Ok(
+                sqlx::query_scalar::<_, Value>(sqlx::AssertSqlSafe(sql.as_str()))
+                    .fetch_all(&self.pool)
+                    .await?,
+            )
+        })
+    }
+    fn p4_delete<'a>(&'a self, kind: &'a str, id: &'a str) -> BoxFuture<'a, ApiResult<bool>> {
+        Box::pin(async move {
+            let table = p4_table(kind)?;
+            let sql = format!("DELETE FROM {table} WHERE id=$1");
+            Ok(sqlx::query(sqlx::AssertSqlSafe(sql.as_str()))
+                .bind(id)
+                .execute(&self.pool)
+                .await?
+                .rows_affected()
+                > 0)
+        })
+    }
+    fn list_accounts<'a>(&'a self) -> BoxFuture<'a, ApiResult<Vec<Account>>> {
+        Box::pin(async move {
+            let sql = format!("SELECT {ACCOUNT_COLS} FROM accounts ORDER BY created_at");
+            Ok(
+                sqlx::query_as::<_, Account>(sqlx::AssertSqlSafe(sql.as_str()))
+                    .fetch_all(&self.pool)
+                    .await?,
+            )
+        })
+    }
+    fn list_all_shares<'a>(&'a self) -> BoxFuture<'a, ApiResult<Vec<Share>>> {
+        Box::pin(async move {
+            let sql = format!("SELECT {SHARE_COLS} FROM shares ORDER BY created_at DESC");
+            Ok(
+                sqlx::query_as::<_, Share>(sqlx::AssertSqlSafe(sql.as_str()))
+                    .fetch_all(&self.pool)
+                    .await?,
+            )
         })
     }
 }

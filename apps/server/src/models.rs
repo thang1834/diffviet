@@ -77,6 +77,10 @@ pub struct Share {
     pub expires_at: DateTime<Utc>,
     pub created_at: DateTime<Utc>,
     pub updated_at: DateTime<Utc>,
+    /// Phase 4: owning team workspace, when the share belongs to a team.
+    pub workspace_id: Option<Uuid>,
+    /// Phase 4: `link` (anyone with link+password) or `team` (members/grants).
+    pub visibility: String,
 }
 
 #[derive(Debug, Clone, sqlx::FromRow)]

@@ -364,6 +364,373 @@ export function applyMerge(
   return lines.join('\n') + (trailingSource.endsWith('\n') ? '\n' : '')
 }
 
+// --- Three-way merge (feature 58) -------------------------------------------
+// Line-based diff3: diff base->ours and base->theirs into hunks over base
+// line ranges, then group hunks whose ranges overlap. A group is clean when
+// one side still equals base (take the other side) or both sides agree;
+// anything else is a conflict the UI resolves per hunk via resolveMerge.
+// Insertions are zero-width ranges: two different insertions at the same
+// point conflict, an insertion strictly inside the other side's replaced
+// range conflicts, but an insertion at a range boundary merges cleanly, as
+// do edits to adjacent lines (ranges that only touch do not overlap).
+
+export interface MergeOptions {
+  oursLabel?: string
+  theirsLabel?: string
+  baseLabel?: string
+  /** 'merge' = git-style markers; 'diff3' also shows the base section. */
+  conflictStyle?: 'merge' | 'diff3'
+  /** Defaults to the line ending detected from base (then ours, then theirs). */
+  lineEnding?: '\n' | '\r\n'
+}
+
+export interface ResolveMergeOptions extends MergeOptions {
+  /** Defaults to the merge result's trailingNewline (false for bare segments). */
+  trailingNewline?: boolean
+  /** What to emit for conflicts with no choice. Default 'markers'. */
+  onUnresolved?: 'markers' | 'ours' | 'theirs' | 'base' | 'throw'
+}
+
+export interface MergeConflict {
+  /** Matches MergeConflictSegment.conflictId; key for resolveMerge choices. */
+  id: number
+  /**
+   * 1-based first base line of the conflict. For a pure-insertion conflict
+   * (baseLines empty) it is the base line the insertions precede, or
+   * baseLineCount + 1 when inserting at end of file.
+   */
+  baseStartLine: number
+  baseLines: string[]
+  oursLines: string[]
+  theirsLines: string[]
+}
+
+export interface MergeCleanSegment {
+  id: number
+  type: 'clean'
+  source: 'unchanged' | 'ours' | 'theirs' | 'both'
+  baseStartLine: number
+  baseLines: string[]
+  /** Resolved output lines for this segment. */
+  lines: string[]
+}
+
+export interface MergeConflictSegment {
+  id: number
+  type: 'conflict'
+  conflictId: number
+  baseStartLine: number
+  baseLines: string[]
+  oursLines: string[]
+  theirsLines: string[]
+}
+
+export type MergeSegment = MergeCleanSegment | MergeConflictSegment
+
+export interface MergeResult {
+  /**
+   * Final text when clean; with conflicts, unresolved hunks appear as
+   * <<<<<<< / ======= / >>>>>>> marker blocks (never silently picked).
+   */
+  mergedText: string
+  segments: MergeSegment[]
+  conflicts: MergeConflict[]
+  hasConflicts: boolean
+  lineEnding: '\n' | '\r\n'
+  trailingNewline: boolean
+  oursLabel: string
+  theirsLabel: string
+  baseLabel: string
+  conflictStyle: 'merge' | 'diff3'
+}
+
+export type MergeChoice =
+  | 'ours'
+  | 'theirs'
+  | 'base'
+  | { customLines: string[] }
+  | { customText: string }
+
+interface SideHunk {
+  side: 'ours' | 'theirs'
+  baseStart: number
+  baseEnd: number
+  lines: string[]
+}
+
+function sideHunks(baseLines: string[], sideLines: string[], side: 'ours' | 'theirs'): SideHunk[] {
+  const chunks = diffArrays(baseLines, sideLines)
+  const hunks: SideHunk[] = []
+  let baseIndex = 0
+  for (let c = 0; c < chunks.length; c++) {
+    const chunk = chunks[c]!
+    if (!chunk.added && !chunk.removed) {
+      baseIndex += chunk.value.length
+      continue
+    }
+    if (chunk.removed) {
+      const next = chunks[c + 1]
+      const addedLines = next?.added ? [...next.value] : []
+      if (next?.added) c++
+      hunks.push({ side, baseStart: baseIndex, baseEnd: baseIndex + chunk.value.length, lines: addedLines })
+      baseIndex += chunk.value.length
+      continue
+    }
+    // Pure insertion before base line baseIndex.
+    hunks.push({ side, baseStart: baseIndex, baseEnd: baseIndex, lines: [...chunk.value] })
+  }
+  return hunks
+}
+
+interface MergeGroup {
+  baseStart: number
+  baseEnd: number
+  ours: SideHunk[]
+  theirs: SideHunk[]
+}
+
+function joinsGroup(group: MergeGroup, hunk: SideHunk): boolean {
+  if (hunk.baseStart === hunk.baseEnd) {
+    // Insertion: conflicts only strictly inside the group's base range, or
+    // at the exact point of another insertion already in the group.
+    if (group.baseStart < hunk.baseStart && hunk.baseStart < group.baseEnd) return true
+    return [...group.ours, ...group.theirs].some(
+      other => other.baseStart === other.baseEnd && other.baseStart === hunk.baseStart,
+    )
+  }
+  // Range hunk: joins when it intersects the group's base range. A group
+  // that is only an insertion at p intersects exactly when p is strictly
+  // inside the hunk's range, which is the same test.
+  return hunk.baseStart < group.baseEnd && group.baseStart < hunk.baseEnd
+}
+
+function groupSideLines(baseLines: string[], group: MergeGroup, hunks: SideHunk[]): string[] {
+  const lines: string[] = []
+  let cursor = group.baseStart
+  for (const hunk of hunks) {
+    lines.push(...baseLines.slice(cursor, hunk.baseStart))
+    lines.push(...hunk.lines)
+    cursor = Math.max(cursor, hunk.baseEnd)
+  }
+  lines.push(...baseLines.slice(cursor, group.baseEnd))
+  return lines
+}
+
+function linesEqual(a: string[], b: string[]): boolean {
+  return a.length === b.length && a.every((line, index) => line === b[index])
+}
+
+function detectLineEnding(texts: string[]): '\n' | '\r\n' {
+  for (const text of texts) {
+    const crlf = text.match(/\r\n/g)?.length ?? 0
+    const loneLf = (text.match(/\n/g)?.length ?? 0) - crlf
+    if (crlf === 0 && loneLf === 0) continue
+    return crlf > loneLf ? '\r\n' : '\n'
+  }
+  return '\n'
+}
+
+function detectTrailingNewline(base: string, ours: string, theirs: string): boolean {
+  const has = (text: string) => /[\r\n]$/.test(text)
+  if (has(ours) === has(theirs)) return has(ours)
+  // Sides disagree: the side that changed it relative to base wins.
+  return has(ours) !== has(base) ? has(ours) : has(theirs)
+}
+
+function conflictMarkerLines(
+  segment: MergeConflictSegment,
+  labels: { oursLabel: string, theirsLabel: string, baseLabel: string, conflictStyle: 'merge' | 'diff3' },
+): string[] {
+  const lines = [`<<<<<<< ${labels.oursLabel}`, ...segment.oursLines]
+  if (labels.conflictStyle === 'diff3') lines.push(`||||||| ${labels.baseLabel}`, ...segment.baseLines)
+  lines.push('=======', ...segment.theirsLines, `>>>>>>> ${labels.theirsLabel}`)
+  return lines
+}
+
+function choiceLines(segment: MergeConflictSegment, choice: MergeChoice): string[] {
+  if (choice === 'ours') return [...segment.oursLines]
+  if (choice === 'theirs') return [...segment.theirsLines]
+  if (choice === 'base') return [...segment.baseLines]
+  if (typeof choice === 'object' && choice !== null) {
+    if ('customLines' in choice && Array.isArray(choice.customLines)
+      && choice.customLines.every(line => typeof line === 'string')) {
+      return [...choice.customLines]
+    }
+    if ('customText' in choice && typeof choice.customText === 'string') {
+      return splitLines(choice.customText)
+    }
+  }
+  throw new Error(`Lựa chọn không hợp lệ cho xung đột ${segment.conflictId}.`)
+}
+
+function renderSegments(
+  segments: MergeSegment[],
+  choices: Record<number, MergeChoice>,
+  render: {
+    lineEnding: '\n' | '\r\n'
+    trailingNewline: boolean
+    onUnresolved: 'markers' | 'ours' | 'theirs' | 'base' | 'throw'
+    oursLabel: string
+    theirsLabel: string
+    baseLabel: string
+    conflictStyle: 'merge' | 'diff3'
+  },
+): string {
+  const lines: string[] = []
+  for (const segment of segments) {
+    if (segment.type === 'clean') {
+      lines.push(...segment.lines)
+      continue
+    }
+    const choice = choices[segment.conflictId]
+    if (choice !== undefined) {
+      lines.push(...choiceLines(segment, choice))
+    } else if (render.onUnresolved === 'markers') {
+      lines.push(...conflictMarkerLines(segment, render))
+    } else if (render.onUnresolved === 'throw') {
+      throw new Error(`Xung đột ${segment.conflictId} chưa được chọn cách xử lý.`)
+    } else {
+      lines.push(...choiceLines(segment, render.onUnresolved))
+    }
+  }
+  if (lines.length === 0) return ''
+  return lines.join(render.lineEnding) + (render.trailingNewline ? render.lineEnding : '')
+}
+
+export function merge3(base: string, ours: string, theirs: string, options: MergeOptions = {}): MergeResult {
+  const baseLines = splitLines(base)
+  const allHunks = [
+    ...sideHunks(baseLines, splitLines(ours), 'ours'),
+    ...sideHunks(baseLines, splitLines(theirs), 'theirs'),
+  ].sort((a, b) =>
+    a.baseStart - b.baseStart
+    || (a.baseEnd - a.baseStart) - (b.baseEnd - b.baseStart)
+    || (a.side === b.side ? 0 : a.side === 'ours' ? -1 : 1))
+
+  const groups: MergeGroup[] = []
+  for (const hunk of allHunks) {
+    const group = groups[groups.length - 1]
+    if (group && joinsGroup(group, hunk)) {
+      group.baseStart = Math.min(group.baseStart, hunk.baseStart)
+      group.baseEnd = Math.max(group.baseEnd, hunk.baseEnd)
+      group[hunk.side].push(hunk)
+    } else {
+      const fresh: MergeGroup = { baseStart: hunk.baseStart, baseEnd: hunk.baseEnd, ours: [], theirs: [] }
+      fresh[hunk.side].push(hunk)
+      groups.push(fresh)
+    }
+  }
+
+  const segments: MergeSegment[] = []
+  const conflicts: MergeConflict[] = []
+  let cursor = 0
+  const pushUnchanged = (end: number) => {
+    if (end <= cursor) return
+    const lines = baseLines.slice(cursor, end)
+    segments.push({
+      id: segments.length,
+      type: 'clean',
+      source: 'unchanged',
+      baseStartLine: cursor + 1,
+      baseLines: [...lines],
+      lines,
+    })
+    cursor = end
+  }
+
+  for (const group of groups) {
+    pushUnchanged(group.baseStart)
+    const groupBaseLines = baseLines.slice(group.baseStart, group.baseEnd)
+    const oursLines = groupSideLines(baseLines, group, group.ours)
+    const theirsLines = groupSideLines(baseLines, group, group.theirs)
+    const baseStartLine = group.baseStart + 1
+    if (linesEqual(oursLines, theirsLines) || linesEqual(oursLines, groupBaseLines) || linesEqual(theirsLines, groupBaseLines)) {
+      const source = linesEqual(oursLines, theirsLines)
+        ? (linesEqual(oursLines, groupBaseLines) ? 'unchanged' : 'both')
+        : linesEqual(oursLines, groupBaseLines) ? 'theirs' : 'ours'
+      segments.push({
+        id: segments.length,
+        type: 'clean',
+        source,
+        baseStartLine,
+        baseLines: groupBaseLines,
+        lines: source === 'theirs' ? theirsLines : oursLines,
+      })
+    } else {
+      const conflict: MergeConflict = {
+        id: conflicts.length,
+        baseStartLine,
+        baseLines: [...groupBaseLines],
+        oursLines: [...oursLines],
+        theirsLines: [...theirsLines],
+      }
+      conflicts.push(conflict)
+      segments.push({
+        id: segments.length,
+        type: 'conflict',
+        conflictId: conflict.id,
+        baseStartLine,
+        baseLines: groupBaseLines,
+        oursLines,
+        theirsLines,
+      })
+    }
+    cursor = Math.max(cursor, group.baseEnd)
+  }
+  pushUnchanged(baseLines.length)
+
+  const lineEnding = options.lineEnding ?? detectLineEnding([base, ours, theirs])
+  const trailingNewline = detectTrailingNewline(base, ours, theirs)
+  const labels = {
+    oursLabel: options.oursLabel ?? 'ours',
+    theirsLabel: options.theirsLabel ?? 'theirs',
+    baseLabel: options.baseLabel ?? 'base',
+    conflictStyle: options.conflictStyle ?? 'merge',
+  }
+  return {
+    mergedText: renderSegments(segments, {}, { lineEnding, trailingNewline, onUnresolved: 'markers', ...labels }),
+    segments,
+    conflicts,
+    hasConflicts: conflicts.length > 0,
+    lineEnding,
+    trailingNewline,
+    ...labels,
+  }
+}
+
+/**
+ * Build the final text from a merge3 result (preferred: carries line ending,
+ * trailing newline and marker labels) or a bare segments array, applying the
+ * UI's per-conflict choices keyed by conflict id. Conflicts without a choice
+ * render as markers unless options.onUnresolved says otherwise.
+ */
+export function resolveMerge(
+  result: MergeResult,
+  choices?: Record<number, MergeChoice>,
+  options?: ResolveMergeOptions,
+): string
+export function resolveMerge(
+  segments: MergeSegment[],
+  choices?: Record<number, MergeChoice>,
+  options?: ResolveMergeOptions,
+): string
+export function resolveMerge(
+  resultOrSegments: MergeResult | MergeSegment[],
+  choices: Record<number, MergeChoice> = {},
+  options: ResolveMergeOptions = {},
+): string {
+  const result = Array.isArray(resultOrSegments) ? null : resultOrSegments
+  return renderSegments(result ? result.segments : (resultOrSegments as MergeSegment[]), choices, {
+    lineEnding: options.lineEnding ?? result?.lineEnding ?? '\n',
+    trailingNewline: options.trailingNewline ?? result?.trailingNewline ?? false,
+    onUnresolved: options.onUnresolved ?? 'markers',
+    oursLabel: options.oursLabel ?? result?.oursLabel ?? 'ours',
+    theirsLabel: options.theirsLabel ?? result?.theirsLabel ?? 'theirs',
+    baseLabel: options.baseLabel ?? result?.baseLabel ?? 'base',
+    conflictStyle: options.conflictStyle ?? result?.conflictStyle ?? 'merge',
+  })
+}
+
 export type FoldItem =
   | { kind: 'row', row: DiffRow, index: number }
   | { kind: 'fold', count: number, rowStart: number, rowEnd: number }

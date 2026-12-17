@@ -30,7 +30,7 @@ async fn version() -> Response {
         json!({
             "version": "1.0.0",
             "apiVersion": "v1",
-            "phase": 3,
+            "phase": 4,
             "service": "diffviet-server",
         }),
         &[],

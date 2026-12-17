@@ -51,6 +51,8 @@ pub fn share_metadata_json(share: &Share) -> Value {
         "expiresAt": share.expires_at,
         "createdAt": share.created_at,
         "updatedAt": share.updated_at,
+        "workspaceId": share.workspace_id,
+        "visibility": share.visibility,
     })
 }
 
@@ -87,6 +89,8 @@ fn validate_share_password(password: &str) -> ApiResult<()> {
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct CreateShareRequest {
+    workspace_id: Option<String>,
+    visibility: Option<String>,
     encrypted_blob: String,
     blob_format_version: Option<i32>,
     title: Option<String>,
@@ -147,6 +151,33 @@ async fn create_share(
             limits.share_max_count
         )));
     }
+    let visibility = body.visibility.clone().unwrap_or_else(|| {
+        if body.workspace_id.is_some() {
+            "team".to_string()
+        } else {
+            "link".to_string()
+        }
+    });
+    if visibility != "link" && visibility != "team" {
+        return Err(ApiError::validation("visibility must be link or team."));
+    }
+    let workspace_id = match &body.workspace_id {
+        Some(raw) => {
+            let parsed: Uuid = raw
+                .parse()
+                .map_err(|_| ApiError::validation("workspaceId must be a UUID."))?;
+            crate::modules::phase4::team_role(&state, raw, auth.account.id)
+                .await?
+                .ok_or_else(ApiError::forbidden)?;
+            Some(parsed)
+        }
+        None => None,
+    };
+    if visibility == "team" && workspace_id.is_none() {
+        return Err(ApiError::validation(
+            "workspaceId is required for team visibility.",
+        ));
+    }
     let share = state
         .store
         .create_share(Share {
@@ -162,8 +193,19 @@ async fn create_share(
             expires_at: now + Duration::days(expires_days),
             created_at: now,
             updated_at: now,
+            workspace_id,
+            visibility,
         })
         .await?;
+    if let Some(team_id) = share.workspace_id {
+        crate::modules::phase4::emit_webhooks(
+            &state,
+            Some(&team_id.to_string()),
+            "share.grant_created",
+            serde_json::json!({"teamId": team_id, "shareId": share.id}),
+        )
+        .await;
+    }
     Ok(json_response(
         StatusCode::CREATED,
         share_metadata_json(&share),
@@ -189,6 +231,15 @@ async fn list_shares(
 /// (blob hard-cleared on first expired access), password. Does not count
 /// a view; the caller decides.
 async fn gate_share(state: &AppState, headers: &HeaderMap, id: &str) -> ApiResult<Share> {
+    gate_share_perm(state, headers, id, "view").await
+}
+
+async fn gate_share_perm(
+    state: &AppState,
+    headers: &HeaderMap,
+    id: &str,
+    needed: &str,
+) -> ApiResult<Share> {
     state.limiter.check(
         &format!("share-view:{}:{id}", client_ip(headers)),
         state.config.share_view_rate_limit,
@@ -204,6 +255,23 @@ async fn gate_share(state: &AppState, headers: &HeaderMap, id: &str) -> ApiResul
             state.store.clear_share_blob(id).await?;
         }
         return Err(ApiError::gone("share_expired", "Share link has expired."));
+    }
+    if share.visibility == "team" {
+        // Team shares require a signed-in member/grantee with enough permission.
+        let auth = authenticate(state, headers, &Method::GET)
+            .await
+            .map_err(|_| ApiError::forbidden())?;
+        let perm =
+            crate::modules::phase4::share_permission(state, &share, Some(auth.account.id)).await?;
+        let rank = |p: &str| match p {
+            "view" => 1,
+            "comment" => 2,
+            "edit" => 3,
+            _ => 0,
+        };
+        if rank(perm.as_deref().unwrap_or("")) < rank(needed) {
+            return Err(ApiError::forbidden());
+        }
     }
     if let Some(password_hash) = &share.password_hash {
         let presented = headers
@@ -267,6 +335,8 @@ async fn get_share(
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct PatchShareRequest {
+    workspace_id: Option<String>,
+    visibility: Option<String>,
     expires_in_days: Option<i64>,
     max_views: Option<i64>,
     clear_max_views: Option<bool>,
@@ -288,7 +358,9 @@ async fn patch_share(
         .get_share(&id)
         .await?
         .ok_or_else(share_not_found)?;
-    if share.owner_id != auth.account.id {
+    let perm =
+        crate::modules::phase4::share_permission(&state, &share, Some(auth.account.id)).await?;
+    if perm.as_deref() != Some("edit") {
         return Err(share_not_found());
     }
     if share.blob_cleared || share.expires_at <= Utc::now() {
@@ -316,6 +388,26 @@ async fn patch_share(
             share.password_hash = Some(hash_password(password)?);
         }
     }
+    if let Some(raw) = &body.workspace_id {
+        let parsed: Uuid = raw
+            .parse()
+            .map_err(|_| ApiError::validation("workspaceId must be a UUID."))?;
+        crate::modules::phase4::team_role(&state, raw, auth.account.id)
+            .await?
+            .ok_or_else(ApiError::forbidden)?;
+        share.workspace_id = Some(parsed);
+    }
+    if let Some(visibility) = &body.visibility {
+        if visibility != "link" && visibility != "team" {
+            return Err(ApiError::validation("visibility must be link or team."));
+        }
+        if visibility == "team" && share.workspace_id.is_none() {
+            return Err(ApiError::validation(
+                "workspaceId is required for team visibility.",
+            ));
+        }
+        share.visibility = visibility.clone();
+    }
     if body.title.is_some() {
         share.title = validate_optional_text(&body.title, "title", 200)?;
     }
@@ -335,7 +427,17 @@ async fn delete_share(
     Path(id): Path<String>,
 ) -> ApiResult<Response> {
     let auth = authenticate(&state, &headers, &method).await?;
-    let deleted = state.store.delete_share(&id, auth.account.id).await?;
+    let share = state
+        .store
+        .get_share(&id)
+        .await?
+        .ok_or_else(share_not_found)?;
+    let perm =
+        crate::modules::phase4::share_permission(&state, &share, Some(auth.account.id)).await?;
+    if perm.as_deref() != Some("edit") {
+        return Err(share_not_found());
+    }
+    let deleted = state.store.delete_share(&id, share.owner_id).await?;
     if !deleted {
         return Err(share_not_found());
     }
@@ -389,8 +491,8 @@ async fn create_comment(
     Path(id): Path<String>,
     AppJson(body): AppJson<CreateCommentRequest>,
 ) -> ApiResult<Response> {
-    // Guests with the link may comment; the password gate still applies.
-    gate_share(&state, &headers, &id).await?;
+    // Guests with the link may comment; team shares need comment permission.
+    gate_share_perm(&state, &headers, &id, "comment").await?;
     state.limiter.check(
         &format!("comment:{}:{id}", client_ip(&headers)),
         state.config.comment_rate_limit,
@@ -438,7 +540,9 @@ async fn delete_comment(
         .get_share(&id)
         .await?
         .ok_or_else(share_not_found)?;
-    if share.owner_id != auth.account.id {
+    let perm =
+        crate::modules::phase4::share_permission(&state, &share, Some(auth.account.id)).await?;
+    if perm.as_deref() != Some("edit") {
         return Err(share_not_found());
     }
     let deleted = state.store.delete_comment(&id, comment_id).await?;
