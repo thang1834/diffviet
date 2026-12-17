@@ -6,37 +6,37 @@ tại trình duyệt của người dùng** (kể cả DOCX/XLSX/PDF/ảnh), kh�
 khoản để so sánh, có ignore dấu tiếng Việt, share link mã hoá phía client
 kèm hết hạn, và desktop offline ở giai đoạn sau.
 
-> **Trạng thái hiện tại (17/12/2026): GĐ0–GĐ5 đã triển khai** —
-> client-side diff/định dạng, backend Rust Axum `apps/server`
-> (tài khoản, share/lịch sử mã hoá, billing mock, team/API key/API
-> diff/webhook/admin), merge 3-way, tích hợp GitHub/URL chống SSRF;
-> GĐ5: Rust core thư mục/file lớn/merge3 + CLI `diffviet`, khung
-> desktop Tauri 2, WASM `similar` (patience mặc định, jsdiff
-> fallback), AI tóm tắt opt-in tắt mặc định (mock cục bộ), extension
-> MV3, VS Code extension khung, i18n zh, PWA share target.
-> **Chưa deploy production, chưa ký/phát hành installer, chưa publish
-> extension/marketplace.**
+> **Trạng thái hiện tại (17/12/2026): GĐ0–GĐ5 + hoàn thiện 12 mục
+> còn mở đã triển khai** — client-side diff/định dạng (kể cả PDF
+> vector Bézier/clipping + slider canvas), CodeMirror MergeView
+> lazy-load (chunk 96.846 B gzip, fallback textarea), backend Rust
+> Axum `apps/server` (tài khoản + OAuth Google/GitHub PKCE, share/
+> lịch sử mã hoá, team/API key/API diff/webhook/admin, thanh toán
+> Stripe/Paddle/VietQR adapter + webhook verify chữ ký, AI tóm tắt
+> OpenAI-compatible/Gemini consent từng lần), merge 3-way, GitHub/URL
+> chống SSRF, Rust core thư mục/file lớn/merge3 + CLI `diffviet`,
+> desktop Tauri 2 (dialog/mở-lưu, UI đồng bộ thư mục + file lớn/
+> merge3, workflow CI build installer unsigned 3 OS), WASM `similar`
+> (patience mặc định, jsdiff fallback), extension MV3 (load unpacked
+> Chromium E2E xanh, zip đóng gói), VS Code extension (.vsix +
+> test-electron headless xanh), i18n vi/en/zh, PWA share target
+> (E2E local xanh). **Chưa deploy production, chưa ký installer,
+> chưa publish extension/marketplace, chưa thu tiền thật.**
 > Tên DiffViet và repo `thang1834/diffviet` (private) đã được Walter chốt.
-> Web Nuxt 4 + Nuxt UI v4 prerender trang công cụ SEO, diff chạy 100%
-> client-side trong Web Worker (jsdiff), PWA offline; không cần tài
-> khoản để so sánh. Phiên bản **1.0.0**.
+> Phiên bản **1.0.0**.
 >
-> Giới hạn chưa kiểm chứng: SSO OIDC (61) đã verify chữ ký id_token
-> RS256 bằng JWKS + cấp phiên khi email verified (test khoá tự tạo,
-> chưa thử provider thật), SAML chưa làm; API diff file (56) hỗ trợ
-> text/csv/json/docx/xlsx/pdf text-layer/ảnh PPM-PGM-RGBA/PNG/JPEG;
-> PDF vector (32) trích primitive line/rect/path/text subset, chưa
-> curve/clipping/object stream; CodeMirror (19) mới đánh giá bundle
-> (~96,6 KiB gzip lazy), chưa tích hợp; desktop GUI Tauri chưa
-> compile được trên máy dev thiếu libgtk/webkit dev (commands
-> headless đã test), VS Code extension chưa chạy trong VS Code thật,
-> PWA share target chưa thử thiết bị thật;
-> OAuth Google/GitHub (43) là khung
-> tắt khi thiếu credential; email xác thực/đặt lại mật khẩu đi qua
-> dev outbox (email thật chưa tích hợp); billing (49/50) chỉ mock
-> khung — **giá, nhà cung cấp thanh toán, domain và license chưa
-> chốt**, không thu tiền thật. DB PostgreSQL thật kiểm qua CI
-> service; chạy local không `DATABASE_URL` là kho in-memory dev/test.
+> Cấu hình chờ Walter điền khi deploy (đều tắt mặc định, xem
+> [.env.example](.env.example)): OAuth
+> `OAUTH_{GOOGLE,GITHUB}_{CLIENT_ID,CLIENT_SECRET,REDIRECT_URI}`;
+> thanh toán `PAYMENT_PROVIDERS` + khóa Stripe/Paddle/VietQR và giá
+> `BILLING_PRICE_*` (seed giả định Pro 79.000 VND, Team 119.000 VND —
+> **sửa được, chưa phải giá chốt cuối**); AI `AI_PROVIDER/AI_API_KEY/
+> AI_MODEL`; identifier desktop qua repo variable
+> `DIFFVIET_DESKTOP_IDENTIFIER`; chứng thư ký số desktop là bước
+> phát hành. Chưa kiểm chứng provider live (OAuth/Stripe/Paddle/AI),
+> share sheet thiết bị thật qua HTTPS, click context-menu extension
+> thật, installer đã ký/cài thử. DB PostgreSQL thật kiểm qua CI
+> service; local không `DATABASE_URL` là kho in-memory dev/test.
 >
 > Sản phẩm **độc lập, clean-room**: không sao chép giao diện, nội dung
 > hay code của Diffchecker hoặc đối thủ nào. Không dùng tên "Diffchecker"

@@ -9,6 +9,27 @@ dụng nên các mục dưới đây ghi thay đổi tài liệu và quyết đ�
 
 ## [Unreleased]
 
+### Added (hoàn thiện 12 mục còn mở, 17/12/2026)
+
+- Web: CodeMirror MergeView lazy-load thật (#19, chunk 96.846 B gzip,
+  fallback textarea, E2E Chromium), PDF vector Bézier/clipping/
+  transform/màu/text + slider canvas theo trang (#32, giới hạn
+  shading/Form XObject/object stream ghi rõ), extension MV3 load
+  unpacked Chromium E2E 7/7 + zip reproducible (#70), VS Code
+  .vsix + test-electron headless xanh (#72), PWA share target E2E
+  local + sửa bug đăng ký service worker (#74).
+- Desktop: Tauri dialog/mở-lưu file, UI đồng bộ thư mục (#66) và
+  file lớn tiến trình/huỷ + merge3 (#67), workflow
+  `.github/workflows/desktop.yml` build installer unsigned
+  linux/windows/macos (#65, đóng khi CI build GUI xanh; ký số là
+  bước phát hành cần chứng thư).
+- Server: OAuth Google/GitHub PKCE + email verified policy (#43),
+  Stripe Checkout/Paddle/VietQR EMVCo + webhook verify chữ ký +
+  subscription lifecycle, giá cấu hình `BILLING_PRICE_*` seed giả
+  định sửa được (#49/#50), AI OpenAI-compatible/Gemini consent từng
+  lần enforce server+client (#69). Tất cả tắt mặc định khi thiếu
+  cấu hình, chưa kiểm chứng provider live, không thu tiền thật.
+
 ### Added (GĐ5)
 
 - GĐ5 (tính năng 65–74), **chưa deploy/ký/publish**: `crates/diffviet-core`
