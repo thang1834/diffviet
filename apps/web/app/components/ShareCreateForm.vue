@@ -14,6 +14,7 @@ const props = withDefaults(defineProps<{
 }>(), { initialLeft: '', initialRight: '', initialLeftName: '', initialRightName: '', formatKind: 'text' })
 
 const { locale, prefix } = useLocale()
+const base = useRuntimeConfig().app.baseURL.replace(/\/$/, '')
 const api = useApi()
 const { ensureLoaded, state } = useAccount()
 
@@ -98,7 +99,7 @@ async function create() {
         ...(maxViews.value && maxViews.value > 0 ? { maxViews: maxViews.value } : {}),
       },
     })
-    createdUrl.value = `${location.origin}${prefix.value}/s/${result.id}#k=${keyB64url}`
+    createdUrl.value = `${location.origin}${base}${prefix.value}/s/${result.id}#k=${keyB64url}`
   } catch (err) {
     error.value = translateApiError(err, locale.value)
   } finally {

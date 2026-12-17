@@ -1,0 +1,68 @@
+name: GitHub Pages
+
+# Static web build for https://thang1834.github.io/diffviet/ — the
+# client-side diff tool only. Backend features (account, share links,
+# team, API, billing, AI) need apps/server and stay off on Pages
+# (NUXT_PUBLIC_API_BASE_URL is intentionally unset here).
+# The project site serves under /diffviet/, so the build bakes that
+# base path in via NUXT_APP_BASE_URL.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "apps/web/**"
+      - "packages/**"
+      - "package.json"
+      - "package-lock.json"
+      - ".github/workflows/pages.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Build web tĩnh (base /diffviet/)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+      - name: Cài dependencies (npm ci)
+        run: npm ci --no-audit --no-fund
+      - name: Generate prerender với base path /diffviet/
+        env:
+          NUXT_APP_BASE_URL: /diffviet/
+        run: npm run generate -w @diffviet/web
+      - name: Kiểm tra asset URL chứa base path
+        run: |
+          grep -q '/diffviet/_nuxt/' apps/web/.output/public/index.html
+          grep -q '/diffviet/manifest.webmanifest' apps/web/.output/public/index.html
+          test -f apps/web/.output/public/sw.js
+          test -f apps/web/.output/public/manifest.webmanifest
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: apps/web/.output/public
+
+  deploy:
+    name: Deploy GitHub Pages
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

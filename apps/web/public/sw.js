@@ -2,12 +2,15 @@
 // Strategy: navigations network-first with cache fallback; static assets
 // cache-first with background refresh. User diff content is never fetched
 // over the network, so nothing private can enter this cache.
-const CACHE = 'diffviet-shell-v3'
+const CACHE = 'diffviet-shell-v4'
 // PWA share target (#74): keep in sync with app/utils/share-target.ts.
 const SHARE_CACHE = 'diffviet-share-target-v1'
 const SHARE_CACHE_KEY = '/__share-target/payload'
 const MAX_SHARE_FILE_BYTES = 10 * 1024 * 1024
-const SHELL = ['/', '/manifest.webmanifest', '/icons/icon.svg', '/icons/icon-192.png', '/icons/icon-512.png']
+// Deployment base derived from the worker's own URL: '/' at a domain
+// root, '/diffviet/' on the GitHub Pages project site.
+const BASE = self.location.pathname.replace(/sw\.js$/, '')
+const SHELL = [BASE, `${BASE}manifest.webmanifest`, `${BASE}icons/icon.svg`, `${BASE}icons/icon-192.png`, `${BASE}icons/icon-512.png`]
 
 self.addEventListener('install', (event) => {
   event.waitUntil(caches.open(CACHE).then(cache => cache.addAll(SHELL)).then(() => self.skipWaiting()))
@@ -52,21 +55,22 @@ async function handleShareTarget(request) {
     SHARE_CACHE_KEY,
     new Response(JSON.stringify(payload), { headers: { 'content-type': 'application/json' } }),
   )
-  return Response.redirect('/share-target?shared=1', 303)
+  return Response.redirect(`${BASE}share-target?shared=1`, 303)
 }
 
 self.addEventListener('fetch', (event) => {
   const { request } = event
   const url = new URL(request.url)
-  if (request.method === 'POST' && url.origin === self.location.origin && url.pathname === '/share-target') {
-    event.respondWith(handleShareTarget(request).catch(() => Response.redirect('/share-target?shared=error', 303)))
+  if (request.method === 'POST' && url.origin === self.location.origin && url.pathname === `${BASE}share-target`) {
+    event.respondWith(handleShareTarget(request).catch(() => Response.redirect(`${BASE}share-target?shared=error`, 303)))
     return
   }
   if (request.method !== 'GET' || url.origin !== self.location.origin) return
   // Phase 3: never cache API responses (profile/shares/history blobs) and
   // never cache account/share navigations.
-  if (url.pathname.startsWith('/api/')) return
-  const privatePage = /^\/(en\/|zh\/)?(account|s\/|share\/)/.test(url.pathname) || url.pathname === '/share-target'
+  if (url.pathname.startsWith(`${BASE}api/`)) return
+  const appPath = url.pathname.startsWith(BASE) ? `/${url.pathname.slice(BASE.length)}` : url.pathname
+  const privatePage = /^\/(en\/|zh\/)?(account|s\/|share\/)/.test(appPath) || appPath === '/share-target'
   if (request.mode === 'navigate') {
     if (privatePage) return
     event.respondWith(
@@ -76,7 +80,7 @@ self.addEventListener('fetch', (event) => {
           caches.open(CACHE).then(cache => cache.put(request, copy))
           return response
         })
-        .catch(() => caches.match(request).then(cached => cached ?? caches.match('/'))),
+        .catch(() => caches.match(request).then(cached => cached ?? caches.match(BASE))),
     )
     return
   }

@@ -9,6 +9,16 @@ dụng nên các mục dưới đây ghi thay đổi tài liệu và quyết đ�
 
 ## [Unreleased]
 
+### Added (GitHub Pages, 18/12/2026)
+
+- Workflow `.github/workflows/pages.yml` deploy bản web tĩnh lên
+  <https://thang1834.github.io/diffviet/> (push `main` chạm
+  `apps/web/**`/`packages/**` hoặc chạy tay). Base path cấu hình qua
+  `NUXT_APP_BASE_URL` (mặc định `/`, Pages đặt `/diffviet/`); service
+  worker/manifest/hreflang/share URL đều theo base. Pages chỉ có diff
+  client-side + PWA, tính năng backend tắt vì không có `apps/server`.
+
+
 ### Added (hoàn thiện 12 mục còn mở, 17/12/2026)
 
 - Web: CodeMirror MergeView lazy-load thật (#19, chunk 96.846 B gzip,

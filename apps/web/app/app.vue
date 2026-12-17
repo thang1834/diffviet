@@ -2,6 +2,7 @@
 const { t, prefix, locale } = useLocale()
 const colorMode = useColorMode()
 const route = useRoute()
+const base = useRuntimeConfig().app.baseURL.replace(/\/$/, '')
 // Same page in each locale (#73): vi at /, en at /en, zh at /zh.
 const localeLinks = computed(() => ([
   { code: 'vi' as const, label: 'VI', to: localizedPath(route.path, 'vi') },
@@ -10,8 +11,8 @@ const localeLinks = computed(() => ([
 ]))
 useHead({
   link: computed(() => [
-    ...localeLinks.value.map(link => ({ rel: 'alternate' as const, hreflang: link.code, href: link.to })),
-    { rel: 'alternate' as const, hreflang: 'x-default', href: localizedPath(route.path, 'vi') },
+    ...localeLinks.value.map(link => ({ rel: 'alternate' as const, hreflang: link.code, href: `${base}${link.to}` })),
+    { rel: 'alternate' as const, hreflang: 'x-default', href: `${base}${localizedPath(route.path, 'vi')}` },
   ]),
 })
 </script>

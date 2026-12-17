@@ -6,7 +6,7 @@ tại trình duyệt của người dùng** (kể cả DOCX/XLSX/PDF/ảnh), kh�
 khoản để so sánh, có ignore dấu tiếng Việt, share link mã hoá phía client
 kèm hết hạn, và desktop offline ở giai đoạn sau.
 
-> **Trạng thái hiện tại (17/12/2026): GĐ0–GĐ5 + hoàn thiện 12 mục
+> **Trạng thái hiện tại (18/12/2026): GĐ0–GĐ5 + hoàn thiện 12 mục
 > còn mở đã triển khai** — client-side diff/định dạng (kể cả PDF
 > vector Bézier/clipping + slider canvas), CodeMirror MergeView
 > lazy-load (chunk 96.846 B gzip, fallback textarea), backend Rust
@@ -20,9 +20,17 @@ kèm hết hạn, và desktop offline ở giai đoạn sau.
 > (patience mặc định, jsdiff fallback), extension MV3 (load unpacked
 > Chromium E2E xanh, zip đóng gói), VS Code extension (.vsix +
 > test-electron headless xanh), i18n vi/en/zh, PWA share target
-> (E2E local xanh). **Chưa deploy production, chưa ký installer,
-> chưa publish extension/marketplace, chưa thu tiền thật.**
-> Tên DiffViet và repo `thang1834/diffviet` (private) đã được Walter chốt.
+> (E2E local xanh). **Chưa ký installer, chưa publish
+> extension/marketplace, chưa thu tiền thật.**
+> Tên DiffViet và repo `thang1834/diffviet` (public) đã được Walter chốt.
+>
+> **Bản web tĩnh trên GitHub Pages:**
+> <https://thang1834.github.io/diffviet/> — workflow
+> `.github/workflows/pages.yml` tự build (base path `/diffviet/`) và
+> deploy mỗi lần push `main` chạm `apps/web/**`/`packages/**`. Pages
+> chỉ chứa file tĩnh nên dùng được toàn bộ diff client-side + PWA;
+> tính năng backend (tài khoản, share link, team, API, thanh toán,
+> AI) cần `apps/server` nên tắt trên Pages.
 > Phiên bản **1.0.0**.
 >
 > Cấu hình chờ Walter điền khi deploy (đều tắt mặc định, xem

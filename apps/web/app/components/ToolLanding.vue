@@ -3,6 +3,7 @@ import type { ToolPage } from '../utils/tools'
 
 const props = defineProps<{ tool: ToolPage }>()
 const { locale, prefix } = useLocale()
+const base = useRuntimeConfig().app.baseURL.replace(/\/$/, '')
 const title = computed(() => locale.value === 'vi' ? props.tool.titleVi : props.tool.titleEn)
 const intro = computed(() => locale.value === 'vi' ? props.tool.introVi : props.tool.introEn)
 const guide = computed(() => locale.value === 'vi' ? props.tool.guideVi : props.tool.guideEn)
@@ -16,9 +17,9 @@ useSeoMeta({
 useHead({
   htmlAttrs: { lang: locale.value },
   link: [
-    { rel: 'alternate', hreflang: 'vi', href: `/tools/${props.tool.slug}` },
-    { rel: 'alternate', hreflang: 'en', href: `/en/tools/${props.tool.slug}` },
-    { rel: 'alternate', hreflang: 'zh', href: `/zh/tools/${props.tool.slug}` },
+    { rel: 'alternate', hreflang: 'vi', href: `${base}/tools/${props.tool.slug}` },
+    { rel: 'alternate', hreflang: 'en', href: `${base}/en/tools/${props.tool.slug}` },
+    { rel: 'alternate', hreflang: 'zh', href: `${base}/zh/tools/${props.tool.slug}` },
   ],
 })
 </script>

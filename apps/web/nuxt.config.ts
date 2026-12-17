@@ -22,6 +22,11 @@ try {
 } catch {
   aiOrigin = ''
 }
+// Base path for subpath hosting (GitHub Pages project site serves under
+// /diffviet/). Default '/' keeps local/desktop/VPS builds unchanged;
+// the Pages workflow sets NUXT_APP_BASE_URL=/diffviet/.
+const baseSegment = (nodeEnv.NUXT_APP_BASE_URL ?? '/').trim().replace(/^\/+|\/+$/g, '')
+const appBaseUrl = baseSegment ? `/${baseSegment}/` : '/'
 const csp = [
   "default-src 'self'",
   // 'wasm-unsafe-eval' lets the Rust/WASM diff core (#68) compile; it does
@@ -52,6 +57,7 @@ export default defineNuxtConfig({
   ssr: true,
   compatibilityDate: '2026-12-17',
   app: {
+    baseURL: appBaseUrl,
     head: {
       htmlAttrs: { lang: 'vi' },
       title: 'DiffViet — So sánh diff 100% tại trình duyệt',
@@ -63,9 +69,9 @@ export default defineNuxtConfig({
         { name: 'theme-color', content: '#0f766e' },
       ],
       link: [
-        { rel: 'manifest', href: '/manifest.webmanifest' },
-        { rel: 'icon', type: 'image/svg+xml', href: '/icons/icon.svg' },
-        { rel: 'apple-touch-icon', href: '/icons/icon-192.png' },
+        { rel: 'manifest', href: `${appBaseUrl}manifest.webmanifest` },
+        { rel: 'icon', type: 'image/svg+xml', href: `${appBaseUrl}icons/icon.svg` },
+        { rel: 'apple-touch-icon', href: `${appBaseUrl}icons/icon-192.png` },
       ],
     },
   },

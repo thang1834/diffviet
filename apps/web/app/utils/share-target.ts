@@ -12,7 +12,9 @@
 
 export const SHARE_CACHE = 'diffviet-share-target-v1'
 export const SHARE_CACHE_KEY = '/__share-target/payload'
-export const SHARE_TARGET_PATH = '/share-target'
+// Relative to the manifest URL so it resolves under any base path
+// ('/' on a domain root, '/diffviet/' on GitHub Pages).
+export const SHARE_TARGET_PATH = 'share-target'
 /** Per-file cap, aligned with the web text limit (10 MB/side). */
 export const MAX_SHARE_FILE_BYTES = 10 * 1024 * 1024
 export const MAX_SHARE_TEXT_CHARS = 2_000_000

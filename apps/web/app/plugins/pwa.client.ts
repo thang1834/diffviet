@@ -5,8 +5,11 @@
 // network by design).
 export default defineNuxtPlugin(() => {
   if (!('serviceWorker' in navigator)) return
+  // Respect the deployment base path (GitHub Pages: /diffviet/) so the
+  // worker registers under the app scope, not the domain root.
+  const baseURL = useRuntimeConfig().app.baseURL
   const register = () => {
-    navigator.serviceWorker.register('/sw.js').catch(() => {
+    navigator.serviceWorker.register(`${baseURL}sw.js`, { scope: baseURL }).catch(() => {
       // Offline support is progressive enhancement; the tool still works.
     })
   }
