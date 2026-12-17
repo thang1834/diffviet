@@ -3,7 +3,7 @@
 > Lõi sản phẩm chạy trên máy người dùng nên vận hành nhẹ ở đầu và nặng dần
 > theo giai đoạn: GĐ0–GĐ2 static hosting + CDN, backend Rust Axum +
 > PostgreSQL từ GĐ3, desktop Tauri 2 ở GĐ5. Catalog 74 tính năng, API tổng
-> 42 endpoint. Deploy production chỉ khi Walter có lời.
+> 65 endpoint. Deploy production chỉ khi Walter có lời.
 
 ## 1. Môi trường
 

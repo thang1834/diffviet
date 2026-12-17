@@ -1,9 +1,12 @@
 # Mô hình dữ liệu — DiffViet
 
-> Kích hoạt từ GĐ3. GĐ0–GĐ2 không có cơ sở dữ liệu máy chủ: lịch sử
-> và cài đặt nằm trong IndexedDB trên máy người dùng. File này chỉ
-> mô hình hoá dữ liệu buộc phải ở server: tài khoản, share, lịch
-> sử đồng bộ, thuê bao và (GĐ4) team/API key.
+> Trạng thái GĐ3 (17/12/2026): backend `apps/server` chạy kho
+> in-memory cho dev/test và PostgreSQL + sqlx khi đặt
+> `DATABASE_URL` (DB thật kiểm qua CI service `postgres:16-alpine`,
+> chưa deploy production). Bảng dưới đây là mô hình thực tế GĐ3;
+> billing chỉ là bản ghi mock khung, giá/gói chưa chốt. GĐ0–GĐ2
+> không có cơ sở dữ liệu máy chủ: lịch sử và cài đặt nằm trong
+> IndexedDB trên máy người dùng.
 
 ## 1. Nguyên tắc dữ liệu
 
@@ -24,15 +27,23 @@
 
 | Bảng | Trường chính | Ghi chú |
 |---|---|---|
-| `accounts` | `id`, `email` (duy nhất), `password_hash`, `display_name`, `locale`, `status` | Mật khẩu chỉ lưu băm mạnh; tài khoản OAuth có thể không có mật khẩu |
-| `oauth_identities` | `account_id`, `provider`, `provider_subject` | Một tài khoản gắn nhiều nhà cung cấp |
-| `sessions` | `account_id`, `token_hash`, `expires_at`, `last_seen_at` | Chỉ lưu băm token phiên, không lưu token rõ |
-| `account_settings` | `account_id`, `settings` (JSONB) | Cài đặt đồng bộ: ngôn ngữ, tuỳ chọn diff mặc định; không chứa nội dung |
-| `shares` | `id`, `owner_id`, `encrypted_blob`, `blob_size`, `expires_at`, `password_protected`, `view_count` | Blob mã hoá phía client; `id` đủ entropy chống đoán link |
-| `history_items` | `id`, `owner_id`, `encrypted_blob`, `blob_size`, `title` (tuỳ chọn), `format_kind` | `format_kind` chỉ là loại định dạng (text/json/…), không phải nội dung |
-| `subscriptions` | `account_id`, `plan`, `status`, `current_period_end`, `provider_ref` | Gói và giá là **giả định chưa chốt** |
-| `billing_events` | `provider`, `provider_event_id` (duy nhất), `account_id`, `event_kind`, `processed_at` | Chống xử lý trùng webhook thanh toán |
+| `accounts` | `id`, `email` (duy nhất), `password_hash` (Argon2id), `display_name`, `locale`, `email_verified_at`, `status` | Tài khoản OAuth khung có thể không có mật khẩu; OAuth thật chưa kiểm chứng |
+| `oauth_identities` | `account_id`, `provider`, `provider_subject` | Khung tính năng 43, tắt khi thiếu credential |
+| `sessions` | `account_id`, `session_token_hash`, `refresh_token_hash`, `expires_at`, `refresh_expires_at`, `revoked_at` | Cookie session + refresh rotation; chỉ lưu băm token, không JWT, không token rõ |
+| `auth_tokens` | `account_id`, `kind` (`email_verification`/`password_reset`), `token_hash`, `expires_at`, `used_at` | Token một lần; dev/test thư vào dev outbox, email thật chưa tích hợp |
+| `account_settings` | `account_id`, `settings` (JSONB), `version` | Cài đặt đồng bộ kèm version chống ghi đè; không chứa nội dung diff |
+| `shares` | `id`, `owner_id`, `encrypted_blob`, `blob_size`, `expires_at`, `password_hash` (tuỳ chọn), `max_views` (tuỳ chọn), `view_count`, `revoked_at` | Blob mã hoá phía client; `id` đủ entropy chống đoán link; băm mật khẩu chỉ để cổng tải blob |
+| `share_comments` | `id`, `share_id`, `author_id` (tuỳ chọn), `line_anchor`, `encrypted_body`, `created_at` | Thân bình luận mã hoá phía client (52); server không đọc được |
+| `history_folders` | `id`, `owner_id`, `name` | Thư mục lịch sử của một tài khoản |
+| `history_items` | `id`, `owner_id`, `folder_id` (tuỳ chọn), `encrypted_blob`, `blob_size`, `title` (tuỳ chọn), `format_kind`, `version` | `format_kind` chỉ là loại định dạng; `version` cho xung đột đồng bộ (409) |
+| `subscriptions` | `account_id`, `plan`, `status`, `current_period_end`, `provider`, `provider_ref` | GĐ3 chỉ bản ghi mock (`provider=mock`); gói/giá **giả định chưa chốt** |
+| `billing_receipts` | `account_id`, `subscription_id`, `amount`, `currency`, `status`, `provider_ref`, `issued_at` | Biên nhận mock khung (50); không phải chứng từ thu tiền thật |
+| `billing_events` | `provider`, `provider_event_id` (duy nhất), `account_id`, `event_kind`, `processed_at` | Khung chống xử lý trùng webhook; provider thật chưa chốt/kiểm chứng |
+| `checkout_sessions` | `id`, `account_id`, `plan`, `status`, `provider`, `provider_ref`, `expires_at` | Phiên checkout mock khung (49); không phải phiên thu tiền thật |
 
+Dev outbox (thư xác thực/đặt lại ở dev) và bộ đếm rate-limit/
+quota là trạng thái trong tiến trình ở GĐ3, không phải bảng DB và
+không cần Redis; dev outbox tắt ở production.
 ## 3. Thực thể GĐ4–GĐ5
 
 | Bảng | Giai đoạn | Trường chính | Ghi chú |
@@ -49,9 +60,12 @@
 ## 4. Quan hệ chính
 
 ```text
-accounts 1—n oauth_identities, sessions, shares, history_items
+accounts 1—n oauth_identities, sessions, auth_tokens, shares,
+             history_folders, history_items
 accounts 1—1 account_settings, subscriptions (hiện hành)
-accounts 1—n billing_events
+accounts 1—n billing_receipts, billing_events
+shares   1—n share_comments
+history_folders 1—n history_items (folder_id tuỳ chọn)
 teams    1—n team_members n—1 accounts
 teams/accounts 1—n api_keys 1—n api_usage_daily
 teams    1—n webhooks
@@ -65,8 +79,10 @@ bảng `history_items`.
 
 ## 5. Vòng đời và xoá dữ liệu
 
-- Share tự hết hạn theo `expires_at` do người tạo chọn trong giới
-  hạn gói; job nền xoá cứng blob sau hết hạn, không giữ bản sao.
+- Share tự hết hạn theo `expires_at` (mặc định giả định 7 ngày,
+  chưa chốt), vượt `max_views` hoặc bị chủ thu hồi thì không tải
+  được nữa; cleanup (endpoint admin có token, hoặc job nền khi
+  deploy) xoá cứng blob + bình luận của share, không giữ bản sao.
 - Xoá tài khoản: xoá hoặc ẩn danh hoá dữ liệu tài khoản, xoá share
   và lịch sử của tài khoản, giữ lại bản ghi thanh toán theo nghĩa
   vụ kế toán/pháp lý tối thiểu.

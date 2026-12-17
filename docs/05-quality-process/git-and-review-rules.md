@@ -2,7 +2,7 @@
 
 > Áp dụng từ bản 1.0.0 cho mọi bề mặt: web Nuxt 4, backend Rust Axum từ
 > GĐ3, desktop Tauri 2 ở GĐ5. Catalog 74 tính năng (GĐ0 1–10, GĐ1 11–26,
-> GĐ2 27–40, GĐ3 41–52, GĐ4 53–64, GĐ5 65–74), API tổng 42 endpoint.
+> GĐ2 27–40, GĐ3 41–52, GĐ4 53–64, GĐ5 65–74), API tổng 65 endpoint.
 
 ## 1. Nguyên tắc
 

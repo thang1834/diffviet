@@ -2,7 +2,7 @@
 
 > Sản phẩm mới bắt đầu ở phiên bản **1.0.0**. Bề mặt theo giai đoạn: web +
 > PWA từ GĐ0, backend/API từ GĐ3, desktop Tauri 2 ở GĐ5. Catalog 74 tính
-> năng, API tổng 42 endpoint. Deploy production chỉ khi Walter có lời.
+> năng, API tổng 65 endpoint. Deploy production chỉ khi Walter có lời.
 
 ## 1. Nguyên tắc
 
@@ -51,7 +51,7 @@
 
 ## 5. Tương thích API ngược (từ GĐ3)
 
-- API `/api/v1` tổng đích 42 endpoint; trong cùng major không xoá/đổi nghĩa
+- API `/api/v1` tổng đích 65 endpoint; trong cùng major không xoá/đổi nghĩa
   trường, chỉ thêm trường tuỳ chọn — [đặc tả API](../03-backend-data/api-specification.md).
 - Share link còn hạn phải mở được qua các bản phát hành; đổi định dạng mã
   hoá theo [ADR-0005](../adr/0005-share-link-encryption-expiry.md) phải đọc

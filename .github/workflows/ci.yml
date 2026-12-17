@@ -30,7 +30,7 @@ jobs:
         run: python scripts/create_issues.py --dry-run
 
   kiem-tra-web:
-    name: Typecheck, test và build web (GĐ0–GĐ2)
+    name: Typecheck, test và build web (GĐ0–GĐ3)
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -43,6 +43,8 @@ jobs:
         run: npm ci --no-audit --no-fund
       - name: Unit test diff-core + format-core
         run: npm test
+      - name: Unit test web (crypto/account/share, nếu có script test)
+        run: npm run test -w @diffviet/web --if-present
       - name: Typecheck web
         run: npm run typecheck
       - name: Build prerender web
@@ -51,3 +53,44 @@ jobs:
         run: npm run bundle:report
       - name: Benchmark hồi quy diff engine
         run: npm run benchmark
+
+  kiem-tra-server:
+    name: Kiểm tra server Rust + PostgreSQL (GĐ3)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: diffviet
+          POSTGRES_PASSWORD: diffviet
+          POSTGRES_DB: diffviet
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U diffviet -d diffviet"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      TEST_DATABASE_URL: postgres://diffviet:diffviet@localhost:5432/diffviet
+      CARGO_TERM_COLOR: always
+    defaults:
+      run:
+        working-directory: apps/server
+    steps:
+      - uses: actions/checkout@v4
+      - name: Cài Rust stable (rustfmt + clippy)
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+      - name: Cache cargo
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: apps/server
+      - name: Kiểm tra định dạng (cargo fmt)
+        run: cargo fmt --check
+      - name: Kiểm tra clippy
+        run: cargo clippy --all-targets -- -D warnings
+      - name: Test server (in-memory + PostgreSQL service)
+        run: cargo test

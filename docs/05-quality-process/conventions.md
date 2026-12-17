@@ -2,7 +2,7 @@
 
 > Áp dụng cho toàn bộ mã nguồn từ bản 1.0.0: web Nuxt 4 + Nuxt UI v4,
 > backend Rust Axum từ GĐ3, desktop Tauri 2 ở GĐ5. Catalog 74 tính năng,
-> API tổng 42 endpoint; tham chiếu tính năng theo số trong
+> API tổng 65 endpoint; tham chiếu tính năng theo số trong
 > [feature catalog](../01-product/feature-catalog.md).
 
 ## 1. Ngôn ngữ
@@ -68,7 +68,7 @@
 
 ## 5. API và lỗi
 
-- API REST JSON, tiền tố `/api/v1`, tổng đích 42 endpoint; endpoint chỉ tồn
+- API REST JSON, tiền tố `/api/v1`, tổng đích 65 endpoint; endpoint chỉ tồn
   tại khi dữ liệu buộc phải ở server — [đặc tả API](../03-backend-data/api-specification.md).
 - Lỗi trả mã máy đọc được theo [mã lỗi API](../03-backend-data/api-error-codes.md)
   kèm thông điệp tiếng Việt cho người dùng; không trả stack trace, không

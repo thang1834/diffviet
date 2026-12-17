@@ -56,7 +56,7 @@ nào đọc requirements + tài liệu 02/03/04 của giai đoạn đó và test
 | [diff-engine-and-algorithms.md](03-backend-data/diff-engine-and-algorithms.md) | Myers/patience/histogram, Worker/WASM, trần file lớn |
 | [import-export-formats.md](03-backend-data/import-export-formats.md) | Định dạng hỗ trợ, giới hạn, mã hoá, xuất patch/report |
 | [data-model.md](03-backend-data/data-model.md) | Account/share/history/subscription (GĐ3+) |
-| [api-specification.md](03-backend-data/api-specification.md) | **42 endpoint đích**, MVP GĐ0–GĐ2 chỉ 0–2 |
+| [api-specification.md](03-backend-data/api-specification.md) | **65 endpoint** (GĐ3: 43 gồm health/version + 1 dev-only), luồng diff không cần API |
 | [api-error-codes.md](03-backend-data/api-error-codes.md) | Mã lỗi API và thông điệp tiếng Việt |
 | [backend-rules.md](03-backend-data/backend-rules.md) | Quy tắc backend Rust Axum (kích hoạt GĐ3) |
 | [database-rules.md](03-backend-data/database-rules.md) | Quy tắc PostgreSQL/migration (kích hoạt GĐ3) |
@@ -123,4 +123,4 @@ Kiểm chứng cuối đợt khởi tạo 17/12/2026: 65 file (58 Markdown, tron
 55 file trong `docs/`), 6.658 dòng; `check_links.py`: 491 link nội bộ,
 **0 hỏng**, 0 vi phạm vệ sinh; `create_issues.py --dry-run`: đủ 74 tính
 năng đúng khoảng giai đoạn (P0 35/P1 26/P2 13), 37 nhãn; API đích 42
-endpoint đánh số 1–42 (GĐ0–GĐ2: 2, GĐ3: 18, GĐ4: +16, GĐ5: +6).
+endpoint đánh số 1–65 (GĐ3: 43 gồm health/version, GĐ4: +16, GĐ5: +6; cập nhật GĐ3 17/12/2026).

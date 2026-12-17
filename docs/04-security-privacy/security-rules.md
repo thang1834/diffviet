@@ -1,8 +1,8 @@
 # Quy tắc bảo mật — DiffViet
 
 > Sản phẩm privacy-first, xử lý 100% phía client ở luồng so sánh; backend
-> Rust Axum + PostgreSQL chỉ từ GĐ3. Tên DiffViet đã chốt chờ Walter
-> chốt. Giá/giới hạn gói nhắc trong bộ docs là **giả định chưa chốt**.
+> Rust Axum + PostgreSQL từ GĐ3 (đang triển khai, chưa deploy;
+> OAuth/email/payment thật chưa kiểm chứng). Tên DiffViet đã chốt. Giá/giới hạn gói nhắc trong bộ docs là **giả định chưa chốt**.
 
 ## 1. Nguyên tắc chung
 
@@ -40,9 +40,11 @@
 - Header kèm theo: `X-Content-Type-Options: nosniff`,
   `Referrer-Policy: no-referrer` (đặc biệt trang share để không lộ URL),
   `Permissions-Policy` tắt camera/microphone/geolocation không dùng.
-- HTTPS toàn site, HSTS khi đã ổn định tên miền; cookie phiên (GĐ3)
-  `HttpOnly; Secure; SameSite=Lax` trở lên, token CSRF cho thao tác đổi
-  trạng thái dùng cookie.
+- HTTPS toàn site, HSTS khi đã ổn định tên miền; cookie phiên GĐ3
+  `HttpOnly; SameSite=Lax` trở lên, `Secure` bật ở production HTTPS
+  qua `COOKIE_SECURE` (dev localhost tắt), CSRF token bắt buộc cho
+  thao tác ghi qua cookie; CORS chỉ origin trong
+  `CORS_ALLOWED_ORIGINS` kèm credentials.
 - Không script bên thứ ba trên trang có editor/nội dung: analytics tự host
   hoặc không cookie, chỉ sự kiện không nội dung (xem
   [quyền riêng tư](privacy-and-compliance.md)). Quảng cáo, nếu sau này có,
@@ -88,18 +90,25 @@
 - Token định danh share entropy tối thiểu 128 bit từ CSPRNG; hết hạn mặc
   định ngắn (giả định 7 ngày, chưa chốt), thu hồi/gia hạn bởi chủ sở hữu;
   xem [ADR-0005](../adr/0005-share-link-encryption-expiry.md).
-- Mật khẩu share (nếu đặt) là lớp bảo vệ thêm, không thay mã hoá; sai
-  mật khẩu/khoá trả lỗi chung chung, rate-limit thử sai.
+- Mật khẩu share (nếu đặt) là lớp bảo vệ thêm, không thay mã hoá;
+  server so băm Argon2id để cổng tải blob, sai mật khẩu/khoá trả
+  lỗi chung chung, rate-limit thử sai; `maxViews` và thu hồi/gia
+  hạn do chủ share kiểm soát, cleanup xoá cứng blob hết hạn.
 - Trang mở share: `Referrer-Policy: no-referrer`, không analytics chứa
   URL/token, không script thứ ba.
 
 ## 7. Xác thực, phiên, phân quyền (GĐ3+)
 
-- Mật khẩu băm bằng thuật toán mạnh có salt (Argon2id/bcrypt theo
-  [quy tắc backend](../03-backend-data/backend-rules.md)); không lưu mật
-  khẩu gốc, không log mật khẩu/token.
-- OAuth (nếu có) qua nhà cung cấp uy tín, state + PKCE; liên kết tài khoản
-  phải xác nhận, không tự gộp theo email chưa xác minh.
+- Mật khẩu băm Argon2id (kể cả mật khẩu share, chỉ để cổng tải
+  blob); không lưu mật khẩu gốc, không log mật khẩu/token. Phiên
+  là cookie session + refresh rotation (refresh cũ huỷ khi xoay
+  vòng), server chỉ lưu băm token, không JWT.
+- Token xác thực email/đặt lại mật khẩu dùng một lần, có hạn; dev
+  outbox chỉ ở dev/test và tắt ở production, email thật chưa tích
+  hợp nên chưa coi là kênh khôi phục production.
+- OAuth Google/GitHub (43) hiện là khung tắt khi thiếu credential,
+  chưa kiểm chứng thật; khi bật phải có state + PKCE, liên kết tài
+  khoản phải xác nhận, không tự gộp theo email chưa xác minh.
 - Mọi endpoint kiểm tra quyền sở hữu/team theo
   [ma trận RBAC](rbac-permission-matrix.md); id không đoán được không thay
   thế kiểm tra quyền.

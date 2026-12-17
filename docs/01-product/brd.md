@@ -92,7 +92,7 @@ chia sẻ 12 (41–52), GĐ4 Pro/team/API 12 (53–64), GĐ5 desktop và mở r�
 | GĐ4 | Workspace team, API công khai + API key, webhook, merge 3 chiều, tích hợp Git | Mở rộng |
 | GĐ5 | Desktop Tauri 2 offline (file lớn, thư mục), AI tóm tắt khác biệt, extension | Tuỳ chọn đồng bộ |
 
-Tổng đích API khoảng **42 endpoint**, chỉ xuất hiện khi dữ liệu buộc phải ở
+Tổng đích API khoảng **65 endpoint**, chỉ xuất hiện khi dữ liệu buộc phải ở
 máy chủ. MVP (GĐ0+GĐ1) không cần tài khoản, không cần backend, chi phí hạ
 tầng gần như static hosting. Tiêu chí nghiệm thu MVP:
 [mvp-acceptance-criteria.md](mvp-acceptance-criteria.md).

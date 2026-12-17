@@ -94,6 +94,12 @@ cần quyết định riêng.
 
 ## 6. Thanh toán và thị trường (quyết định mở)
 
+> Ghi chú triển khai GĐ3 (17/12/2026): backend chỉ có billing
+> **mock khung** (`PAYMENT_PROVIDER=mock`: plans/subscription/
+> receipts/checkout giả lập cho dev/test, không thu tiền thật).
+> Mọi giá/giới hạn ở trên giữ nguyên là giả định chưa chốt; nhà
+> cung cấp thật chưa tích hợp/chưa kiểm chứng.
+
 - Nếu bán VN trước: VietQR/chuyển khoản + cổng nội địa; giá VND.
 - Nếu bán quốc tế: Stripe/Paddle; giá USD, thuế/VAT theo cổng thanh toán.
 - Hoá đơn, hoàn tiền thuê bao, huỷ gia hạn, dùng thử: chính sách chưa viết,

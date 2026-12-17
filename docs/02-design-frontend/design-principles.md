@@ -81,7 +81,7 @@ Chi tiết token, màu, khoảng cách: [quy tắc UI](ui-design-rules.md) và
   [ADR-0008](../adr/0008-pwa-tauri-desktop.md).
 - Backend Rust Axum + PostgreSQL chỉ xuất hiện từ GĐ3 (tài khoản, share,
   lịch sử đồng bộ, thanh toán); MVP GĐ0–GĐ2 có 0–2 endpoint. Tổng đích
-  42 endpoint, xem [đặc tả API](../03-backend-data/api-specification.md).
+  65 endpoint, xem [đặc tả API](../03-backend-data/api-specification.md).
 
 ## 5. Nguyên tắc dữ liệu
 

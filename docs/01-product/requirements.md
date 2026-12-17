@@ -130,7 +130,7 @@ Chi tiết định dạng, encoding, giới hạn:
 
 ## 5. GĐ3 — Tài khoản và chia sẻ (tính năng 41–52)
 
-Backend Rust Axum + PostgreSQL bắt đầu tại đây ([ADR-0006](../adr/0006-rust-axum-backend-phase3.md)); tổng đích API khoảng 42 endpoint trên toàn lộ trình, chi tiết
+Backend Rust Axum + PostgreSQL bắt đầu tại đây ([ADR-0006](../adr/0006-rust-axum-backend-phase3.md)); tổng đích API khoảng 65 endpoint trên toàn lộ trình, chi tiết
 [api-specification.md](../03-backend-data/api-specification.md).
 
 - Đăng ký/đăng nhập email + OAuth, đặt lại mật khẩu, hồ sơ và cài đặt đồng

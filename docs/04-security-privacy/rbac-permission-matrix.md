@@ -108,5 +108,5 @@ phạm vi được cấp, không mời/gỡ thành viên, không tạo API key t
 - Test ma trận: mỗi ô `—`/`chủ`/`ws` có test từ chối (IDOR/BOLA) trong
   [kế hoạch kiểm thử bảo mật](security-testing-plan.md); thêm endpoint mới
   phải thêm hàng vào ma trận này trước khi phát hành.
-- API tổng đích 42 endpoint, MVP GĐ0–GĐ2 chỉ 0–2; ma trận áp dụng dần theo
+- API tổng 65 endpoint (GĐ3: 43 gồm health/version và dev outbox dev-only), luồng diff GĐ0–GĐ2 không gọi API; ma trận áp dụng dần theo
   giai đoạn, không dựng RBAC phức tạp trước khi có backend.

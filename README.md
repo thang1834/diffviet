@@ -6,13 +6,22 @@ tại trình duyệt của người dùng** (kể cả DOCX/XLSX/PDF/ảnh), kh�
 khoản để so sánh, có ignore dấu tiếng Việt, share link mã hoá phía client
 kèm hết hạn, và desktop offline ở giai đoạn sau.
 
-> **Trạng thái hiện tại (17/12/2026): GĐ0+GĐ1+GĐ2 — diff text/code và
-> đa định dạng client-side.**
+> **Trạng thái hiện tại (17/12/2026): GĐ0+GĐ1+GĐ2 client-side đã có;
+> GĐ3 (tính năng 41–52) đang triển khai** — backend Rust Axum
+> `apps/server` (tài khoản, share/lịch sử mã hoá, billing mock) và
+> web UI account/share nối API. **Chưa deploy production.**
 > Tên DiffViet và repo `thang1834/diffviet` (private) đã được Walter chốt.
 > Web Nuxt 4 + Nuxt UI v4 prerender trang công cụ SEO, diff chạy 100%
-> client-side trong Web Worker (jsdiff), PWA offline, không tài khoản,
-> không backend. Phiên bản **1.0.0**. Các giai đoạn GĐ2–GĐ5 vẫn là thiết
-> kế đích trong docs/catalog.
+> client-side trong Web Worker (jsdiff), PWA offline; không cần tài
+> khoản để so sánh. Phiên bản **1.0.0**. GĐ4–GĐ5 vẫn là thiết kế
+> đích trong docs/catalog.
+>
+> Giới hạn GĐ3 chưa kiểm chứng: OAuth Google/GitHub (43) là khung
+> tắt khi thiếu credential; email xác thực/đặt lại mật khẩu đi qua
+> dev outbox (email thật chưa tích hợp); billing (49/50) chỉ mock
+> khung — **giá, nhà cung cấp thanh toán, domain và license chưa
+> chốt**, không thu tiền thật. DB PostgreSQL thật kiểm qua CI
+> service; chạy local không `DATABASE_URL` là kho in-memory dev/test.
 >
 > Sản phẩm **độc lập, clean-room**: không sao chép giao diện, nội dung
 > hay code của Diffchecker hoặc đối thủ nào. Không dùng tên "Diffchecker"
@@ -22,9 +31,11 @@ kèm hết hạn, và desktop offline ở giai đoạn sau.
 
 ## Chạy thử (dev/build/test)
 
-Yêu cầu Node >= 22. Monorepo npm workspaces: `apps/web` (Nuxt 4) +
+Yêu cầu Node >= 22; chạy server GĐ3 cần thêm Rust stable (cargo)
+trên PATH. Monorepo npm workspaces: `apps/web` (Nuxt 4) +
 `packages/diff-core` (lõi diff text) + `packages/format-core` (parser
-định dạng GĐ2, không dependency ngoài).
+định dạng GĐ2, không dependency ngoài); `apps/server` là crate Rust
+Axum độc lập (không thuộc npm workspaces).
 
 ```bash
 npm install
@@ -36,6 +47,31 @@ npm run preview
 npm run benchmark  # benchmark hồi quy diff engine trên corpus mẫu
 npm run bundle:report
 ```
+
+### Chạy server GĐ3 + web nối API (dev cục bộ)
+
+Biến môi trường mẫu ở [.env.example](.env.example) (placeholder an
+toàn, không commit `.env` thật). Hai cách chạy backend:
+
+```bash
+# 1) In-memory dev/test (không cần PostgreSQL, mất dữ liệu khi tắt):
+npm run server:dev          # cargo run, mặc định http://127.0.0.1:8080
+
+# 2) PostgreSQL thật qua sqlx (tự tạo DB/user dev trước):
+DATABASE_URL=postgres://diffviet:diffviet@localhost:5432/diffviet npm run server:dev
+
+npm run server:test         # cargo test (DB thật khi có TEST_DATABASE_URL)
+npm run server:check        # cargo fmt --check + clippy -D warnings + test
+```
+
+Web nối API account/share bằng `NUXT_PUBLIC_API_BASE_URL`
+(mặc định mẫu `http://localhost:8080`); backend cho phép origin
+web qua `CORS_ALLOWED_ORIGINS=http://localhost:3000`, cookie phiên
+dev để `COOKIE_SECURE=false`. Để trống `NUXT_PUBLIC_API_BASE_URL`
+thì web chỉ chạy luồng diff client-side không tài khoản. Token
+xác thực email/đặt lại mật khẩu ở dev lấy từ dev outbox; OAuth tắt
+khi thiếu `OAUTH_*`; `PAYMENT_PROVIDER=mock` là billing giả lập,
+để trống là tắt billing.
 
 ## Điểm khác biệt thiết kế
 
@@ -69,8 +105,9 @@ tạo issue/Project), P0 35 / P1 26 / P2 13:
 | GĐ4 | Team, API công khai, merge 3-way, tích hợp | 12 (53–64) |
 | GĐ5 | Desktop Tauri, CLI, AI, extension | 10 (65–74) |
 
-API đích **42 endpoint** nhưng MVP GĐ0–GĐ2 chỉ cần 0–2 (health/version):
-endpoint chỉ xuất hiện khi dữ liệu buộc phải ở máy chủ (tài khoản, share,
+API **65 endpoint** toàn lộ trình (GĐ3: 43 gồm health/version và
+1 dev-only; GĐ4 +16, GĐ5 +6), luồng diff không gọi API: endpoint
+chỉ xuất hiện khi dữ liệu buộc phải ở máy chủ (tài khoản, share,
 thanh toán). Xem [api-specification.md](docs/03-backend-data/api-specification.md).
 
 ## Stack thiết kế đích
@@ -81,7 +118,7 @@ thanh toán). Xem [api-specification.md](docs/03-backend-data/api-specification.
 | Diff core | jsdiff (BSD-3-Clause) trong Web Worker trước | Rust `similar` (Apache-2.0) biên dịch WASM chỉ khi benchmark chứng minh cần |
 | Editor | CodeMirror 6 merge (đề xuất, ADR-0004) vs Monaco | Chọn theo bundle/mobile/merge view, nạp lười |
 | Parse file | Parser tự viết trong `packages/format-core` (ZIP/XML/CSV/YAML/pixel/PDF-text/Office), không dependency ngoài | Quyết định GĐ2: tránh rủi ro license/CDN của SheetJS và bundle nặng của pdf.js/Monaco; giới hạn đã biết: PDF chỉ so ảnh raster nhúng (chưa render vector), YAML chưa hỗ trợ anchor/alias, ô ngày Excel hiện số serial — xem [import-export-formats.md](docs/03-backend-data/import-export-formats.md) |
-| Backend | Rust Axum + sqlx + PostgreSQL, modular monolith — **chỉ từ GĐ3** | Tài khoản/share/billing; không đa tenant từ đầu |
+| Backend | Rust Axum + sqlx + PostgreSQL, modular monolith — **GĐ3 đang triển khai** | `apps/server`: in-memory dev/test, PostgreSQL khi có `DATABASE_URL`; Argon2id + cookie session/refresh rotation; tài khoản/share/lịch sử mã hoá, billing mock; chưa deploy |
 | Desktop | Tauri 2 ở GĐ5, dùng chung web + diff core | Offline, file lớn, thư mục đệ quy |
 
 Quyết định kiến trúc: [docs/adr/](docs/adr/README.md) (ADR-0001 đến 0010).
@@ -110,4 +147,5 @@ tên DiffViet, repo `thang1834/diffviet` private, triển khai theo giai đoạn
 GĐ0–GĐ5, tiến hành các giai đoạn luôn (17/12/2026). Còn mở: kiểm tra trademark/domain trước khi công khai + **license**
 (chưa tạo file LICENSE vì chưa chốt); thị trường/ngôn ngữ ưu tiên và thanh
 toán (Stripe/Paddle vs VietQR); giá và giới hạn gói; thời hạn hết hạn share
-mặc định; thời điểm desktop Tauri; tên miền và hạ tầng deploy production.
+mặc định (mẫu env giả định 7 ngày); thời điểm desktop Tauri; tên miền và
+hạ tầng deploy production. OAuth/email/payment thật chưa kiểm chứng.

@@ -95,7 +95,7 @@ là yêu cầu cứng, không phải tối ưu về sau.
 - GĐ0–GĐ2 không backend: chi phí hạ tầng gần mức static hosting + CDN; tăng
   trưởng traffic SEO không làm tăng chi phí xử lý theo lượt diff.
 - Backend Rust Axum + PostgreSQL chỉ từ GĐ3 (tài khoản/share/billing), tổng
-  đích 42 endpoint — [ADR-0006](../adr/0006-rust-axum-backend-phase3.md),
+  đích 65 endpoint — [ADR-0006](../adr/0006-rust-axum-backend-phase3.md),
   [đặc tả API](../03-backend-data/api-specification.md). SLO phía server ở
   [quan trắc và SLO](../06-operations-customers/observability-and-slo.md).
 - Giới hạn file theo gói là giả định chưa chốt giá; cơ chế trần kỹ thuật

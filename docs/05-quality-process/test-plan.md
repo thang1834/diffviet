@@ -1,7 +1,7 @@
 # Kế Hoạch Kiểm Thử — DiffViet
 
 > Phạm vi: catalog 74 tính năng (GĐ0 1–10, GĐ1 11–26, GĐ2 27–40, GĐ3 41–52,
-> GĐ4 53–64, GĐ5 65–74), API tổng 42 endpoint từ GĐ3. Ngưỡng hiệu năng là
+> GĐ4 53–64, GĐ5 65–74), API tổng 65 endpoint từ GĐ3. Ngưỡng hiệu năng là
 > mục tiêu giả định trong [yêu cầu phi chức năng](nonfunctional-requirements.md),
 > phải benchmark lại khi có code thật. Test case chi tiết:
 > [test-cases.md](test-cases.md).
@@ -127,7 +127,7 @@ thật của người dùng vào repo. Không dùng hợp đồng/hồ sơ thậ
 | GĐ0 (1–10) | CI xanh: lint, type-check, unit, kiểm link docs, ngân sách bundle trang công cụ, kiểm chứng privacy khung |
 | GĐ1 (11–26) | Corpus text/tiếng Việt đầy đủ, fuzz round-trip, benchmark 5 MB, E2E dán–so–merge–xuất, offline PWA |
 | GĐ2 (27–40) | Corpus từng định dạng mới, fuzz parser, zip bomb/ReDoS, privacy 0 byte cho mọi định dạng, XSS xuất HTML |
-| GĐ3 (41–52) | Test API 42 endpoint (phần GĐ3), share mã hoá/hết hạn/xoá thật, quota và chống lạm dụng, billing sandbox |
+| GĐ3 (41–52) | Test API GĐ3 (43 endpoint gồm health/version; DB thật qua CI PostgreSQL), share mã hoá/hết hạn/xoá thật, quota và chống lạm dụng, billing mock khung |
 | GĐ4 (53–64) | Phân quyền team/API key, rate-limit, webhook ký và retry, 3-way merge conflict |
 | GĐ5 (65–74) | Tauri đa nền tảng, diff thư mục/file rất lớn, cập nhật ứng dụng và quay lui, offline tuyệt đối |
 

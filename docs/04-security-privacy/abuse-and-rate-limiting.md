@@ -1,6 +1,9 @@
 # Chống lạm dụng và giới hạn tần suất — DiffViet
 
-> Áp dụng chủ yếu từ GĐ3 (share/tài khoản) và GĐ4 (API/team); MVP GĐ0–GĐ2
+> Trạng thái GĐ3: quota/rate-limit đã có cơ chế trong backend
+> (cấu hình qua biến môi trường `.env.example`, đếm trong tiến
+> trình/DB, không Redis); con số vẫn là giả định chưa chốt.
+> Áp dụng chủ yếu từ GĐ3 (share/tài khoản) và GĐ4 (API/team); GĐ0–GĐ2
 > gần như không có backend nên bề mặt lạm dụng rất nhỏ. Mọi quota/giá/giới
 > hạn gói dưới đây là **giả định chưa chốt**. Tên DiffViet đã chốt.
 > Quyết định khung: [ADR-0010](../adr/0010-abuse-quota-rate-limit.md).

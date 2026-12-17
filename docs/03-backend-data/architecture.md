@@ -1,6 +1,6 @@
 # Kiến trúc hệ thống — DiffViet
 
-> Trạng thái: docs khởi tạo, phiên bản sản phẩm 1.0.0, GĐ0+GĐ1 đang triển khai.
+> Trạng thái (17/12/2026): phiên bản 1.0.0, GĐ0+GĐ1+GĐ2 đã triển khai phía client; GĐ3 (41–52) đang triển khai backend `apps/server` + UI account/share, chưa deploy production.
 > Tên DiffViet, repo thang1834/diffviet (private) đã được Walter chốt 17/12/2026.
 > Sản phẩm clean-room, độc lập; không sao chép giao diện, nội dung hay
 > mã nguồn của bất kỳ công cụ so sánh nào đang vận hành.
@@ -172,18 +172,28 @@ benchmark ở [test-plan](../05-quality-process/test-plan.md).
 
 ## 8. Backend từ GĐ3: modular monolith nhỏ
 
-Khi kích hoạt, backend là một tiến trình Axum duy nhất với các
-module `identity`, `share`, `history`, `billing`, sau đó thêm
+Backend GĐ3 là một tiến trình Axum duy nhất (`apps/server`) với
+các module `identity`, `share`, `history`, `billing`, sau đó thêm
 `team`, `api-keys`, `webhooks`, `admin` ở GĐ4. Không microservice,
 không đa tenant kiểu nền tảng lớn: workspace team ở GĐ4 là lớp nhẹ
 trên tài khoản cá nhân.
 
-- Dữ liệu server chỉ gồm tài khoản, metadata share, blob mã hoá,
-  lịch sử đã lưu, thuê bao và (GĐ4) team/API key. Mô hình chi tiết
-  ở [data-model](data-model.md).
-- PostgreSQL là nguồn sự thật duy nhất; Redis chỉ thêm khi rate-limit
-  hoặc job hết hạn share thật sự cần, theo
-  [platform-rules](platform-rules.md).
+- Trạng thái thực tế GĐ3: kho in-memory cho dev/test; đặt
+  `DATABASE_URL` thì PostgreSQL + sqlx là nguồn sự thật (DB thật
+  kiểm qua CI service `postgres:16-alpine` với `TEST_DATABASE_URL`).
+  Chưa deploy production, chưa chốt domain/hạ tầng.
+- Xác thực: Argon2id + cookie session/refresh rotation + CSRF,
+  không JWT. Verify/reset email qua dev outbox (email thật chưa
+  tích hợp); OAuth Google/GitHub là khung tắt khi thiếu credential;
+  billing chỉ mock khung vì giá/nhà cung cấp chưa chốt.
+- Dữ liệu server chỉ gồm tài khoản, metadata share/bình luận, blob
+  mã hoá, lịch sử/thư mục đã lưu, thuê bao mock và (GĐ4) team/API
+  key. Mô hình chi tiết ở [data-model](data-model.md), endpoint ở
+  [api-specification](api-specification.md) (65 endpoint toàn lộ
+  trình, GĐ3 là 43 gồm health/version).
+- Không Redis/S3 ở GĐ3: rate-limit/quota đếm trong tiến trình/DB,
+  blob mã hoá nằm trong DB; chỉ thêm khi tải thật chứng minh cần,
+  theo [platform-rules](platform-rules.md).
 - Share link mã hoá phía client: khoá nằm trong fragment của URL,
   server chỉ lưu blob mã hoá và metadata hết hạn, không đọc được
   nội dung. Xem [ADR-0005](../adr/0005-share-link-encryption-expiry.md).
@@ -193,7 +203,7 @@ trên tài khoản cá nhân.
 | Giai đoạn | Hạ tầng | Ghi chú |
 |---|---|---|
 | GĐ0–GĐ2 | Static hosting + CDN | Prerender Nuxt, PWA; chi phí gần như chỉ tên miền/CDN |
-| GĐ3 | Thêm 1 máy chủ Axum + PostgreSQL | Sao lưu, TLS, job dọn share hết hạn |
+| GĐ3 | Thêm 1 máy chủ Axum + PostgreSQL (chưa deploy) | Sao lưu, TLS, cleanup share hết hạn; chờ Walter chốt domain/hạ tầng/giá |
 | GĐ4 | Cùng máy chủ, thêm hàng đợi webhook nếu cần | API công khai có quota và rate-limit |
 | GĐ5 | Kênh phát hành desktop (ký số, cập nhật) | Theo [app-release-rules](../06-operations-customers/app-release-rules.md) |
 

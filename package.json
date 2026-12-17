@@ -11,6 +11,9 @@
     "bundle:report": "node scripts/bundle-report.mjs",
     "dev": "npm run dev -w @diffviet/web",
     "preview": "npm run preview -w @diffviet/web",
+    "server:check": "cargo fmt --manifest-path apps/server/Cargo.toml --check && cargo clippy --manifest-path apps/server/Cargo.toml --all-targets -- -D warnings && cargo test --manifest-path apps/server/Cargo.toml",
+    "server:dev": "cargo run --manifest-path apps/server/Cargo.toml",
+    "server:test": "cargo test --manifest-path apps/server/Cargo.toml",
     "test": "npm test -w @diffviet/diff-core && npm test -w @diffviet/format-core",
     "typecheck": "npm run typecheck -w @diffviet/web"
   },

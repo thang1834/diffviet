@@ -1,7 +1,7 @@
 # Checklist Sẵn Sàng Trước Khi Code — DiffViet
 
 > Cổng giai đoạn cho catalog 74 tính năng (GĐ0 1–10, GĐ1 11–26, GĐ2 27–40,
-> GĐ3 41–52, GĐ4 53–64, GĐ5 65–74) và API tổng 42 endpoint từ GĐ3. Phiên bản
+> GĐ3 41–52, GĐ4 53–64, GĐ5 65–74) và API tổng 65 endpoint từ GĐ3. Phiên bản
 > khởi đầu 1.0.0. Mục nào ghi "Walter chốt" thì chưa chốt là chưa qua cổng,
 > không tự suy diễn thay.
 

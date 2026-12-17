@@ -11,6 +11,31 @@ dụng nên các mục dưới đây ghi thay đổi tài liệu và quyết đ�
 
 ### Added
 
+- GĐ3 (tính năng 41–52) đang triển khai, **chưa deploy**: backend
+  Rust Axum `apps/server` modular monolith — kho in-memory cho
+  dev/test, PostgreSQL + sqlx khi đặt `DATABASE_URL` (DB thật kiểm
+  qua CI service `postgres:16-alpine`); đăng ký/đăng nhập email
+  Argon2id, cookie session + refresh rotation + CSRF, xác thực
+  email/đặt lại mật khẩu qua dev outbox (email thật chưa tích hợp);
+  hồ sơ/cài đặt đồng bộ kèm version chống ghi đè; share blob mã
+  hoá phía client + băm mật khẩu + `maxViews` + thu hồi/gia hạn +
+  cleanup share hết hạn; bình luận mã hoá trên share (52); lịch sử
+  mã hoá + thư mục + xung đột version 409; quota/rate-limit cấu
+  hình qua biến môi trường (con số giả định chưa chốt). Web UI
+  account/share nối API qua `NUXT_PUBLIC_API_BASE_URL`. CI thêm job
+  Rust (fmt/clippy/test + PostgreSQL service) và test web nếu có;
+  root scripts `server:dev`/`server:test`/`server:check`;
+  `.env.example` viết lại theo biến server thật dùng (bỏ JWT/S3/
+  Redis). API đặc tả cập nhật 65 endpoint toàn lộ trình (GĐ3: 43
+  gồm health/version, 1 dev-only).
+- GĐ3 khung/Refs, chưa phải tính năng thật: OAuth Google/GitHub
+  (43) là khung tắt khi thiếu credential, chưa kiểm chứng thật;
+  gói Pro/thanh toán (49) và quản lý gói/biên nhận (50) chỉ billing
+  mock khung (`PAYMENT_PROVIDER=mock`) — giá, nhà cung cấp thanh
+  toán, domain và license **chưa chốt**, không thu tiền thật.
+
+### Added (GĐ0–GĐ2)
+
 - GĐ2 (tính năng 27–40, trừ phần render vector của 32): package
   `packages/format-core` parser tự viết không dependency ngoài —
   JSON/YAML/XML semantic diff theo path, CSV/TSV theo hàng/ô + khoá
