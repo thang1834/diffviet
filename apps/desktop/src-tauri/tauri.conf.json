@@ -4,9 +4,9 @@
   "version": "1.0.0",
   "identifier": "vn.diffviet.desktop",
   "build": {
-    "beforeDevCommand": "npm --prefix ../../web run dev",
+    "beforeDevCommand": "npm --prefix ../web run dev",
     "devUrl": "http://localhost:3000",
-    "beforeBuildCommand": "npm --prefix ../../web run generate",
+    "beforeBuildCommand": "npm --prefix ../web run generate",
     "frontendDist": "../../web/.output/public"
   },
   "app": {
