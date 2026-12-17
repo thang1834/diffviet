@@ -1,6 +1,6 @@
 # ADR-0004: Editor — CodeMirror 6 So Với Monaco
 
-- Trạng thái: Đề xuất
+- Trạng thái: Đã chấp nhận (triển khai #19, 2026-12-17)
 - Ngày: 2026-12-17
 
 ## Bối cảnh
@@ -46,3 +46,13 @@ ngữ (IntelliSense) kém Monaco và phải tự ghép nhiều mảnh.
   không cần hai trải nghiệm sửa khác nhau.
 - Không editor, chỉ textarea + diff một lượt: nhẹ nhất nhưng mất sửa trực
   tiếp và merge, là điểm yếu của công cụ miễn phí hiện tại.
+
+## Cập nhật triển khai (2026-12-17)
+
+CodeMirror 6 MergeView đã tích hợp lazy-load sau toggle trong
+`DiffTool.vue` (chunk đo thật 96.846 B gzip, không nằm trong bundle
+đầu; chi tiết và bằng chứng E2E ở
+[đánh giá CodeMirror](../03-backend-data/codemirror-evaluation.md)).
+Benchmark còn thiếu: thời gian mở editor trên máy yếu/mobile và file
+1 MB — theo dõi riêng, không chặn tính năng vì ngân sách bundle và
+merge từng chunk đã đạt.

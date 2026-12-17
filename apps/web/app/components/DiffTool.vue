@@ -33,6 +33,11 @@ const errorMessage = ref('')
 const notice = ref('')
 
 const viewMode = ref<'side' | 'unified'>('side')
+// Live editor (#19): 'textarea' is the zero-bundle default; switching to
+// 'codemirror' lazy-loads MergeView (see CodeMirrorMerge.vue). Edits in
+// either editor write the same left/right refs, so the diff below
+// recomputes through the existing debounced watcher.
+const editorMode = ref<'textarea' | 'codemirror'>('textarea')
 const granularity = ref<Granularity>('word')
 const ignoreWhitespace = ref<'none' | 'trim' | 'all'>('none')
 const ignoreCase = ref(false)
@@ -402,6 +407,9 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
       <span class="mx-1 hidden h-6 w-px bg-neutral-300 dark:bg-neutral-700 sm:block" />
       <UButton size="sm" :variant="viewMode === 'side' ? 'solid' : 'soft'" @click="viewMode = 'side'">{{ t('sideBySide') }}</UButton>
       <UButton size="sm" :variant="viewMode === 'unified' ? 'solid' : 'soft'" @click="viewMode = 'unified'">{{ t('unified') }}</UButton>
+      <span class="mx-1 hidden h-6 w-px bg-neutral-300 dark:bg-neutral-700 sm:block" />
+      <UButton size="sm" :variant="editorMode === 'textarea' ? 'solid' : 'soft'" @click="editorMode = 'textarea'">{{ t('editorTextarea') }}</UButton>
+      <UButton size="sm" :variant="editorMode === 'codemirror' ? 'solid' : 'soft'" @click="editorMode = 'codemirror'">{{ t('editorCodeMirror') }}</UButton>
       <label class="text-sm">{{ t('granularity') }}
         <select v-model="granularity" class="ml-1 rounded-md border border-neutral-300 bg-transparent px-2 py-1 dark:border-neutral-700">
           <option value="line">{{ t('line') }}</option>
@@ -471,7 +479,34 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
       </div>
     </details>
 
-    <div class="grid gap-4 lg:grid-cols-2">
+    <div v-if="editorMode === 'codemirror'" class="space-y-2">
+      <div class="grid gap-4 lg:grid-cols-2">
+        <div
+          v-for="side in (['left', 'right'] as const)" :key="side"
+          class="flex items-center justify-between gap-2 rounded-lg border-2 p-3"
+          :class="dragSide === side ? 'border-teal-500' : 'border-neutral-200 dark:border-neutral-800'"
+          @dragover.prevent="dragSide = side" @dragleave="dragSide = null" @drop="onDrop($event, side)"
+        >
+          <span class="font-medium">
+            {{ side === 'left' ? t('original') : t('modified') }}
+            <span class="text-sm font-normal text-neutral-500">({{ side === 'left' ? leftName : rightName }})</span>
+          </span>
+          <label class="cursor-pointer text-sm underline">
+            {{ t('openFile') }}
+            <input type="file" class="sr-only" @change="onPick($event, side)">
+          </label>
+        </div>
+      </div>
+      <LazyCodeMirrorMerge
+        :left="left" :right="right"
+        :left-label="`${t('original')} (${leftName})`"
+        :right-label="`${t('modified')} (${rightName})`"
+        @update:left="left = $event"
+        @update:right="right = $event"
+      />
+    </div>
+
+    <div v-else class="grid gap-4 lg:grid-cols-2">
       <div
         v-for="side in (['left', 'right'] as const)" :key="side"
         class="rounded-lg border-2 p-3"

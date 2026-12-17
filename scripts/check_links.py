@@ -19,7 +19,8 @@ LINK = re.compile(r"!?\[[^\]]*\]\(([^)\s]+)(?:\s+\"[^\"]*\")?\)")
 SKIP_PREFIXES = ("http://", "https://", "mailto:", "tel:", "data:", "#")
 
 
-SKIP_DIRS = {".git", "node_modules", ".nuxt", ".output", "dist", "target"}
+SKIP_DIRS = {".git", "node_modules", ".nuxt", ".output", "dist", "target",
+             ".vscode-test", ".cache"}
 
 
 def markdown_files() -> list[Path]:

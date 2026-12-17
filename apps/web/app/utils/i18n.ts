@@ -91,6 +91,13 @@ export const messages = {
     engineWasm: 'Rust/WASM',
     aiSummary: 'Tóm tắt bằng AI',
     sharedContent: 'Nội dung được chia sẻ vào DiffViet',
+    editorTextarea: 'Ô nhập thường',
+    editorCodeMirror: 'Editor sửa trực tiếp (CodeMirror)',
+    editorLoading: 'Đang tải editor…',
+    editorFailed: 'Không tải được editor CodeMirror; vẫn sửa được bằng ô nhập thường bên dưới.',
+    editorAcceptChunk: 'Nhận khối này (phải → trái)',
+    editorRejectChunk: 'Bỏ khối này (trái → phải)',
+    editorChunks: 'khối khác biệt trong editor',
   },
   en: {
     tagline: 'Multi-format diff — processed 100% in your browser',
@@ -174,6 +181,13 @@ export const messages = {
     engineWasm: 'Rust/WASM',
     aiSummary: 'Summarize with AI',
     sharedContent: 'Content shared into DiffViet',
+    editorTextarea: 'Plain text boxes',
+    editorCodeMirror: 'Live editor (CodeMirror)',
+    editorLoading: 'Loading editor…',
+    editorFailed: 'The CodeMirror editor could not load; the plain text boxes below still work.',
+    editorAcceptChunk: 'Accept chunk (right → left)',
+    editorRejectChunk: 'Reject chunk (left → right)',
+    editorChunks: 'changed chunks in editor',
   },
   // Partial by design: keys missing here fall back to en, then vi.
   zh: {

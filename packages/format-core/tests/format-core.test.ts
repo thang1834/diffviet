@@ -4,7 +4,11 @@ import { test } from 'node:test'
 import { diffStructuredText, parseYaml } from '../src/structured.ts'
 import { parseCsv, diffTable, diffWorkbook } from '../src/table.ts'
 import { parseXlsx, parseOds, parseXls, parseDocx, parsePptx } from '../src/office.ts'
-import { parsePdf, diffPdfPrimitives } from '../src/pdf.ts'
+import {
+  parsePdf, diffPdfPrimitives, diffPdfPrimitivesByPage,
+  pdfPrimitiveBounds, drawPdfPrimitives,
+} from '../src/pdf.ts'
+import type { PdfCanvasContext } from '../src/pdf.ts'
 import { deflateSync } from 'node:zlib'
 import { diffImages, parseExif, diffExif } from '../src/image.ts'
 import { entriesFromZip, diffEntries, hashBytes } from '../src/archive.ts'
@@ -270,4 +274,111 @@ test('#40 HTML report escapes + PDF builder structure', () => {
   assert.match(text, /^%PDF-1\.4/)
   assert.match(text, /\/DCTDecode/)
   assert.match(text, /%%EOF$/)
+})
+
+test('#32 vector fixture: Bézier/clip/transform/color/dash/text + page size', async () => {
+  // Self-generated fixtures (scripts/make-vector-fixtures.mjs).
+  const left = await parsePdf(fixture('vector-left.pdf'))
+  assert.equal(left.pages.length, 2)
+  assert.deepEqual(
+    left.pages.map(p => [p.width, p.height]),
+    [[612, 792], [612, 792]],
+  )
+  const page1 = left.primitives.filter(p => p.page === 1)
+  assert.equal(page1.length, 8)
+
+  // Clipping: blue rect painted under W n clip; later primitives are
+  // outside q/Q so they carry no clip.
+  const clipped = page1.find(p => p.kind === 'rect' && p.fill?.[2] === 1)
+  assert.equal(clipped?.clip?.rule, 'nonzero')
+  assert.equal(clipped?.clip?.segments.length, 5)
+  assert.equal(page1.filter(p => p.clip).length, 1)
+
+  // Dashed colored line, dash reset afterwards.
+  const line = page1.find(p => p.kind === 'line')
+  assert.deepEqual(line?.kind === 'line' ? line.stroke : null, [0, 0, 1])
+  assert.deepEqual(line?.dash, [6, 3])
+  assert.equal(page1.filter(p => p.dash).length, 1)
+
+  // Cubic Bézier keeps both control points (c), v reuses current point
+  // as c1, y reuses the end point as c2.
+  const curves = page1.filter(p => p.kind === 'path')
+  assert.equal(curves.length, 3)
+  const seg = (i: number) => {
+    const path = curves[i]
+    return path?.kind === 'path' ? path.segments[1] : undefined
+  }
+  assert.deepEqual(seg(0), {
+    type: 'curve', c1: { x: 150, y: 560 }, c2: { x: 250, y: 560 }, to: { x: 300, y: 500 },
+  })
+  assert.deepEqual(seg(1), {
+    type: 'curve', c1: { x: 100, y: 600 }, c2: { x: 150, y: 650 }, to: { x: 200, y: 600 },
+  })
+  assert.deepEqual(seg(2), {
+    type: 'curve', c1: { x: 150, y: 700 }, c2: { x: 200, y: 650 }, to: { x: 200, y: 650 },
+  })
+  // Gray stroke (G) and CMYK black stroke (K) both land as RGB triples.
+  assert.deepEqual(curves[1]?.kind === 'path' ? curves[1].stroke : null, [0.5, 0.5, 0.5])
+  assert.deepEqual(curves[2]?.kind === 'path' ? curves[2].stroke : null, [0, 0, 0])
+
+  // CTM transform: 2x scale + translate applied to the rect.
+  const transformed = page1.filter(p => p.kind === 'rect')
+    .find(p => p.kind === 'rect' && p.x === 100 && p.y === 100)
+  assert.deepEqual(
+    transformed?.kind === 'rect' ? [transformed.width, transformed.height] : null,
+    [100, 50],
+  )
+
+  const bounds = pdfPrimitiveBounds(page1)
+  assert.deepEqual(bounds, { minX: 0, minY: 0, maxX: 450, maxY: 712 })
+  assert.equal(pdfPrimitiveBounds([]), null)
+})
+
+test('#32 per-page primitive diff on vector fixtures', async () => {
+  const left = await parsePdf(fixture('vector-left.pdf'))
+  const right = await parsePdf(fixture('vector-right.pdf'))
+  const byPage = diffPdfPrimitivesByPage(left.primitives, right.primitives)
+  assert.equal(byPage.length, 2)
+  // Page 1: line color + Bézier control points changed.
+  assert.deepEqual(
+    byPage.map(d => [d.page, d.unchanged, d.added.length, d.removed.length]),
+    [[1, 6, 2, 2], [2, 2, 1, 0]],
+  )
+  assert.ok(byPage[0]!.added.some(p => p.kind === 'line' && p.stroke?.[1] === 1))
+  assert.ok(byPage[0]!.added.some(p => p.kind === 'path'))
+  // Page 2: one extra text line.
+  assert.ok(byPage[1]!.added.some(p => p.kind === 'text' && p.text === 'Dong moi'))
+  assert.equal(byPage[1]!.identical, false)
+  const same = diffPdfPrimitivesByPage(left.primitives, left.primitives)
+  assert.ok(same.every(d => d.identical))
+})
+
+test('#32 canvas render from primitives: clip, Bézier, Y-flip, text', async () => {
+  const left = await parsePdf(fixture('vector-left.pdf'))
+  const calls: string[] = []
+  const ctx: PdfCanvasContext = {
+    save: () => calls.push('save'),
+    restore: () => calls.push('restore'),
+    beginPath: () => calls.push('beginPath'),
+    moveTo: (x, y) => calls.push(`moveTo ${x} ${y}`),
+    lineTo: (x, y) => calls.push(`lineTo ${x} ${y}`),
+    bezierCurveTo: (...a) => calls.push(`bezier ${a.join(' ')}`),
+    closePath: () => calls.push('closePath'),
+    rect: (...a) => calls.push(`rect ${a.join(' ')}`),
+    clip: rule => calls.push(`clip ${rule}`),
+    fill: () => calls.push('fill'),
+    stroke: () => calls.push('stroke'),
+    fillText: (text, x, y) => calls.push(`text ${text} ${x} ${y}`),
+    setLineDash: dash => calls.push(`dash ${dash.join(',')}`),
+    fillStyle: '', strokeStyle: '', lineWidth: 1, font: '', textBaseline: '',
+  }
+  // 612x792 page into a 612x792 box: scale 1, y flipped (700 -> 92).
+  drawPdfPrimitives(ctx, left.primitives.filter(p => p.page === 1), {
+    pageWidth: 612, pageHeight: 792, width: 612, height: 792, background: '#fff',
+  })
+  assert.ok(calls.includes('clip nonzero'))
+  assert.ok(calls.includes('bezier 150 232 250 232 300 292')) // 792-560, 792-500
+  assert.ok(calls.includes('text Hello vector 72 92'))
+  assert.ok(calls.includes('dash 6,3'))
+  assert.ok(calls.filter(c => c === 'save').length === calls.filter(c => c === 'restore').length)
 })

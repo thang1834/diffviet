@@ -18,9 +18,12 @@ self.onmessage = async (event: MessageEvent<FormatRequest>) => {
     } else if (action === 'pdf') {
       const pdf = await import('@diffviet/format-core/pdf')
       const parsed = await pdf.parsePdf(data)
-      // Embedded image bytes are transferred back for page-image compare.
+      // Embedded image bytes are transferred back for page-image compare;
+      // vector primitives (#32) go back for the per-page canvas diff.
       result = {
         pages: parsed.pages,
+        primitives: parsed.primitives,
+        primitivesTruncated: parsed.primitivesTruncated,
         images: parsed.images.map(image => ({ ...image, data: image.data.buffer.slice(
           image.data.byteOffset, image.data.byteOffset + image.data.byteLength,
         ) })),

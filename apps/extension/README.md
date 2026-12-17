@@ -75,6 +75,8 @@ cd apps/extension
 npm test            # node:test — diff, manifest, đóng gói zip
 npm run icons       # sinh lại icons/*.png (đã commit sẵn, hiếm khi cần)
 npm run package     # tạo dist/diffviet-extension.zip (store-only, tái lập được)
+npm run e2e         # load unpacked trong Chromium thật qua CDP (cần Chrome đầy đủ,
+                    # chrome-headless-shell không hỗ trợ extension; CHROME_PATH để chỉ định)
 ```
 
 Cấu trúc: `manifest.json` (MV3), `background.js` (service worker: menu +
@@ -84,7 +86,13 @@ lưu lựa chọn), `content.js` (đọc selection theo yêu cầu), `sidepanel.
 
 ## Trạng thái kiểm chứng
 
-Test tự động chạy bằng Node (logic diff, manifest, zip). **Chưa** kiểm chứng
-trực tiếp trong Chrome/Cốc Cốc thật và **chưa** phát hành lên store — việc
-load unpacked, menu chuột phải, side panel và quyền `activeTab` cần kiểm tra
-tay trên trình duyệt thật trước khi phát hành.
+Đã kiểm chứng load unpacked trong Chromium thật (Chrome for Testing
+159, headless, `scripts/e2e-chromium.mjs`, 7/7): service worker đăng
+ký, context menu đã tạo (probe trùng id bị từ chối), side panel mở
+khi bấm icon, content script trả đúng text đang chọn trên trang mẫu,
+side panel diff/render và tự cập nhật khi storage đổi (chuỗi phía sau
+menu chuột phải). Zip đóng gói tái lập được (hai lần chạy cho cùng
+md5). Chưa kiểm chứng được bằng tự động hoá: cú click menu chuột phải
+thật và cấp quyền `activeTab` theo gesture người dùng (headless không
+lái được menu gốc) — cần kiểm tra tay một lần trên Chrome/Cốc Cốc
+trước khi phát hành store. **Chưa** phát hành lên store.

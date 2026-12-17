@@ -72,6 +72,40 @@ const pdfLeftUrl = ref('')
 const pdfRightUrl = ref('')
 const pdfSlider = ref(50)
 
+// PDF vector compare (#32): primitives re-rendered on canvas per page,
+// slider overlays right over left; diff counts come from the primitive
+// multiset diff, not from pixels.
+const pdfVector = ref<{ left: any, right: any, byPage: any[] } | null>(null)
+const pdfVectorPage = ref(1)
+const pdfVectorSlider = ref(50)
+const pdfCanvasLeft = ref<HTMLCanvasElement | null>(null)
+const pdfCanvasRight = ref<HTMLCanvasElement | null>(null)
+const pdfVectorDiff = computed(() =>
+  pdfVector.value?.byPage.find((d: any) => d.page === pdfVectorPage.value) ?? null)
+const pdfVectorPages = computed(() => pdfVector.value?.byPage.map((d: any) => d.page) ?? [])
+
+async function renderPdfVector() {
+  if (!pdfVector.value) return
+  const pdf = await import('@diffviet/format-core/pdf')
+  await nextTick()
+  const draw = (canvas: HTMLCanvasElement | null, parsed: any) => {
+    if (!canvas) return
+    const page = parsed.pages.find((p: any) => p.index === pdfVectorPage.value)
+      ?? { width: 612, height: 792 }
+    canvas.width = 760
+    canvas.height = Math.round(760 * page.height / page.width)
+    const ctx = canvas.getContext('2d')
+    if (!ctx) return
+    pdf.drawPdfPrimitives(ctx as any, parsed.primitives.filter((p: any) => p.page === pdfVectorPage.value), {
+      pageWidth: page.width, pageHeight: page.height,
+      width: canvas.width, height: canvas.height, background: '#ffffff',
+    })
+  }
+  draw(pdfCanvasLeft.value, pdfVector.value.left)
+  draw(pdfCanvasRight.value, pdfVector.value.right)
+}
+watch(pdfVectorPage, renderPdfVector)
+
 const MODES: { id: Mode, vi: string, en: string }[] = [
   { id: 'structured', vi: 'JSON / YAML / XML', en: 'JSON / YAML / XML' },
   { id: 'table', vi: 'CSV / Excel / ODS', en: 'CSV / Excel / ODS' },
@@ -378,12 +412,23 @@ async function comparePdfImages() {
   pdfImageInfo.value = ''
   pdfLeftUrl.value = ''
   pdfRightUrl.value = ''
+  pdfVector.value = null
   if (sides.left.kind !== 'pdf' || sides.right.kind !== 'pdf' || !sides.left.bytes || !sides.right.bytes) return
   const pdf = await import('@diffviet/format-core/pdf')
   const [left, right] = [
     await parseViaWorkerOrMain('pdf', sides.left.bytes),
     await parseViaWorkerOrMain('pdf', sides.right.bytes),
   ]
+  // Vector layer (#32): always available when primitives were parsed,
+  // including pure-vector PDFs with no embedded raster image.
+  if (left.primitives?.length || right.primitives?.length) {
+    pdfVector.value = {
+      left, right,
+      byPage: pdf.diffPdfPrimitivesByPage(left.primitives ?? [], right.primitives ?? []),
+    }
+    pdfVectorPage.value = pdfVector.value.byPage[0]?.page ?? 1
+    await renderPdfVector()
+  }
   const normalize = (parsed: any) => parsed.images.map((image: any) => ({
     ...image,
     data: image.data instanceof Uint8Array ? image.data : new Uint8Array(image.data),
@@ -406,12 +451,12 @@ async function comparePdfImages() {
     pdfLeftUrl.value = toUrl(leftImages[0])
     pdfRightUrl.value = toUrl(rightImages[0])
     pdfImageInfo.value = vi.value
-      ? `Ảnh nhúng trong PDF: trái ${leftImages.length}, phải ${rightImages.length}. Slider so ảnh nhúng trang đầu có ảnh; PDF vector thuần không có ảnh nhúng thì dùng diff text phía trên.`
-      : `Embedded PDF images: left ${leftImages.length}, right ${rightImages.length}. The slider compares the first embedded image; pure-vector PDFs use the text diff above.`
+      ? `Ảnh nhúng trong PDF: trái ${leftImages.length}, phải ${rightImages.length}. Slider dưới so ảnh nhúng đầu tiên; lớp vector từng trang ở mục tiếp theo.`
+      : `Embedded PDF images: left ${leftImages.length}, right ${rightImages.length}. The slider below compares the first embedded image; the per-page vector layer follows.`
   } else {
     pdfImageInfo.value = vi.value
-      ? 'PDF không có ảnh raster nhúng để so slider (PDF vector/text) — kết quả diff text phía trên là phần so sánh chính.'
-      : 'No embedded raster images for the slider (vector/text PDF) — the text diff above is the comparison.'
+      ? 'PDF không có ảnh raster nhúng (PDF vector/text) — so bằng diff text phía trên và lớp vector từng trang bên dưới.'
+      : 'No embedded raster images (vector/text PDF) — compare via the text diff above and the per-page vector layer below.'
   }
 }
 
@@ -750,6 +795,43 @@ function loadSample() {
           >
         </div>
       </div>
+    </div>
+
+    <div v-if="mode === 'document' && pdfVector" class="space-y-3">
+      <h3 class="font-semibold">{{ vi ? 'Lớp vector PDF theo trang' : 'PDF vector layer by page' }}</h3>
+      <div class="flex flex-wrap items-center gap-2 text-sm">
+        <span>{{ vi ? 'Trang' : 'Page' }}:</span>
+        <UButton
+          v-for="page in pdfVectorPages" :key="page" size="xs"
+          :variant="pdfVectorPage === page ? 'solid' : 'soft'"
+          @click="pdfVectorPage = page"
+        >
+          {{ page }}
+        </UButton>
+        <label>{{ vi ? 'Slider chồng lớp' : 'Overlay slider' }}
+          <input v-model.number="pdfVectorSlider" type="range" min="0" max="100">
+        </label>
+      </div>
+      <p v-if="pdfVectorDiff" class="text-sm" aria-live="polite">
+        {{ vi ? 'Trang' : 'Page' }} {{ pdfVectorDiff.page }}:
+        <span class="text-green-700 dark:text-green-300">+{{ pdfVectorDiff.added.length }}</span> ·
+        <span class="text-red-700 dark:text-red-300">−{{ pdfVectorDiff.removed.length }}</span> ·
+        ={{ pdfVectorDiff.unchanged }} {{ vi ? 'primitive vector' : 'vector primitives' }}
+        <template v-if="pdfVectorDiff.identical"> — {{ vi ? 'giống hệt ở lớp vector' : 'identical vector layer' }}</template>
+      </p>
+      <div class="relative inline-block max-w-full overflow-hidden rounded-lg border border-neutral-200 dark:border-neutral-800">
+        <canvas ref="pdfCanvasLeft" class="block h-auto max-w-full" :aria-label="vi ? 'Vector PDF gốc' : 'Original PDF vector layer'" />
+        <canvas
+          ref="pdfCanvasRight" class="absolute inset-0 h-full w-full"
+          :style="{ clipPath: `inset(0 0 0 ${pdfVectorSlider}%)` }"
+          :aria-label="vi ? 'Vector PDF mới' : 'Modified PDF vector layer'"
+        />
+      </div>
+      <p class="max-w-3xl text-xs text-neutral-500">
+        {{ vi
+          ? 'Canvas vẽ lại từ primitive đã parse (đường thẳng/chữ nhật/Bézier, clipping cơ bản, transform, màu, text) — không phải render PDF đầy đủ: font thay bằng sans-serif hệ thống, chưa có shading/trong suốt/Form XObject/object stream.'
+          : 'Canvas is re-drawn from parsed primitives (lines/rects/Bézier, basic clipping, transforms, colors, text) — not a full PDF renderer: fonts fall back to system sans-serif; no shadings/transparency/Form XObjects/object streams yet.' }}
+      </p>
     </div>
 
     <div v-if="reportData" class="flex flex-wrap gap-2">

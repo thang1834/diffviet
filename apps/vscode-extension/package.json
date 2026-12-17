@@ -55,7 +55,15 @@
   "scripts": {
     "compile": "node ../../node_modules/typescript/bin/tsc -p .",
     "test": "npm run compile && node --test \"test/*.test.mjs\"",
-    "watch": "node ../../node_modules/typescript/bin/tsc -p . --watch"
+    "watch": "node ../../node_modules/typescript/bin/tsc -p . --watch",
+    "vscode:prepublish": "npm run compile",
+    "package": "vsce package --no-dependencies --allow-missing-repository",
+    "test:electron": "npm run compile && node test-electron/runTest.mjs"
   },
-  "version": "1.0.0"
+  "version": "1.0.0",
+  "devDependencies": {
+    "@vscode/test-electron": "^4.0.0",
+    "@vscode/vsce": "^4.1.1"
+  },
+  "icon": "icon.png"
 }

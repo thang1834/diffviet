@@ -4,11 +4,17 @@
 // with offline fallback, no caching of user content (there is none on the
 // network by design).
 export default defineNuxtPlugin(() => {
-  if ('serviceWorker' in navigator) {
-    window.addEventListener('load', () => {
-      navigator.serviceWorker.register('/sw.js').catch(() => {
-        // Offline support is progressive enhancement; the tool still works.
-      })
+  if (!('serviceWorker' in navigator)) return
+  const register = () => {
+    navigator.serviceWorker.register('/sw.js').catch(() => {
+      // Offline support is progressive enhancement; the tool still works.
     })
   }
+  // Hydration can finish after the window load event (async chunks);
+  // waiting for `load` unconditionally would then never register the
+  // worker — which also breaks the PWA share target (#74), since the
+  // share POST is intercepted by this SW. Register immediately when the
+  // document is already complete.
+  if (document.readyState === 'complete') register()
+  else window.addEventListener('load', register, { once: true })
 })

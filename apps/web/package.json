@@ -1,10 +1,14 @@
 {
   "dependencies": {
+    "@codemirror/commands": "^6.11.2",
+    "@codemirror/merge": "^6.13.0",
+    "@codemirror/state": "^6.7.6",
+    "@codemirror/view": "^6.44.3",
     "@diffviet/diff-core": "*",
+    "@diffviet/format-core": "*",
     "@nuxt/ui": "^4.13.3",
     "nuxt": "^4.7.1",
-    "vue": "^3.5.47",
-    "@diffviet/format-core": "*"
+    "vue": "^3.5.47"
   },
   "devDependencies": {
     "typescript": "^5.9.0",
@@ -21,8 +25,9 @@
     "test:crypto": "node --experimental-strip-types --test tests/crypto-share.test.ts",
     "typecheck": "nuxt typecheck",
     "test:phase4": "node --experimental-strip-types --test tests/phase4-utils.test.ts",
-    "test": "node --experimental-strip-types --test tests/crypto-share.test.ts tests/phase4-utils.test.ts tests/phase5-utils.test.ts",
-    "test:phase5": "node --experimental-strip-types --test tests/phase5-utils.test.ts"
+    "test": "node --experimental-strip-types --test tests/crypto-share.test.ts tests/phase4-utils.test.ts tests/phase5-utils.test.ts tests/codemirror-merge.test.ts",
+    "test:phase5": "node --experimental-strip-types --test tests/phase5-utils.test.ts",
+    "e2e": "node scripts/e2e-web.mjs"
   },
   "type": "module",
   "version": "1.0.0"

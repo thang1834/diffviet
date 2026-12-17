@@ -43,3 +43,18 @@ Mobile diff là nhu cầu phụ, không đáng một ứng dụng riêng sớm.
   nhẹ/offline và không dùng lại core Rust tự nhiên bằng Tauri.
 - Ứng dụng mobile native sớm: tốn công nhất, nhu cầu diff trên điện thoại
   thấp, PWA đủ cho tra cứu nhanh.
+
+## Cập nhật kiểm chứng share target (#74, 2026-12-17)
+
+PWA share target đã kiểm chứng E2E local bằng Chromium thật
+(`apps/web/scripts/e2e-web.mjs`, phục vụ bản build prerender trên
+localhost — secure context): manifest khai báo `share_target` POST
+multipart, service worker chặn POST `/share-target`, stash payload
+vào Cache Storage rồi redirect 303 tới trang đích, nội dung file/text
+được nạp vào một phía của DiffTool và stash bị xoá sau khi đọc.
+E2E này cũng bắt được bug đăng ký SW: plugin chờ `window load` trong
+khi hydration có thể xong sau load, khiến SW không bao giờ đăng ký —
+đã sửa đăng ký ngay khi `document.readyState === 'complete'`.
+Còn lại cần thiết bị thật: share sheet của hệ điều hành chỉ hiện
+DiffViet khi PWA đã cài từ origin HTTPS (Android Chrome); localhost
+không chứng minh được bước đó.

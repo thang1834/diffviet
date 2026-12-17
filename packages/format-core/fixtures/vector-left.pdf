@@ -1,0 +1,52 @@
+%PDF-1.4
+1 0 obj
+<< /Type /Catalog /Pages 2 0 R >>
+endobj
+2 0 obj
+<< /Type /Pages /Kids [4 0 R 6 0 R] /Count 2 >>
+endobj
+3 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>
+endobj
+4 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents 5 0 R /Resources << /Font << /F1 3 0 R >> >> >>
+endobj
+5 0 obj
+<< /Length 342 >>
+stream
+1 0 0 rg 10 20 100 50 re f
+q 0 0 300 400 re W n
+0 0 1 rg 50 50 400 400 re f
+Q
+0 0 1 RG 2 w [6 3] 0 d 0 0 m 200 100 l S [] 0 d
+0 g 2 w 100 500 m 150 560 250 560 300 500 c S
+0.5 G 100 600 m 150 650 200 600 v S
+0 0 0 1 K 100 650 m 150 700 200 650 y S
+q 2 0 0 2 100 100 cm 1 0 0 rg 0 0 50 25 re f Q
+0 g BT /F1 12 Tf 72 700 Td (Hello vector) Tj ET
+endstream
+endobj
+6 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents 7 0 R /Resources << /Font << /F1 3 0 R >> >> >>
+endobj
+7 0 obj
+<< /Length 70 >>
+stream
+0 g BT /F1 12 Tf 72 700 Td (Trang hai) Tj ET
+1 0 0 rg 10 10 80 40 re f
+endstream
+endobj
+xref
+0 8
+0000000000 65535 f 
+0000000009 00000 n 
+0000000058 00000 n 
+0000000121 00000 n 
+0000000191 00000 n 
+0000000317 00000 n 
+0000000710 00000 n 
+0000000836 00000 n 
+trailer << /Size 8 /Root 1 0 R >>
+startxref
+956
+%%EOF
