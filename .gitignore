@@ -1,0 +1,61 @@
+# ── Môi trường & secret ─────────────────────────────────────────────────────
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+credentials*.json
+secrets/
+
+# ── Node / Nuxt / Vue ───────────────────────────────────────────────────────
+node_modules/
+.nuxt/
+.output/
+.data/
+dist/
+.cache/
+*.tsbuildinfo
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+.pnpm-store/
+
+# ── Rust / Cargo / WASM (diff core, backend GĐ3+, Tauri GĐ5) ────────────────
+target/
+**/*.rs.bk
+src-tauri/target/
+src-tauri/gen/
+# Gói WASM sinh ra từ wasm-pack; commit hay không chốt khi code GĐ5/ADR-0003
+# pkg/
+
+# ── File người dùng dùng để diff — không bao giờ vào git ────────────────────
+# Nội dung so sánh là dữ liệu riêng tư (hợp đồng, bảng lương, code nội bộ).
+# Corpus mẫu kiểm thử phải là dữ liệu giả, đặt trong tests/fixtures/ và
+# được duyệt riêng; các mẫu dưới đây chặn file thật lọt vào repo.
+uploads/
+*.docx
+*.xlsx
+*.pptx
+*.pdf
+!docs/**/*.pdf
+*.dump
+*.sql.gz
+backups/
+
+# ── Python (script kiểm tra tài liệu) ───────────────────────────────────────
+__pycache__/
+*.py[cod]
+.venv/
+
+# ── IDE / editor ────────────────────────────────────────────────────────────
+.vscode/*
+!.vscode/extensions.json
+.idea/
+*.swp
+*.swo
+
+# ── Hệ điều hành ────────────────────────────────────────────────────────────
+.DS_Store
+Thumbs.db
+Desktop.ini

@@ -1,0 +1,25 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  kiem-tra-tai-lieu:
+    name: Kiểm tra tài liệu và script
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Biên dịch script (py_compile)
+        run: python -m py_compile scripts/check_links.py scripts/create_issues.py
+      - name: Kiểm tra link nội bộ và vệ sinh Markdown
+        run: python scripts/check_links.py
+      - name: Catalog đủ 74 tính năng (dry-run, không gọi API)
+        run: python scripts/create_issues.py --dry-run

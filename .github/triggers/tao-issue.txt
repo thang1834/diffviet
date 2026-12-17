@@ -1,0 +1,1 @@
+Đổi nội dung file này (ví dụ tăng số lần kích hoạt) rồi push lên main để chạy workflow tao-issue.yml tạo 74 issue từ docs/01-product/feature-catalog.md; script idempotent nên chạy lại không tạo trùng. Chỉ kích hoạt sau khi repo GitHub được tạo và Walter đồng ý. Lần kích hoạt: 0 (17/12/2026, khởi tạo tài liệu local, chưa tạo repo).
