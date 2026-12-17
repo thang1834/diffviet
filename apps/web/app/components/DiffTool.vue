@@ -1,0 +1,541 @@
+<script setup lang="ts">
+import { applyMerge, foldRows } from '@diffviet/diff-core'
+import type { DiffOptions, DiffResult, DiffRow, FoldItem, Granularity } from '@diffviet/diff-core'
+import { detectLanguage, highlightLine, LANGUAGES } from '../utils/highlight'
+import type { Language } from '../utils/highlight'
+import { addHistory, clearHistory, deleteHistory, listHistory } from '../utils/idb'
+import type { HistoryEntry } from '../utils/idb'
+
+const props = withDefaults(defineProps<{
+  presetLanguage?: Language
+  sampleLeft?: string
+  sampleRight?: string
+}>(), { presetLanguage: 'auto', sampleLeft: '', sampleRight: '' })
+
+const { t, locale } = useLocale()
+const { running, compute, cancel } = useDiffWorker()
+
+const left = ref('')
+const right = ref('')
+const leftName = ref('original.txt')
+const rightName = ref('modified.txt')
+const result = ref<DiffResult | null>(null)
+const errorMessage = ref('')
+const notice = ref('')
+
+const viewMode = ref<'side' | 'unified'>('side')
+const granularity = ref<Granularity>('word')
+const ignoreWhitespace = ref<'none' | 'trim' | 'all'>('none')
+const ignoreCase = ref(false)
+const ignoreBlank = ref(false)
+const ignoreDiacritics = ref(false)
+const customPatternsText = ref('')
+const foldEnabled = ref(true)
+const wrapLines = ref(true)
+const language = ref<Language>(props.presetLanguage)
+const contextLines = ref(3)
+
+const decisions = ref<Record<number, 'left' | 'right'>>({})
+const undoStack = ref<Record<number, 'left' | 'right'>[]>([])
+const currentHunk = ref(0)
+const expandedFolds = ref<Set<number>>(new Set())
+const renderLimit = ref(1500)
+const history = ref<HistoryEntry[]>([])
+const showHistory = ref(false)
+const showShortcuts = ref(false)
+const dragSide = ref<'left' | 'right' | null>(null)
+
+const options = computed<DiffOptions>(() => ({
+  ignoreWhitespace: ignoreWhitespace.value,
+  ignoreCase: ignoreCase.value,
+  ignoreBlankLines: ignoreBlank.value,
+  ignoreVietnameseDiacritics: ignoreDiacritics.value,
+  normalizeUnicode: true,
+  customIgnorePatterns: customPatternsText.value.split('\n').map(s => s.trim()).filter(Boolean),
+  granularity: granularity.value,
+  contextLines: contextLines.value,
+}))
+
+const effectiveLanguage = computed<Language>(() =>
+  language.value === 'auto' ? detectLanguage(leftName.value, left.value || right.value) : language.value)
+
+let debounceTimer: ReturnType<typeof setTimeout> | null = null
+let historyTimer: ReturnType<typeof setTimeout> | null = null
+let lastHistoryHash = ''
+
+async function runDiff() {
+  errorMessage.value = ''
+  if (!left.value && !right.value) {
+    result.value = null
+    return
+  }
+  try {
+    const core = await import('@diffviet/diff-core')
+    const validation = core.validateCustomPatterns(options.value.customIgnorePatterns ?? [])
+    if (!validation.valid) {
+      errorMessage.value = validation.errors.map(e => `${e.pattern}: ${e.message}`).join(' · ')
+      return
+    }
+    result.value = await compute(left.value, right.value, options.value)
+    currentHunk.value = 0
+    expandedFolds.value = new Set()
+    renderLimit.value = 1500
+    scheduleHistorySave()
+  } catch (error) {
+    if (error instanceof Error && error.message === 'cancelled') return
+    errorMessage.value = error instanceof Error ? error.message : String(error)
+  }
+}
+
+function scheduleDiff() {
+  if (debounceTimer) clearTimeout(debounceTimer)
+  debounceTimer = setTimeout(runDiff, 350)
+}
+
+watch([left, right, options], scheduleDiff, { deep: true })
+
+function scheduleHistorySave() {
+  if (!left.value || !right.value) return
+  const hash = `${left.value.length}:${right.value.length}:${left.value.slice(0, 64)}:${right.value.slice(0, 64)}`
+  if (hash === lastHistoryHash) return
+  if (historyTimer) clearTimeout(historyTimer)
+  historyTimer = setTimeout(async () => {
+    lastHistoryHash = hash
+    await addHistory({
+      title: `${leftName.value} ↔ ${rightName.value}`,
+      left: left.value,
+      right: right.value,
+      leftName: leftName.value,
+      rightName: rightName.value,
+    }).catch(() => {})
+    history.value = await listHistory().catch(() => [])
+  }, 2000)
+}
+
+const displayItems = computed<FoldItem[]>(() => {
+  if (!result.value) return []
+  if (!foldEnabled.value) {
+    return result.value.rows.map((row, index) => ({ kind: 'row' as const, row, index }))
+  }
+  return foldRows(result.value, contextLines.value).flatMap((item): FoldItem[] => {
+    if (item.kind === 'row') return [item]
+    if (expandedFolds.value.has(item.rowStart)) {
+      return result.value!.rows
+        .slice(item.rowStart, item.rowEnd)
+        .map((row, offset) => ({ kind: 'row' as const, row, index: item.rowStart + offset }))
+    }
+    return [item]
+  })
+})
+
+const visibleItems = computed(() => displayItems.value.slice(0, renderLimit.value))
+
+const mergedText = computed(() => {
+  if (!result.value) return ''
+  return applyMerge(left.value, right.value, result.value, decisions.value)
+})
+
+function decide(hunkId: number, side: 'left' | 'right') {
+  undoStack.value.push({ ...decisions.value })
+  decisions.value = { ...decisions.value, [hunkId]: side }
+}
+
+function decideAll(side: 'left' | 'right') {
+  if (!result.value) return
+  undoStack.value.push({ ...decisions.value })
+  const next: Record<number, 'left' | 'right'> = {}
+  for (const hunk of result.value.hunks) next[hunk.id] = side
+  decisions.value = next
+}
+
+function undoMerge() {
+  const previous = undoStack.value.pop()
+  if (previous) decisions.value = previous
+}
+
+function goToHunk(delta: number) {
+  if (!result.value?.hunks.length) return
+  currentHunk.value = (currentHunk.value + delta + result.value.hunks.length) % result.value.hunks.length
+  const hunk = result.value.hunks[currentHunk.value]
+  if (!hunk) return
+  document.getElementById(`dv-hunk-${hunk.id}`)?.scrollIntoView({ block: 'center', behavior: 'smooth' })
+}
+
+async function readFile(file: File, side: 'left' | 'right') {
+  if (file.size > 10 * 1024 * 1024) {
+    errorMessage.value = t('fileTooLarge')
+    return
+  }
+  const buffer = await file.arrayBuffer()
+  const bytes = new Uint8Array(buffer)
+  if (bytes.slice(0, 4096).includes(0)) {
+    errorMessage.value = t('binaryFile')
+    return
+  }
+  let text: string
+  try {
+    text = new TextDecoder('utf-8', { fatal: true }).decode(buffer)
+  } catch {
+    // Legacy Vietnamese Windows files are commonly Windows-1258.
+    text = new TextDecoder('windows-1258').decode(buffer)
+  }
+  if (side === 'left') {
+    left.value = text
+    leftName.value = file.name
+  } else {
+    right.value = text
+    rightName.value = file.name
+  }
+}
+
+function onDrop(event: DragEvent, side: 'left' | 'right') {
+  event.preventDefault()
+  dragSide.value = null
+  const file = event.dataTransfer?.files?.[0]
+  if (file) readFile(file, side)
+}
+
+function onPick(event: Event, side: 'left' | 'right') {
+  const input = event.target as HTMLInputElement
+  const file = input.files?.[0]
+  if (file) readFile(file, side)
+  input.value = ''
+}
+
+function loadSample() {
+  left.value = props.sampleLeft || SAMPLE_LEFT
+  right.value = props.sampleRight || SAMPLE_RIGHT
+}
+
+function swap() {
+  ;[left.value, right.value] = [right.value, left.value]
+  ;[leftName.value, rightName.value] = [rightName.value, leftName.value]
+}
+
+function download(name: string, content: string, type = 'text/plain;charset=utf-8') {
+  const url = URL.createObjectURL(new Blob([content], { type }))
+  const anchor = document.createElement('a')
+  anchor.href = url
+  anchor.download = name
+  anchor.click()
+  URL.revokeObjectURL(url)
+}
+
+async function copyText(text: string, message: string) {
+  await navigator.clipboard.writeText(text)
+  notice.value = message
+}
+
+async function exportPatch(downloadIt: boolean) {
+  const core = await import('@diffviet/diff-core')
+  const patch = core.createUnifiedPatch(left.value, right.value, {
+    leftName: leftName.value,
+    rightName: rightName.value,
+    contextLines: contextLines.value,
+  })
+  if (downloadIt) download('diffviet.patch', patch)
+  else await copyText(patch, t('copied'))
+}
+
+async function exportHtml() {
+  if (!result.value) return
+  const core = await import('@diffviet/diff-core')
+  download('diffviet-diff.html', core.createStandaloneHtml(result.value, {
+    title: `DiffViet — ${leftName.value} ↔ ${rightName.value}`,
+    leftName: leftName.value,
+    rightName: rightName.value,
+  }), 'text/html;charset=utf-8')
+}
+
+async function shareLink() {
+  const core = await import('@diffviet/diff-core')
+  const fragment = await core.encodeShareFragment({ left: left.value, right: right.value, options: options.value })
+  const url = `${location.origin}${location.pathname}#s=${fragment}`
+  await copyText(url, url.length > 8000 ? `${t('shareCopied')} ${t('shareTooLong')}` : t('shareCopied'))
+}
+
+function saveProfile() {
+  localStorage.setItem('diffviet-profile', JSON.stringify({
+    viewMode: viewMode.value,
+    granularity: granularity.value,
+    ignoreWhitespace: ignoreWhitespace.value,
+    ignoreCase: ignoreCase.value,
+    ignoreBlank: ignoreBlank.value,
+    ignoreDiacritics: ignoreDiacritics.value,
+    customPatternsText: customPatternsText.value,
+    foldEnabled: foldEnabled.value,
+    wrapLines: wrapLines.value,
+    language: language.value,
+    contextLines: contextLines.value,
+  }))
+  notice.value = t('profileSaved')
+}
+
+function loadProfile() {
+  try {
+    const raw = localStorage.getItem('diffviet-profile')
+    if (!raw) return
+    const profile = JSON.parse(raw)
+    viewMode.value = profile.viewMode ?? viewMode.value
+    granularity.value = profile.granularity ?? granularity.value
+    ignoreWhitespace.value = profile.ignoreWhitespace ?? ignoreWhitespace.value
+    ignoreCase.value = !!profile.ignoreCase
+    ignoreBlank.value = !!profile.ignoreBlank
+    ignoreDiacritics.value = !!profile.ignoreDiacritics
+    customPatternsText.value = profile.customPatternsText ?? ''
+    foldEnabled.value = profile.foldEnabled !== false
+    wrapLines.value = profile.wrapLines !== false
+    language.value = profile.language ?? language.value
+    contextLines.value = profile.contextLines ?? 3
+  } catch { /* corrupted profile is ignored */ }
+}
+
+async function restoreHistory(entry: HistoryEntry) {
+  left.value = entry.left
+  right.value = entry.right
+  leftName.value = entry.leftName
+  rightName.value = entry.rightName
+  showHistory.value = false
+}
+
+function rowSign(row: DiffRow, side: 'left' | 'right'): string {
+  if (row.type === 'equal') return ' '
+  if (side === 'left') return row.type === 'add' ? ' ' : '−'
+  return row.type === 'remove' ? ' ' : '+'
+}
+
+function onKeydown(event: KeyboardEvent) {
+  if (event.altKey && event.key === 'ArrowDown') { event.preventDefault(); goToHunk(1) }
+  else if (event.altKey && event.key === 'ArrowUp') { event.preventDefault(); goToHunk(-1) }
+  else if (event.altKey && event.key === '1' && result.value?.hunks[currentHunk.value]) decide(result.value.hunks[currentHunk.value]!.id, 'left')
+  else if (event.altKey && event.key === '2' && result.value?.hunks[currentHunk.value]) decide(result.value.hunks[currentHunk.value]!.id, 'right')
+  else if ((event.ctrlKey || event.metaKey) && event.key === 'Enter') { event.preventDefault(); runDiff() }
+  else if ((event.ctrlKey || event.metaKey) && event.shiftKey && event.key.toLowerCase() === 'u') {
+    event.preventDefault()
+    viewMode.value = viewMode.value === 'side' ? 'unified' : 'side'
+  }
+  else if (event.key === 'Escape' && running.value) cancel()
+}
+
+const SAMPLE_LEFT = `Hợp đồng dịch vụ
+Điều 1: Bên A cung cấp dịch vụ tư vấn.
+Điều 2: Thời hạn 12 tháng kể từ ngày ký.
+Điều 3: Phí dịch vụ 10.000.000 đồng/tháng.
+Điều 4: Thanh toán trong 15 ngày.`
+const SAMPLE_RIGHT = `Hợp đồng dịch vụ
+Điều 1: Bên A cung cấp dịch vụ tư vấn và đào tạo.
+Điều 2: Thời hạn 24 tháng kể từ ngày ký.
+Điều 3: Phí dịch vụ 12.000.000 đồng/tháng.
+Điều 4: Thanh toán trong 15 ngày.
+Điều 5: Bảo mật thông tin hai bên.`
+
+onMounted(async () => {
+  loadProfile()
+  window.addEventListener('keydown', onKeydown)
+  history.value = await listHistory().catch(() => [])
+  if (location.hash.startsWith('#s=')) {
+    try {
+      const core = await import('@diffviet/diff-core')
+      const payload = await core.decodeShareFragment(location.hash.slice(3))
+      left.value = payload.left
+      right.value = payload.right
+      if (payload.options) {
+        ignoreCase.value = !!payload.options.ignoreCase
+        ignoreBlank.value = !!payload.options.ignoreBlankLines
+        ignoreDiacritics.value = !!payload.options.ignoreVietnameseDiacritics
+        ignoreWhitespace.value = payload.options.ignoreWhitespace ?? 'none'
+        granularity.value = payload.options.granularity ?? 'word'
+      }
+    } catch {
+      errorMessage.value = locale.value === 'vi' ? 'Link chia sẻ không đọc được hoặc đã hỏng.' : 'This share link could not be read.'
+    }
+  }
+})
+
+onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
+</script>
+
+<template>
+  <section class="space-y-4" :aria-label="t('compare')">
+    <p class="flex items-center gap-2 text-sm text-teal-800 dark:text-teal-200">
+      <span aria-hidden="true">🔒</span> {{ t('privacyLine') }}
+    </p>
+
+    <div class="flex flex-wrap items-center gap-2">
+      <UButton size="sm" variant="soft" @click="loadSample">{{ t('sample') }}</UButton>
+      <UButton size="sm" variant="soft" @click="swap">{{ t('swap') }}</UButton>
+      <UButton size="sm" variant="soft" @click="left = ''; right = ''; result = null">{{ t('clear') }}</UButton>
+      <UButton size="sm" :loading="running" @click="runDiff">{{ running ? t('computing') : t('compare') }}</UButton>
+      <UButton v-if="running" size="sm" color="error" variant="soft" @click="cancel">{{ t('cancel') }}</UButton>
+      <span class="mx-1 hidden h-6 w-px bg-neutral-300 dark:bg-neutral-700 sm:block" />
+      <UButton size="sm" :variant="viewMode === 'side' ? 'solid' : 'soft'" @click="viewMode = 'side'">{{ t('sideBySide') }}</UButton>
+      <UButton size="sm" :variant="viewMode === 'unified' ? 'solid' : 'soft'" @click="viewMode = 'unified'">{{ t('unified') }}</UButton>
+      <label class="text-sm">{{ t('granularity') }}
+        <select v-model="granularity" class="ml-1 rounded-md border border-neutral-300 bg-transparent px-2 py-1 dark:border-neutral-700">
+          <option value="line">{{ t('line') }}</option>
+          <option value="word">{{ t('word') }}</option>
+          <option value="char">{{ t('char') }}</option>
+        </select>
+      </label>
+      <label class="text-sm">{{ t('language') }}
+        <select v-model="language" class="ml-1 rounded-md border border-neutral-300 bg-transparent px-2 py-1 dark:border-neutral-700">
+          <option v-for="lang in LANGUAGES" :key="lang" :value="lang">{{ lang === 'auto' ? t('auto') : lang === 'plain' ? t('plain') : lang }}</option>
+        </select>
+      </label>
+    </div>
+
+    <details class="rounded-lg border border-neutral-200 p-3 dark:border-neutral-800">
+      <summary class="cursor-pointer text-sm font-medium">{{ locale === 'vi' ? 'Tuỳ chọn so sánh' : 'Comparison options' }}</summary>
+      <div class="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        <label class="text-sm">{{ t('ignoreWhitespace') }}
+          <select v-model="ignoreWhitespace" class="ml-1 rounded-md border border-neutral-300 bg-transparent px-2 py-1 dark:border-neutral-700">
+            <option value="none">{{ t('wsNone') }}</option>
+            <option value="trim">{{ t('wsTrim') }}</option>
+            <option value="all">{{ t('wsAll') }}</option>
+          </select>
+        </label>
+        <label class="flex items-center gap-2 text-sm"><input v-model="ignoreCase" type="checkbox"> {{ t('ignoreCase') }}</label>
+        <label class="flex items-center gap-2 text-sm"><input v-model="ignoreBlank" type="checkbox"> {{ t('ignoreBlank') }}</label>
+        <label class="flex items-center gap-2 text-sm"><input v-model="ignoreDiacritics" type="checkbox"> {{ t('ignoreDiacritics') }}</label>
+        <label class="flex items-center gap-2 text-sm"><input v-model="foldEnabled" type="checkbox"> {{ t('fold') }}</label>
+        <label class="flex items-center gap-2 text-sm"><input v-model="wrapLines" type="checkbox"> {{ t('wrap') }}</label>
+        <label class="text-sm sm:col-span-2 lg:col-span-3">{{ t('customIgnore') }}
+          <textarea v-model="customPatternsText" rows="2" class="mt-1 w-full rounded-md border border-neutral-300 bg-transparent p-2 font-mono text-xs dark:border-neutral-700" placeholder="\d{4}-\d{2}-\d{2}T[\d:]+&#10;build-\d+" />
+        </label>
+      </div>
+      <div class="mt-3 flex flex-wrap gap-2">
+        <UButton size="xs" variant="soft" @click="saveProfile">{{ t('saveProfile') }}</UButton>
+        <UButton size="xs" variant="soft" @click="showHistory = !showHistory">{{ t('history') }} ({{ history.length }})</UButton>
+        <UButton size="xs" variant="soft" @click="showShortcuts = !showShortcuts">{{ t('shortcuts') }}</UButton>
+      </div>
+      <div v-if="showShortcuts" class="mt-2 text-sm text-neutral-600 dark:text-neutral-300">
+        Alt+↓/↑ · Alt+1/Alt+2 · Ctrl/Cmd+Enter · Ctrl/Cmd+Shift+U · Esc
+      </div>
+      <div v-if="showHistory" class="mt-3 space-y-2">
+        <p v-if="!history.length" class="text-sm">{{ t('historyEmpty') }}</p>
+        <div v-for="entry in history" :key="entry.id" class="flex items-center gap-2 text-sm">
+          <button class="underline" @click="restoreHistory(entry)">{{ entry.title }}</button>
+          <span class="text-neutral-500">{{ new Date(entry.createdAt).toLocaleString(locale === 'vi' ? 'vi-VN' : 'en-US') }}</span>
+          <UButton size="xs" color="error" variant="ghost" @click="deleteHistory(entry.id).then(async () => history = await listHistory())">×</UButton>
+        </div>
+        <UButton v-if="history.length" size="xs" color="error" variant="soft" @click="clearHistory().then(() => history = [])">{{ t('deleteAll') }}</UButton>
+      </div>
+    </details>
+
+    <div class="grid gap-4 lg:grid-cols-2">
+      <div
+        v-for="side in (['left', 'right'] as const)" :key="side"
+        class="rounded-lg border-2 p-3"
+        :class="dragSide === side ? 'border-teal-500' : 'border-neutral-200 dark:border-neutral-800'"
+        @dragover.prevent="dragSide = side" @dragleave="dragSide = null" @drop="onDrop($event, side)"
+      >
+        <div class="mb-2 flex items-center justify-between gap-2">
+          <label :for="`dv-${side}`" class="font-medium">
+            {{ side === 'left' ? t('original') : t('modified') }}
+            <span class="text-sm font-normal text-neutral-500">({{ side === 'left' ? leftName : rightName }})</span>
+          </label>
+          <label class="cursor-pointer text-sm underline">
+            {{ t('openFile') }}
+            <input type="file" class="sr-only" @change="onPick($event, side)">
+          </label>
+        </div>
+        <textarea
+          :id="`dv-${side}`"
+          :value="side === 'left' ? left : right"
+          rows="12"
+          spellcheck="false"
+          class="w-full resize-y rounded-md border border-neutral-300 bg-transparent p-3 font-mono text-sm leading-6 dark:border-neutral-700"
+          :placeholder="dragSide === side ? t('dropFile') : t('pasteHere')"
+          @input="side === 'left' ? left = ($event.target as HTMLTextAreaElement).value : right = ($event.target as HTMLTextAreaElement).value"
+        />
+      </div>
+    </div>
+
+    <p v-if="errorMessage" role="alert" class="rounded-md bg-red-50 p-3 text-sm text-red-800 dark:bg-red-950 dark:text-red-200">{{ errorMessage }}</p>
+    <p v-if="notice" role="status" class="rounded-md bg-teal-50 p-3 text-sm text-teal-900 dark:bg-teal-950 dark:text-teal-100">{{ notice }}</p>
+
+    <div v-if="result" class="space-y-3">
+      <div class="flex flex-wrap items-center gap-3" aria-live="polite">
+        <strong>
+          <span class="text-green-700 dark:text-green-300">+{{ result.stats.added }} {{ t('added') }}</span> ·
+          <span class="text-red-700 dark:text-red-300">−{{ result.stats.removed }} {{ t('removed') }}</span> ·
+          {{ result.stats.changed }} {{ t('changed') }} · {{ result.stats.hunks }} {{ t('hunks') }}
+          <span v-if="result.stats.hunks">({{ currentHunk + 1 }}/{{ result.stats.hunks }})</span>
+        </strong>
+        <UButton size="xs" variant="soft" :disabled="!result.stats.hunks" @click="goToHunk(-1)">↑ {{ t('prevChange') }}</UButton>
+        <UButton size="xs" variant="soft" :disabled="!result.stats.hunks" @click="goToHunk(1)">↓ {{ t('nextChange') }}</UButton>
+      </div>
+      <p v-for="warning in result.warnings" :key="warning" class="text-sm text-amber-700 dark:text-amber-300">{{ warning }}</p>
+      <p v-if="!result.stats.hunks" class="rounded-md bg-green-50 p-3 text-green-900 dark:bg-green-950 dark:text-green-100">{{ t('noDiff') }}</p>
+
+      <div class="overflow-auto rounded-lg border border-neutral-200 font-mono text-[13px] leading-6 dark:border-neutral-800" style="max-height: 70vh">
+        <template v-for="item in visibleItems" :key="item.kind === 'row' ? `r${item.index}` : `f${item.rowStart}`">
+          <button
+            v-if="item.kind === 'fold'"
+            class="diff-fold block w-full px-4 py-1 text-left text-neutral-600 hover:underline dark:text-neutral-300"
+            @click="expandedFolds = new Set(expandedFolds).add(item.rowStart)"
+          >
+            ⋯ {{ t('expandFold').replace('{count}', String(item.count)) }}
+          </button>
+          <template v-else>
+            <div
+              v-if="item.row.hunkId !== null && result.hunks[item.row.hunkId]?.rowStart === item.index"
+              :id="`dv-hunk-${item.row.hunkId}`"
+              class="flex flex-wrap items-center gap-2 border-y border-neutral-200 bg-neutral-50 px-3 py-1 font-sans text-xs dark:border-neutral-800 dark:bg-neutral-900"
+              :class="{ 'diff-current-hunk': currentHunk === item.row.hunkId }"
+            >
+              <span>{{ t('hunks') }} {{ item.row.hunkId + 1 }}</span>
+              <UButton size="xs" :variant="decisions[item.row.hunkId] === 'left' ? 'solid' : 'soft'" @click="decide(item.row.hunkId, 'left')">← {{ t('acceptLeft') }}</UButton>
+              <UButton size="xs" :variant="decisions[item.row.hunkId] === 'right' ? 'solid' : 'soft'" @click="decide(item.row.hunkId, 'right')">{{ t('acceptRight') }} →</UButton>
+            </div>
+            <div v-if="viewMode === 'side'" class="grid grid-cols-[2.75rem_minmax(0,1fr)_2.75rem_minmax(0,1fr)]">
+              <span class="select-none px-1 text-right text-neutral-500">{{ rowSign(item.row, 'left') }} {{ item.row.leftLine ?? '' }}</span>
+              <span
+                class="px-2" :class="[item.row.type === 'remove' ? 'diff-row-remove' : item.row.type === 'change' ? 'diff-row-change-left' : '', wrapLines ? 'whitespace-pre-wrap break-all' : 'whitespace-pre']"
+              ><template v-for="(segment, si) in item.row.leftSegments" :key="si"><span v-if="segment.changed" class="diff-seg-changed-remove">{{ segment.text }}</span><template v-else><span v-for="(token, ti) in highlightLine(segment.text, effectiveLanguage)" :key="ti" :class="`tok-${token.kind}`">{{ token.text }}</span></template></template><span v-if="item.row.leftText === null" class="select-none opacity-40">∅</span></span>
+              <span class="select-none px-1 text-right text-neutral-500">{{ rowSign(item.row, 'right') }} {{ item.row.rightLine ?? '' }}</span>
+              <span
+                class="px-2" :class="[item.row.type === 'add' ? 'diff-row-add' : item.row.type === 'change' ? 'diff-row-change-right' : '', wrapLines ? 'whitespace-pre-wrap break-all' : 'whitespace-pre']"
+              ><template v-for="(segment, si) in item.row.rightSegments" :key="si"><span v-if="segment.changed" class="diff-seg-changed-add">{{ segment.text }}</span><template v-else><span v-for="(token, ti) in highlightLine(segment.text, effectiveLanguage)" :key="ti" :class="`tok-${token.kind}`">{{ token.text }}</span></template></template><span v-if="item.row.rightText === null" class="select-none opacity-40">∅</span></span>
+            </div>
+            <template v-else>
+              <div v-if="item.row.type === 'equal'" class="grid grid-cols-[2.75rem_minmax(0,1fr)]">
+                <span class="select-none px-1 text-right text-neutral-500">{{ item.row.leftLine }}</span>
+                <span class="px-2" :class="wrapLines ? 'whitespace-pre-wrap break-all' : 'whitespace-pre'"> {{ item.row.leftText }}</span>
+              </div>
+              <template v-else>
+                <div v-if="item.row.leftText !== null" class="diff-row-remove grid grid-cols-[2.75rem_minmax(0,1fr)]">
+                  <span class="select-none px-1 text-right">− {{ item.row.leftLine }}</span>
+                  <span class="px-2" :class="wrapLines ? 'whitespace-pre-wrap break-all' : 'whitespace-pre'"><template v-for="(segment, si) in item.row.leftSegments" :key="si"><span :class="segment.changed ? 'diff-seg-changed-remove' : ''">{{ segment.text }}</span></template></span>
+                </div>
+                <div v-if="item.row.rightText !== null" class="diff-row-add grid grid-cols-[2.75rem_minmax(0,1fr)]">
+                  <span class="select-none px-1 text-right">+ {{ item.row.rightLine }}</span>
+                  <span class="px-2" :class="wrapLines ? 'whitespace-pre-wrap break-all' : 'whitespace-pre'"><template v-for="(segment, si) in item.row.rightSegments" :key="si"><span :class="segment.changed ? 'diff-seg-changed-add' : ''">{{ segment.text }}</span></template></span>
+                </div>
+              </template>
+            </template>
+          </template>
+        </template>
+      </div>
+      <UButton v-if="displayItems.length > renderLimit" size="sm" variant="soft" @click="renderLimit += 1500">
+        {{ t('showMore') }} ({{ displayItems.length - renderLimit }})
+      </UButton>
+
+      <div class="flex flex-wrap gap-2">
+        <UButton size="sm" variant="soft" @click="decideAll('right')">{{ t('acceptAll') }}</UButton>
+        <UButton size="sm" variant="soft" @click="decideAll('left')">{{ t('rejectAll') }}</UButton>
+        <UButton size="sm" variant="soft" :disabled="!undoStack.length" @click="undoMerge">{{ t('undo') }}</UButton>
+        <UButton size="sm" variant="soft" @click="exportPatch(false)">{{ t('copyPatch') }}</UButton>
+        <UButton size="sm" variant="soft" @click="exportPatch(true)">{{ t('downloadPatch') }}</UButton>
+        <UButton size="sm" variant="soft" @click="exportHtml">{{ t('downloadHtml') }}</UButton>
+        <UButton size="sm" variant="soft" @click="download('diffviet-merged.txt', mergedText)">{{ t('downloadText') }}</UButton>
+        <UButton size="sm" @click="shareLink">{{ t('share') }}</UButton>
+      </div>
+
+      <details v-if="result.stats.hunks" class="rounded-lg border border-neutral-200 p-3 dark:border-neutral-800">
+        <summary class="cursor-pointer font-medium">{{ t('mergedResult') }}</summary>
+        <textarea :value="mergedText" readonly rows="10" class="mt-2 w-full rounded-md border border-neutral-300 bg-transparent p-3 font-mono text-sm dark:border-neutral-700" />
+      </details>
+    </div>
+  </section>
+</template>

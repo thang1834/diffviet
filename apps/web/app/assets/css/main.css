@@ -1,0 +1,45 @@
+@import "tailwindcss";
+@import "@nuxt/ui";
+
+/* DiffViet design tokens. Diff colors always pair with +/- symbols and
+   labels so meaning never depends on color alone (WCAG AA). */
+:root {
+  --dv-add-bg: #dcfce7;
+  --dv-add-strong: #86efac;
+  --dv-add-text: #14532d;
+  --dv-remove-bg: #fee2e2;
+  --dv-remove-strong: #fca5a5;
+  --dv-remove-text: #7f1d1d;
+  --dv-fold-bg: #f1f5f9;
+}
+.dark {
+  --dv-add-bg: #052e16;
+  --dv-add-strong: #166534;
+  --dv-add-text: #bbf7d0;
+  --dv-remove-bg: #450a0a;
+  --dv-remove-strong: #991b1b;
+  --dv-remove-text: #fecaca;
+  --dv-fold-bg: #1e293b;
+}
+
+.diff-row-add { background: var(--dv-add-bg); color: var(--dv-add-text); }
+.diff-row-remove { background: var(--dv-remove-bg); color: var(--dv-remove-text); }
+.diff-row-change-left { background: var(--dv-remove-bg); color: var(--dv-remove-text); }
+.diff-row-change-right { background: var(--dv-add-bg); color: var(--dv-add-text); }
+.diff-seg-changed-add { background: var(--dv-add-strong); border-radius: 2px; }
+.diff-seg-changed-remove { background: var(--dv-remove-strong); border-radius: 2px; }
+.diff-fold { background: var(--dv-fold-bg); }
+.diff-current-hunk { outline: 2px solid var(--ui-primary); outline-offset: -2px; }
+
+.tok-keyword { color: #7c3aed; font-weight: 600; }
+.tok-string { color: #15803d; }
+.tok-number { color: #b45309; }
+.tok-comment { color: #64748b; font-style: italic; }
+.dark .tok-keyword { color: #c4b5fd; }
+.dark .tok-string { color: #86efac; }
+.dark .tok-number { color: #fcd34d; }
+.dark .tok-comment { color: #94a3b8; }
+
+@media (prefers-reduced-motion: reduce) {
+  * { transition: none !important; animation: none !important; scroll-behavior: auto !important; }
+}
