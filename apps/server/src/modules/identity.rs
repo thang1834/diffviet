@@ -1,5 +1,6 @@
 //! Identity module: registration, sessions, email verification, password
-//! reset, OAuth (Google/GitHub frame), profile, settings and sync metadata.
+//! reset, OAuth Google/GitHub (#43: state + PKCE, verified-email policy),
+//! profile, settings and sync metadata.
 
 use axum::body::Bytes;
 use axum::extract::{Path, Query, State};
@@ -18,8 +19,9 @@ use crate::models::{Account, AuthToken, OAuthIdentity};
 use crate::modules::history::{folder_json, history_metadata_json};
 use crate::security::{
     build_cookie, client_ip, constant_time_eq, cookie_value, hash_password, hash_token,
-    random_token, validate_email, validate_optional_text, validate_password, verify_against_dummy,
-    verify_password, CSRF_COOKIE, OAUTH_STATE_COOKIE, REFRESH_COOKIE,
+    pkce_challenge, random_token, random_token_bytes, validate_email, validate_optional_text,
+    validate_password, verify_against_dummy, verify_password, CSRF_COOKIE, OAUTH_PKCE_COOKIE,
+    OAUTH_STATE_COOKIE, REFRESH_COOKIE,
 };
 use crate::{
     account_json, authenticate, cleared_session_cookies, create_session, ensure_account_defaults,
@@ -46,6 +48,7 @@ pub fn routes() -> Router<AppState> {
             "/api/v1/auth/password-reset/confirm",
             post(password_reset_confirm),
         )
+        .route("/api/v1/auth/oauth/providers", get(oauth_providers))
         .route("/api/v1/auth/oauth/{provider}/start", get(oauth_start))
         .route("/api/v1/auth/oauth/callback", get(oauth_callback))
         .route("/api/v1/profile", get(get_profile).patch(patch_profile))
@@ -606,7 +609,15 @@ async fn sync(
     ))
 }
 
-// ---- OAuth ----------------------------------------------------------------
+// ---- OAuth (#43: Google/GitHub) -------------------------------------------
+//
+// Authorization-code flow with state (CSRF, bound to the provider) + PKCE
+// S256. The verifier never leaves the HttpOnly cookie + token request.
+// Email policy: only a provider-verified email may create an account or
+// link to an existing password account (account-takeover guard). An
+// already-linked identity (provider+subject) signs in regardless of the
+// email claim. Providers are off (503) until client id/secret/redirect
+// are configured; nothing here logs codes, tokens or secrets.
 
 fn oauth_config<'a>(state: &'a AppState, provider: &str) -> ApiResult<&'a OAuthProviderConfig> {
     match provider {
@@ -618,6 +629,27 @@ fn oauth_config<'a>(state: &'a AppState, provider: &str) -> ApiResult<&'a OAuthP
             "OAuth provider must be google or github.",
         )),
     }
+}
+
+/// Public discovery for the web UI: which login buttons to render.
+async fn oauth_providers(State(state): State<AppState>) -> Response {
+    let entry = |provider: &str, config: &OAuthProviderConfig| {
+        json!({
+            "provider": provider,
+            "configured": config.is_configured(),
+            "startPath": format!("/api/v1/auth/oauth/{provider}/start"),
+        })
+    };
+    json_response(
+        StatusCode::OK,
+        json!({
+            "providers": [
+                entry("google", &state.config.oauth_google),
+                entry("github", &state.config.oauth_github),
+            ]
+        }),
+        &[],
+    )
 }
 
 fn percent_encode(raw: &str) -> String {
@@ -646,31 +678,34 @@ async fn oauth_start(
         ));
     }
     let oauth_state = random_token();
+    let verifier = random_token_bytes(48);
     let scope = if provider == "google" {
         "openid email profile"
     } else {
         "read:user user:email"
     };
     let location = format!(
-        "{}?client_id={}&redirect_uri={}&response_type=code&scope={}&state={}",
+        "{}?client_id={}&redirect_uri={}&response_type=code&scope={}&state={}\
+         &code_challenge={}&code_challenge_method=S256",
         config.authorize_url,
         percent_encode(config.client_id.as_deref().unwrap_or_default()),
         percent_encode(config.redirect_uri.as_deref().unwrap_or_default()),
         percent_encode(scope),
         percent_encode(&oauth_state),
+        percent_encode(&pkce_challenge(&verifier)),
     );
-    let cookie = build_cookie(
-        OAUTH_STATE_COOKIE,
-        &oauth_state,
-        600,
-        true,
-        state.config.cookie_secure,
-    );
-    let mut response = json_response(
-        StatusCode::FOUND,
-        json!({ "status": "redirect" }),
-        &[cookie],
-    );
+    let secure = state.config.cookie_secure;
+    let cookies = [
+        build_cookie(
+            OAUTH_STATE_COOKIE,
+            &format!("{provider}.{oauth_state}"),
+            600,
+            true,
+            secure,
+        ),
+        build_cookie(OAUTH_PKCE_COOKIE, &verifier, 600, true, secure),
+    ];
+    let mut response = json_response(StatusCode::FOUND, json!({ "status": "redirect" }), &cookies);
     if let Ok(value) = location.parse::<HeaderValue>() {
         response
             .headers_mut()
@@ -684,6 +719,7 @@ struct OAuthCallbackQuery {
     provider: Option<String>,
     code: Option<String>,
     state: Option<String>,
+    error: Option<String>,
 }
 
 fn oauth_failed() -> ApiError {
@@ -708,19 +744,24 @@ async fn oauth_callback(
             "OAuth login is not configured for this provider.",
         ));
     }
+    if query.error.is_some() {
+        return Err(oauth_failed());
+    }
     let code = query
         .code
-        .filter(|c| !c.is_empty())
+        .filter(|c| !c.is_empty() && c.len() <= 2048)
         .ok_or_else(oauth_failed)?;
     let presented_state = query.state.unwrap_or_default();
+    let expected_cookie = format!("{provider}.{presented_state}");
     let cookie_state = cookie_value(&headers, OAUTH_STATE_COOKIE).unwrap_or_default();
+    let verifier = cookie_value(&headers, OAUTH_PKCE_COOKIE).unwrap_or_default();
     if presented_state.is_empty()
-        || cookie_state.is_empty()
-        || !constant_time_eq(&presented_state, &cookie_state)
+        || !constant_time_eq(&expected_cookie, &cookie_state)
+        || verifier.is_empty()
     {
         return Err(oauth_failed());
     }
-    let profile = exchange_oauth_code(&provider, &config, &code).await?;
+    let profile = exchange_oauth_code(&provider, &config, &code, &verifier).await?;
     let account = upsert_oauth_account(&state, &provider, &profile).await?;
     if account.status != "active" {
         return Err(ApiError::new(
@@ -731,10 +772,14 @@ async fn oauth_callback(
     }
     ensure_account_defaults(&state, account.id).await?;
     let tokens = create_session(&state, account.id, None).await?;
-    let clear_state = build_cookie(OAUTH_STATE_COOKIE, "", 0, true, state.config.cookie_secure);
+    let secure = state.config.cookie_secure;
+    let clear = [
+        build_cookie(OAUTH_STATE_COOKIE, "", 0, true, secure),
+        build_cookie(OAUTH_PKCE_COOKIE, "", 0, true, secure),
+    ];
     if let Some(redirect) = &state.config.oauth_success_redirect {
         let mut cookies = session_cookies(&state, &tokens);
-        cookies.push(clear_state);
+        cookies.extend(clear);
         let mut response =
             json_response(StatusCode::FOUND, json!({ "status": "redirect" }), &cookies);
         if let Ok(value) = redirect.parse::<HeaderValue>() {
@@ -744,21 +789,34 @@ async fn oauth_callback(
         }
         return Ok(response);
     }
-    session_response(&state, &account, tokens, StatusCode::OK, &[clear_state]).await
+    session_response(&state, &account, tokens, StatusCode::OK, &clear).await
 }
 
 pub(crate) struct OAuthProfile {
     pub(crate) subject: String,
     pub(crate) email: String,
+    pub(crate) email_verified: bool,
     pub(crate) display_name: Option<String>,
+}
+
+fn claim_bool(value: Option<&Value>) -> bool {
+    match value {
+        Some(Value::Bool(b)) => *b,
+        Some(Value::String(s)) => s == "true",
+        _ => false,
+    }
 }
 
 async fn exchange_oauth_code(
     provider: &str,
     config: &OAuthProviderConfig,
     code: &str,
+    verifier: &str,
 ) -> ApiResult<OAuthProfile> {
-    let client = reqwest::Client::new();
+    let client = reqwest::Client::builder()
+        .timeout(std::time::Duration::from_secs(10))
+        .build()
+        .map_err(|_| oauth_failed())?;
     let token_response = client
         .post(&config.token_url)
         .header(reqwest::header::ACCEPT, "application/json")
@@ -769,6 +827,7 @@ async fn exchange_oauth_code(
                 config.client_secret.as_deref().unwrap_or_default(),
             ),
             ("code", code),
+            ("code_verifier", verifier),
             (
                 "redirect_uri",
                 config.redirect_uri.as_deref().unwrap_or_default(),
@@ -790,6 +849,7 @@ async fn exchange_oauth_code(
     let access_token = token_json
         .get("access_token")
         .and_then(|v| v.as_str())
+        .filter(|t| !t.is_empty() && t.len() <= 4096)
         .ok_or_else(oauth_failed)?;
     let userinfo = client
         .get(&config.userinfo_url)
@@ -806,18 +866,22 @@ async fn exchange_oauth_code(
     let subject = profile
         .get("sub")
         .and_then(|v| v.as_str().map(|s| s.to_string()))
-        .or_else(|| {
-            profile
-                .get("id")
-                .map(|v| v.to_string().trim_matches('"').to_string())
+        .or_else(|| match profile.get("id") {
+            Some(Value::Number(n)) => Some(n.to_string()),
+            Some(Value::String(s)) => Some(s.clone()),
+            _ => None,
         })
+        .filter(|s| !s.is_empty() && s.len() <= 255)
         .ok_or_else(oauth_failed)?;
     let mut email = profile
         .get("email")
         .and_then(|v| v.as_str())
         .map(|s| s.to_ascii_lowercase());
-    if email.is_none() && provider == "github" {
-        // GitHub may hide the primary email on /user; read /user/emails.
+    // Google userinfo carries email_verified; GitHub /user does not, so
+    // GitHub verification always comes from /user/emails (primary first).
+    let mut email_verified = claim_bool(profile.get("email_verified"));
+    if provider == "github" {
+        email_verified = false;
         if let Some(base) = config.userinfo_url.strip_suffix("/user") {
             if let Ok(response) = client
                 .get(format!("{base}/user/emails"))
@@ -828,14 +892,32 @@ async fn exchange_oauth_code(
                 .await
             {
                 if let Ok(emails) = response.json::<Value>().await {
-                    email = emails.as_array().and_then(|list| {
-                        list.iter()
-                            .find(|e| e.get("primary").and_then(|v| v.as_bool()) == Some(true))
-                            .or_else(|| list.first())
-                            .and_then(|e| e.get("email"))
-                            .and_then(|v| v.as_str())
-                            .map(|s| s.to_ascii_lowercase())
-                    });
+                    if let Some(list) = emails.as_array() {
+                        let chosen = list
+                            .iter()
+                            .find(|e| {
+                                e.get("primary").and_then(|v| v.as_bool()) == Some(true)
+                                    && e.get("verified").and_then(|v| v.as_bool()) == Some(true)
+                            })
+                            .or_else(|| {
+                                list.iter().find(|e| {
+                                    e.get("verified").and_then(|v| v.as_bool()) == Some(true)
+                                })
+                            })
+                            .or_else(|| {
+                                list.iter().find(|e| {
+                                    e.get("primary").and_then(|v| v.as_bool()) == Some(true)
+                                })
+                            });
+                        if let Some(entry) = chosen {
+                            email = entry
+                                .get("email")
+                                .and_then(|v| v.as_str())
+                                .map(|s| s.to_ascii_lowercase());
+                            email_verified =
+                                entry.get("verified").and_then(|v| v.as_bool()) == Some(true);
+                        }
+                    }
                 }
             }
         }
@@ -845,10 +927,11 @@ async fn exchange_oauth_code(
         .get("name")
         .and_then(|v| v.as_str())
         .or_else(|| profile.get("login").and_then(|v| v.as_str()))
-        .map(|s| s.to_string());
+        .map(|s| s.chars().take(120).collect());
     Ok(OAuthProfile {
         subject,
         email,
+        email_verified,
         display_name,
     })
 }
@@ -868,6 +951,15 @@ pub(crate) async fn upsert_oauth_account(
             .get_account_by_id(identity.account_id)
             .await?
             .ok_or_else(ApiError::internal);
+    }
+    // New link/creation requires a provider-verified email; an unverified
+    // claim must never attach to (or create) an account by email alone.
+    if !profile.email_verified {
+        return Err(ApiError::new(
+            StatusCode::FORBIDDEN,
+            "oauth_email_not_verified",
+            "The provider email is not verified; verify it with the provider first.",
+        ));
     }
     let email = validate_email(&profile.email).map_err(|_| oauth_failed())?;
     let account = match state.store.get_account_by_email(&email).await? {

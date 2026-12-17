@@ -140,6 +140,15 @@ pub struct CheckoutSession {
     pub status: String,
     pub created_at: DateTime<Utc>,
     pub updated_at: DateTime<Utc>,
+    /// Amount in minor units (VND: dong) from billing price config.
+    pub amount: Option<i64>,
+    pub currency: Option<String>,
+    /// Provider checkout/transaction id (Stripe cs_.., Paddle txn_..).
+    pub provider_ref: Option<String>,
+    pub checkout_url: Option<String>,
+    /// VietQR unique reconciliation content (transfer description).
+    pub payment_ref: Option<String>,
+    pub expires_at: Option<DateTime<Utc>>,
 }
 
 #[derive(Debug, Clone, sqlx::FromRow)]
@@ -149,11 +158,15 @@ pub struct BillingReceipt {
     pub checkout_id: Option<Uuid>,
     pub plan: String,
     pub provider: String,
-    /// Null while pricing is undecided; never invent an amount.
+    /// From configured price at checkout time; seed prices are assumed,
+    /// not final (see pricing doc).
     pub amount: Option<i64>,
     pub currency: Option<String>,
     pub status: String,
     pub created_at: DateTime<Utc>,
+    /// Provider invoice/transaction id; unique per provider when present
+    /// so renewal webhooks cannot double-issue receipts.
+    pub provider_ref: Option<String>,
 }
 
 #[derive(Debug, Clone, sqlx::FromRow)]

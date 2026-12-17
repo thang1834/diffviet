@@ -42,7 +42,12 @@ warning; data does not survive a restart. That mode is for dev/tests only.
 | `OAUTH_GOOGLE_CLIENT_ID/SECRET/REDIRECT_URI` | unset | any missing = Google login disabled (503) |
 | `OAUTH_GITHUB_CLIENT_ID/SECRET/REDIRECT_URI` | unset | any missing = GitHub login disabled (503) |
 | `OAUTH_SUCCESS_REDIRECT` | unset | optional web URL to 302 to after OAuth |
-| `PAYMENT_PROVIDER` | unset | unset = billing disabled (503); `mock` = mock frame. No real provider is decided yet |
+| `PAYMENT_PROVIDERS` | unset | comma list `mock,stripe,paddle,vietqr`; a provider also needs its credentials below, missing key = off. Legacy `PAYMENT_PROVIDER` still works |
+| `BILLING_PRICE_{PRO,TEAM}_{VND,USD_CENTS}` | 79000/119000 VND, 500/1000 cents | **assumed seed prices, not final** — edit via env |
+| `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET` | unset | both required to enable Stripe Checkout |
+| `PADDLE_API_KEY`, `PADDLE_WEBHOOK_SECRET`, `PADDLE_PRICE_{PRO,TEAM}_ID` | unset | all required to enable Paddle |
+| `VIETQR_BANK_BIN`, `VIETQR_ACCOUNT_NO`, `VIETQR_ACCOUNT_NAME` | unset | all required to enable VietQR; optional `VIETQR_WEBHOOK_SECRET`, `BILLING_ADMIN_TOKEN` |
+| `AI_PROVIDER`, `AI_API_KEY`, `AI_MODEL` | unset | `openai`\|`gemini`; all three required, off by default. `AI_BASE_URL`, `AI_MAX_INPUT_CHARS`, `AI_RATE_LIMIT` optional |
 | `ADMIN_CLEANUP_TOKEN` | unset | enables `POST /api/v1/admin/cleanup-expired` (`X-Admin-Token` header) |
 | `BODY_LIMIT_BYTES` | `16777216` | request body cap |
 | `CLEANUP_INTERVAL_SECS` | `3600` | background expired-data cleanup, `0` disables |
@@ -55,9 +60,10 @@ warning; data does not survive a restart. That mode is for dev/tests only.
 | `COMMENT_RATE_LIMIT` | 60 | per IP+share per hour |
 | `SHARE_VIEW_RATE_LIMIT` | 300 | per IP+share per hour |
 
-Pricing is **not decided**: `GET /api/v1/billing/plans` returns
-`price: null, priceStatus: "not_decided"` and mock receipts carry
-`amount: null`.
+Prices are **assumed seed values, not final pricing**:
+`GET /api/v1/billing/plans` returns env-configured prices with
+`priceStatus: "assumed_configurable_not_final"` plus the enabled
+provider list. Receipts carry the amount/currency charged at checkout.
 
 ## Auth model
 
@@ -82,7 +88,8 @@ Pricing is **not decided**: `GET /api/v1/billing/plans` returns
 - Identity: `POST auth/register|login|logout|refresh`,
   `POST|GET auth/verify-email`, `POST auth/verify-email/resend`,
   `POST auth/password-reset`, `POST auth/password-reset/confirm`,
-  `GET auth/oauth/{google,github}/start`, `GET auth/oauth/callback`,
+  `GET auth/oauth/providers`, `GET auth/oauth/{google,github}/start`
+  (state + PKCE S256), `GET auth/oauth/callback` (verified-email policy),
   `GET|PATCH profile`, `PATCH profile/settings`, `GET sync`.
 - Shares: `POST|GET shares`, `GET|PATCH|DELETE shares/{id}`
   (`X-Share-Password` header gate), `GET|POST shares/{id}/comments`,
@@ -91,8 +98,12 @@ Pricing is **not decided**: `GET /api/v1/billing/plans` returns
   `GET|POST history/folders`, `DELETE history/folders/{id}`.
 - Billing: `GET billing/plans`, `GET|PATCH billing/subscription`,
   `POST billing/subscription/cancel`, `POST billing/checkout`,
-  `POST billing/checkout/{id}/confirm`, `GET billing/receipts`,
-  `POST billing/webhook` (mock, idempotent by `providerEventId`).
+  `GET billing/checkout/{id}`, `POST billing/checkout/{id}/confirm`
+  (mock dev only), `GET billing/receipts`, `POST billing/webhook`
+  (mock dev), `POST billing/webhook/{stripe,paddle,vietqr}` (signed,
+  replay-windowed, idempotent), `POST billing/vietqr/confirm` (admin).
+- AI: `GET ai/status`, `POST ai/summarize` (per-request consent
+  enforced server-side, auth required, payload capped).
 
 Errors always use `{ "error": { "code", "message", "request_id" } }` with
 stable snake_case codes (see `docs/03-backend-data/api-error-codes.md` plus
@@ -111,17 +122,24 @@ TEST_DATABASE_URL=postgres://... cargo test  # + PostgreSQL store test
 
 ## Not yet verified against real providers
 
-- **OAuth**: the Google/GitHub start/callback/token-exchange/userinfo flow
-  is implemented but has not been exercised against real provider
-  credentials. Token/userinfo URLs can be overridden with
-  `OAUTH_{GOOGLE,GITHUB}_{TOKEN,USERINFO}_URL` for staging/mock testing.
+- **OAuth**: the Google/GitHub authorization-code flow (state + PKCE,
+  token exchange, userinfo, verified-email linking policy) is covered
+  against a local mock provider but has not been exercised against
+  real provider credentials. Endpoint URLs can be overridden with
+  `OAUTH_{GOOGLE,GITHUB}_{AUTHORIZE,TOKEN,USERINFO}_URL` for mock testing.
 - **Email**: `MAIL_PROVIDER=dev` is an in-memory outbox. `smtp` speaks
   plain SMTP (optional AUTH LOGIN, **no STARTTLS yet**) to a configured
   relay such as mailpit/an internal relay; public-provider delivery is
   unverified.
-- **Payments**: only the `mock` frame exists. Provider choice
-  (Stripe/Paddle vs VietQR), prices, refunds and webhook signatures are
-  undecided product decisions.
+- **Payments**: Stripe Checkout, Paddle Billing and VietQR (unique
+  reconciliation content + EMVCo payload, admin/HMAC-webhook confirm)
+  are implemented with signed, idempotent webhooks and covered against
+  local mock servers with real HMAC fixtures; none has run against a
+  live provider account. Seed prices are assumed, not final. Refund
+  policy/flow is not implemented.
+- **AI**: OpenAI-compatible + Gemini summary with per-request consent
+  is covered against local mock servers; no live provider key has been
+  exercised.
 - **Rate limiting** is in-memory per process and keys on the first
   `X-Forwarded-For` hop when present; a deployment behind a proxy must
   strip/overwrite that header at the edge.

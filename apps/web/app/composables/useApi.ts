@@ -93,8 +93,24 @@ const ERROR_MESSAGES: Record<string, { vi: string, en: string }> = {
     en: 'SSO (OIDC) sign-in is not configured on the server yet.',
   },
   billing_not_configured: {
-    vi: 'Thanh toán chưa được cấu hình; giá và nhà cung cấp chưa chốt.',
-    en: 'Billing is not configured yet; pricing and provider are undecided.',
+    vi: 'Thanh toán chưa được cấu hình trên máy chủ (thiếu khoá nhà cung cấp).',
+    en: 'Billing is not configured on the server (missing provider credentials).',
+  },
+  checkout_required: {
+    vi: 'Nâng cấp gói cần qua thanh toán (checkout).',
+    en: 'Plan upgrades go through checkout.',
+  },
+  oauth_email_not_verified: {
+    vi: 'Email tại nhà cung cấp chưa được xác thực; hãy xác thực rồi đăng nhập lại.',
+    en: 'Your provider email is not verified; verify it and sign in again.',
+  },
+  ai_not_configured: {
+    vi: 'Tóm tắt AI chưa được cấu hình trên máy chủ.',
+    en: 'AI summary is not configured on the server.',
+  },
+  ai_consent_required: {
+    vi: 'Cần đồng ý gửi nội dung cho lần tóm tắt này.',
+    en: 'Consent is required for this summary request.',
   },
 }
 

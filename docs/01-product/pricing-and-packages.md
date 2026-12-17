@@ -94,11 +94,12 @@ cần quyết định riêng.
 
 ## 6. Thanh toán và thị trường (quyết định mở)
 
-> Ghi chú triển khai GĐ3 (17/12/2026): backend chỉ có billing
-> **mock khung** (`PAYMENT_PROVIDER=mock`: plans/subscription/
-> receipts/checkout giả lập cho dev/test, không thu tiền thật).
-> Mọi giá/giới hạn ở trên giữ nguyên là giả định chưa chốt; nhà
-> cung cấp thật chưa tích hợp/chưa kiểm chứng.
+> Ghi chú triển khai (17/12/2026): backend đã có Stripe Checkout +
+> Paddle + VietQR + mock dev (#49/#50), giá là **cấu hình env**
+> (`BILLING_PRICE_*`) seed mặc định trong khoảng giả định ở mục 3
+> (Pro 79.000 VND/5 USD, Team 119.000 VND/10 USD mỗi tháng) —
+> **chưa phải giá chốt**, Walter sửa qua env/admin. Provider tắt khi
+> thiếu credential; chưa kiểm chứng provider live/thu tiền thật.
 
 - Nếu bán VN trước: VietQR/chuyển khoản + cổng nội địa; giá VND.
 - Nếu bán quốc tế: Stripe/Paddle; giá USD, thuế/VAT theo cổng thanh toán.

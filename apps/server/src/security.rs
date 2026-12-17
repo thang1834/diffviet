@@ -18,6 +18,7 @@ pub const ACCESS_COOKIE: &str = "dv_access";
 pub const REFRESH_COOKIE: &str = "dv_refresh";
 pub const CSRF_COOKIE: &str = "dv_csrf";
 pub const OAUTH_STATE_COOKIE: &str = "dv_oauth_state";
+pub const OAUTH_PKCE_COOKIE: &str = "dv_oauth_pkce";
 
 pub fn hash_password(password: &str) -> ApiResult<String> {
     Argon2::default()
@@ -66,6 +67,35 @@ pub fn hash_token(token: &str) -> String {
     let mut hasher = Sha256::new();
     hasher.update(token.as_bytes());
     hex_encode(&hasher.finalize())
+}
+
+/// HMAC-SHA256 hex digest (webhook signatures: Stripe/Paddle/VietQR and
+/// outbound DiffViet webhooks). Verified against RFC 4231 in phase4 tests.
+pub fn hmac_sha256_hex(key: &[u8], message: &[u8]) -> String {
+    let mut key_block = [0u8; 64];
+    if key.len() > 64 {
+        let digest = Sha256::digest(key);
+        key_block[..32].copy_from_slice(&digest);
+    } else {
+        key_block[..key.len()].copy_from_slice(key);
+    }
+    let ipad: Vec<u8> = key_block.iter().map(|b| b ^ 0x36).collect();
+    let opad: Vec<u8> = key_block.iter().map(|b| b ^ 0x5c).collect();
+    let mut inner = Sha256::new();
+    inner.update(&ipad);
+    inner.update(message);
+    let inner_hash = inner.finalize();
+    let mut outer = Sha256::new();
+    outer.update(&opad);
+    outer.update(inner_hash);
+    hex_encode(&outer.finalize())
+}
+
+/// PKCE S256 code challenge for an OAuth code verifier (RFC 7636).
+pub fn pkce_challenge(verifier: &str) -> String {
+    let mut hasher = Sha256::new();
+    hasher.update(verifier.as_bytes());
+    URL_SAFE_NO_PAD.encode(hasher.finalize())
 }
 
 pub fn hex_encode(bytes: &[u8]) -> String {

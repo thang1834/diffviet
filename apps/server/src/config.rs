@@ -42,6 +42,141 @@ impl OAuthProviderConfig {
     }
 }
 
+/// Billing providers + prices (#49/#50). Prices are ASSUMED defaults from
+/// docs/01-product/pricing-and-packages.md (Pro 49k-99k VND / 4-6 USD,
+/// Team 79k-149k VND) — NOT final pricing; Walter edits them via env.
+/// A provider is enabled only when its credentials are present (and, when
+/// PAYMENT_PROVIDERS is set, listed there); missing key = off.
+#[derive(Debug, Clone)]
+pub struct BillingConfig {
+    /// Requested providers from PAYMENT_PROVIDERS / PAYMENT_PROVIDER.
+    pub requested: Vec<String>,
+    pub stripe_secret_key: Option<String>,
+    pub stripe_webhook_secret: Option<String>,
+    pub stripe_api_base: String,
+    pub paddle_api_key: Option<String>,
+    pub paddle_webhook_secret: Option<String>,
+    pub paddle_api_base: String,
+    pub paddle_price_pro_id: Option<String>,
+    pub paddle_price_team_id: Option<String>,
+    pub vietqr_bank_bin: Option<String>,
+    pub vietqr_account_no: Option<String>,
+    pub vietqr_account_name: Option<String>,
+    pub vietqr_webhook_secret: Option<String>,
+    pub admin_token: Option<String>,
+    pub success_url: String,
+    pub cancel_url: String,
+    pub price_pro_vnd: i64,
+    pub price_team_vnd: i64,
+    pub price_pro_usd_cents: i64,
+    pub price_team_usd_cents: i64,
+}
+
+impl BillingConfig {
+    pub fn provider_enabled(&self, provider: &str, legacy_mock: bool) -> bool {
+        if !self.requested.is_empty() && !self.requested.iter().any(|p| p == provider) {
+            return false;
+        }
+        match provider {
+            "mock" => legacy_mock || self.requested.iter().any(|p| p == "mock"),
+            "stripe" => self.stripe_secret_key.is_some() && self.stripe_webhook_secret.is_some(),
+            "paddle" => {
+                self.paddle_api_key.is_some()
+                    && self.paddle_webhook_secret.is_some()
+                    && self.paddle_price_pro_id.is_some()
+                    && self.paddle_price_team_id.is_some()
+            }
+            "vietqr" => {
+                self.vietqr_bank_bin.is_some()
+                    && self.vietqr_account_no.is_some()
+                    && self.vietqr_account_name.is_some()
+            }
+            _ => false,
+        }
+    }
+    pub fn enabled_providers(&self, legacy_mock: bool) -> Vec<&'static str> {
+        ["mock", "stripe", "paddle", "vietqr"]
+            .into_iter()
+            .filter(|p| self.provider_enabled(p, legacy_mock))
+            .collect()
+    }
+    /// (amount in minor units, currency) for a plan on a provider.
+    /// VND has no minor unit in VietQR/Stripe usage here: amount = dong.
+    pub fn price_for(&self, plan: &str, provider: &str) -> (i64, &'static str) {
+        match (plan, provider) {
+            ("team", "vietqr") => (self.price_team_vnd, "VND"),
+            (_, "vietqr") => (self.price_pro_vnd, "VND"),
+            ("team", _) => (self.price_team_usd_cents, "USD"),
+            _ => (self.price_pro_usd_cents, "USD"),
+        }
+    }
+}
+
+impl Default for BillingConfig {
+    fn default() -> Self {
+        BillingConfig {
+            requested: Vec::new(),
+            stripe_secret_key: None,
+            stripe_webhook_secret: None,
+            stripe_api_base: "https://api.stripe.com".to_string(),
+            paddle_api_key: None,
+            paddle_webhook_secret: None,
+            paddle_api_base: "https://api.paddle.com".to_string(),
+            paddle_price_pro_id: None,
+            paddle_price_team_id: None,
+            vietqr_bank_bin: None,
+            vietqr_account_no: None,
+            vietqr_account_name: None,
+            vietqr_webhook_secret: None,
+            admin_token: None,
+            success_url: "http://localhost:3000/account?billing=success".to_string(),
+            cancel_url: "http://localhost:3000/account?billing=cancel".to_string(),
+            // Assumed seed prices, NOT final (see pricing doc ranges).
+            price_pro_vnd: 79_000,
+            price_team_vnd: 119_000,
+            price_pro_usd_cents: 500,
+            price_team_usd_cents: 1_000,
+        }
+    }
+}
+
+/// AI summary provider (#69): OpenAI-compatible chat completions or Gemini
+/// generateContent. Off by default; enabled only with provider + key +
+/// model configured. Keys come from env only, never logged.
+#[derive(Debug, Clone)]
+pub struct AiConfig {
+    /// "openai" (OpenAI-compatible) | "gemini" | None = off.
+    pub provider: Option<String>,
+    pub api_key: Option<String>,
+    pub base_url: String,
+    pub model: Option<String>,
+    pub max_input_chars: usize,
+    pub timeout_secs: u64,
+    pub rate_limit: usize,
+    pub rate_window_secs: u64,
+}
+
+impl AiConfig {
+    pub fn is_enabled(&self) -> bool {
+        self.provider.is_some() && self.api_key.is_some() && self.model.is_some()
+    }
+}
+
+impl Default for AiConfig {
+    fn default() -> Self {
+        AiConfig {
+            provider: None,
+            api_key: None,
+            base_url: "https://api.openai.com/v1".to_string(),
+            model: None,
+            max_input_chars: 12_000,
+            timeout_secs: 30,
+            rate_limit: 20,
+            rate_window_secs: 3600,
+        }
+    }
+}
+
 #[derive(Debug, Clone)]
 pub struct PlanLimits {
     pub share_max_count: i64,
@@ -72,6 +207,8 @@ pub struct Config {
     pub oauth_success_redirect: Option<String>,
     /// `None` = billing disabled, `Some("mock")` = mock provider frame.
     pub payment_provider: Option<String>,
+    pub billing: BillingConfig,
+    pub ai: AiConfig,
     pub admin_cleanup_token: Option<String>,
     pub body_limit_bytes: usize,
     pub cleanup_interval_secs: u64,
@@ -158,6 +295,8 @@ impl Config {
             },
             oauth_success_redirect: None,
             payment_provider: None,
+            billing: BillingConfig::default(),
+            ai: AiConfig::default(),
             admin_cleanup_token: None,
             body_limit_bytes: 16 * 1024 * 1024,
             cleanup_interval_secs: 3600,
@@ -290,6 +429,9 @@ impl Config {
         cfg.oauth_google.client_id = non_empty("OAUTH_GOOGLE_CLIENT_ID");
         cfg.oauth_google.client_secret = non_empty("OAUTH_GOOGLE_CLIENT_SECRET");
         cfg.oauth_google.redirect_uri = non_empty("OAUTH_GOOGLE_REDIRECT_URI");
+        if let Some(v) = non_empty("OAUTH_GOOGLE_AUTHORIZE_URL") {
+            cfg.oauth_google.authorize_url = v;
+        }
         if let Some(v) = non_empty("OAUTH_GOOGLE_TOKEN_URL") {
             cfg.oauth_google.token_url = v;
         }
@@ -299,6 +441,9 @@ impl Config {
         cfg.oauth_github.client_id = non_empty("OAUTH_GITHUB_CLIENT_ID");
         cfg.oauth_github.client_secret = non_empty("OAUTH_GITHUB_CLIENT_SECRET");
         cfg.oauth_github.redirect_uri = non_empty("OAUTH_GITHUB_REDIRECT_URI");
+        if let Some(v) = non_empty("OAUTH_GITHUB_AUTHORIZE_URL") {
+            cfg.oauth_github.authorize_url = v;
+        }
         if let Some(v) = non_empty("OAUTH_GITHUB_TOKEN_URL") {
             cfg.oauth_github.token_url = v;
         }
@@ -306,15 +451,106 @@ impl Config {
             cfg.oauth_github.userinfo_url = v;
         }
         cfg.oauth_success_redirect = non_empty("OAUTH_SUCCESS_REDIRECT");
-        cfg.payment_provider = match non_empty("PAYMENT_PROVIDER").as_deref() {
+        // Billing (#49/#50): PAYMENT_PROVIDERS is a comma list
+        // (mock,stripe,paddle,vietqr); PAYMENT_PROVIDER is the legacy
+        // single-value form. Listing a provider is not enough to enable
+        // it: its credentials below must also be present.
+        let requested_raw =
+            non_empty("PAYMENT_PROVIDERS").or_else(|| non_empty("PAYMENT_PROVIDER"));
+        if let Some(raw) = requested_raw {
+            for name in raw.split(',').map(|v| v.trim().to_ascii_lowercase()) {
+                if name.is_empty() {
+                    continue;
+                }
+                match name.as_str() {
+                    "mock" | "stripe" | "paddle" | "vietqr" => {
+                        if !cfg.billing.requested.contains(&name) {
+                            cfg.billing.requested.push(name);
+                        }
+                    }
+                    other => {
+                        return Err(format!(
+                            "PAYMENT_PROVIDERS entries must be mock|stripe|paddle|vietqr, got {other:?}"
+                        ))
+                    }
+                }
+            }
+        }
+        cfg.payment_provider = cfg.billing.requested.first().cloned();
+        cfg.billing.stripe_secret_key = non_empty("STRIPE_SECRET_KEY");
+        cfg.billing.stripe_webhook_secret = non_empty("STRIPE_WEBHOOK_SECRET");
+        if let Some(v) = non_empty("STRIPE_API_BASE") {
+            cfg.billing.stripe_api_base = v.trim_end_matches('/').to_string();
+        }
+        cfg.billing.paddle_api_key = non_empty("PADDLE_API_KEY");
+        cfg.billing.paddle_webhook_secret = non_empty("PADDLE_WEBHOOK_SECRET");
+        if let Some(v) = non_empty("PADDLE_API_BASE") {
+            cfg.billing.paddle_api_base = v.trim_end_matches('/').to_string();
+        }
+        cfg.billing.paddle_price_pro_id = non_empty("PADDLE_PRICE_PRO_ID");
+        cfg.billing.paddle_price_team_id = non_empty("PADDLE_PRICE_TEAM_ID");
+        cfg.billing.vietqr_bank_bin = non_empty("VIETQR_BANK_BIN");
+        cfg.billing.vietqr_account_no = non_empty("VIETQR_ACCOUNT_NO");
+        cfg.billing.vietqr_account_name = non_empty("VIETQR_ACCOUNT_NAME");
+        cfg.billing.vietqr_webhook_secret = non_empty("VIETQR_WEBHOOK_SECRET");
+        cfg.billing.admin_token = non_empty("BILLING_ADMIN_TOKEN");
+        if let Some(v) = non_empty("BILLING_SUCCESS_URL") {
+            cfg.billing.success_url = v;
+        }
+        if let Some(v) = non_empty("BILLING_CANCEL_URL") {
+            cfg.billing.cancel_url = v;
+        }
+        for (slot, name) in [
+            (&mut cfg.billing.price_pro_vnd, "BILLING_PRICE_PRO_VND"),
+            (&mut cfg.billing.price_team_vnd, "BILLING_PRICE_TEAM_VND"),
+            (
+                &mut cfg.billing.price_pro_usd_cents,
+                "BILLING_PRICE_PRO_USD_CENTS",
+            ),
+            (
+                &mut cfg.billing.price_team_usd_cents,
+                "BILLING_PRICE_TEAM_USD_CENTS",
+            ),
+        ] {
+            if let Some(v) = non_empty(name) {
+                *slot = parse(&v, name)?;
+                if *slot <= 0 {
+                    return Err(format!("{name} must be > 0"));
+                }
+            }
+        }
+        // AI (#69): off unless provider + key + model are all set.
+        cfg.ai.provider = match non_empty("AI_PROVIDER").as_deref() {
             None => None,
-            Some("mock") => Some("mock".to_string()),
+            Some("openai") | Some("openai-compatible") => Some("openai".to_string()),
+            Some("gemini") => Some("gemini".to_string()),
             Some(other) => {
                 return Err(format!(
-                    "PAYMENT_PROVIDER must be empty (disabled) or mock, got {other:?}; no real provider is decided yet"
+                    "AI_PROVIDER must be openai|gemini (or empty = off), got {other:?}"
                 ))
             }
         };
+        cfg.ai.api_key = non_empty("AI_API_KEY")
+            .or_else(|| non_empty("OPENAI_API_KEY"))
+            .or_else(|| non_empty("GEMINI_API_KEY"));
+        if let Some(v) = non_empty("AI_BASE_URL") {
+            cfg.ai.base_url = v.trim_end_matches('/').to_string();
+        } else if cfg.ai.provider.as_deref() == Some("gemini") {
+            cfg.ai.base_url = "https://generativelanguage.googleapis.com/v1beta".to_string();
+        }
+        cfg.ai.model = non_empty("AI_MODEL");
+        if let Some(v) = non_empty("AI_MAX_INPUT_CHARS") {
+            cfg.ai.max_input_chars = parse(&v, "AI_MAX_INPUT_CHARS")?;
+            if !(500..=100_000).contains(&cfg.ai.max_input_chars) {
+                return Err("AI_MAX_INPUT_CHARS must be within 500..=100000".into());
+            }
+        }
+        if let Some(v) = non_empty("AI_TIMEOUT_SECS") {
+            cfg.ai.timeout_secs = parse(&v, "AI_TIMEOUT_SECS")?;
+        }
+        if let Some(v) = non_empty("AI_RATE_LIMIT") {
+            cfg.ai.rate_limit = parse(&v, "AI_RATE_LIMIT")?;
+        }
         cfg.admin_cleanup_token = non_empty("ADMIN_CLEANUP_TOKEN");
         if let Some(v) = non_empty("BODY_LIMIT_BYTES") {
             cfg.body_limit_bytes = parse(&v, "BODY_LIMIT_BYTES")?;

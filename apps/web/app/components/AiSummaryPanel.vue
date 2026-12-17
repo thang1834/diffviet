@@ -1,9 +1,10 @@
 <script setup lang="ts">
-// AI summary opt-in frame (#69). Renders nothing unless runtime config
-// enables AI (off by default; no provider is chosen in code). Every run
-// needs fresh consent in the dialog below — cancelling sends nothing,
-// and there is no "remember" checkbox. The mock provider runs locally
-// and is labelled as a mock.
+// AI summary (#69). Two paths, both off by default and both requiring
+// fresh per-request consent (no "remember" checkbox):
+//  - server AI: GET /ai/status says the operator configured an
+//    OpenAI-compatible/Gemini provider; consent is enforced again
+//    server-side (403 without it) and the caller must be signed in.
+//  - local mock/remote frame from runtime config (labelled mock).
 import type { DiffResult } from '@diffviet/diff-core'
 import {
   buildAiPayload,
@@ -20,6 +21,17 @@ const props = defineProps<{
 
 const { t, locale } = useLocale()
 const runtimeConfig = useRuntimeConfig()
+const api = useApi()
+const acct = useAccount()
+
+// Server AI status (#69); null until loaded / when backend is off.
+const serverAi = ref<{ enabled: boolean, provider?: string, model?: string } | null>(null)
+onMounted(async () => {
+  if (!api.enabled.value) return
+  serverAi.value = await api.request<{ enabled: boolean, provider?: string, model?: string }>('/ai/status').catch(() => null)
+})
+const serverAiEnabled = computed(() => !!serverAi.value?.enabled)
+const signedIn = computed(() => acct.state.value.status === 'authed')
 const config = computed(() => resolveAiConfig({
   aiEnabled: runtimeConfig.public.aiEnabled as string | undefined,
   aiProviderLabel: runtimeConfig.public.aiProviderLabel as string | undefined,
@@ -59,6 +71,27 @@ async function confirmConsent() {
   if (!pendingPayload.value) return
   busy.value = true
   try {
+    if (serverAiEnabled.value) {
+      // Consent for THIS request only; the server re-checks it and the
+      // payload caps before calling the configured provider.
+      const result = await api.request<{ summary: string, provider?: string, model?: string }>(
+        '/ai/summarize',
+        {
+          method: 'POST',
+          body: {
+            consent: true,
+            locale: locale.value,
+            leftName: pendingPayload.value.leftName,
+            rightName: pendingPayload.value.rightName,
+            stats: pendingPayload.value.stats,
+            sampleLines: pendingPayload.value.sampleLines,
+          },
+        },
+      )
+      summary.value = result.summary
+      summaryLabel.value = `${result.provider ?? 'AI'}${result.model ? ` · ${result.model}` : ''}`
+      return
+    }
     const outcome = await summarizeDiff({
       config: config.value,
       payload: pendingPayload.value,
@@ -84,10 +117,13 @@ async function confirmConsent() {
 </script>
 
 <template>
-  <div v-if="config.enabled" class="space-y-2">
+  <div v-if="config.enabled || serverAiEnabled" class="space-y-2">
     <UButton size="sm" variant="soft" :disabled="busy" @click="askConsent">
-      {{ t('aiSummary') }}{{ config.providerKind === 'mock' ? ' (mock)' : '' }}
+      {{ t('aiSummary') }}{{ !serverAiEnabled && config.providerKind === 'mock' ? ' (mock)' : '' }}
     </UButton>
+    <p v-if="serverAiEnabled && !signedIn" class="text-xs text-neutral-500">
+      {{ pick('Tóm tắt AI trên máy chủ cần đăng nhập tài khoản.', 'Server AI summary requires signing in.', '服务器 AI 摘要需要登录。') }}
+    </p>
 
     <div
       v-if="showConsent && pendingPayload"
@@ -100,9 +136,9 @@ async function confirmConsent() {
       </p>
       <p>
         {{ pick(
-          `Nội dung sẽ được gửi tới: ${config.providerLabel}${config.providerKind === 'mock' ? ' (mock chạy hoàn toàn trên máy này, không có dữ liệu nào rời khỏi trình duyệt)' : ''}.`,
-          `Content will be sent to: ${config.providerLabel}${config.providerKind === 'mock' ? ' (mock runs entirely on this device; nothing leaves the browser)' : ''}.`,
-          `内容将发送至:${config.providerLabel}${config.providerKind === 'mock' ? '(Mock 完全在本机运行,数据不会离开浏览器)' : ''}。`,
+          `Nội dung sẽ được gửi tới: ${serverAiEnabled ? `${serverAi?.provider ?? 'AI'} (${serverAi?.model ?? ''}) qua máy chủ DiffViet` : config.providerLabel}${!serverAiEnabled && config.providerKind === 'mock' ? ' (mock chạy hoàn toàn trên máy này, không có dữ liệu nào rời khỏi trình duyệt)' : ''}.`,
+          `Content will be sent to: ${serverAiEnabled ? `${serverAi?.provider ?? 'AI'} (${serverAi?.model ?? ''}) via the DiffViet server` : config.providerLabel}${!serverAiEnabled && config.providerKind === 'mock' ? ' (mock runs entirely on this device; nothing leaves the browser)' : ''}.`,
+          `内容将发送至:${serverAiEnabled ? `${serverAi?.provider ?? 'AI'}(${serverAi?.model ?? ''},经 DiffViet 服务器)` : config.providerLabel}${!serverAiEnabled && config.providerKind === 'mock' ? '(Mock 完全在本机运行,数据不会离开浏览器)' : ''}。`,
         ) }}
       </p>
       <p>

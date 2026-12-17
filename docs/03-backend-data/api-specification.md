@@ -3,8 +3,11 @@
 > Trạng thái GĐ4 (17/12/2026): backend Rust Axum `apps/server` đã
 > triển khai tính năng 41–64 (56/61 một phần/khung) — kho in-memory cho dev/test,
 > PostgreSQL + sqlx khi đặt `DATABASE_URL`. Chưa deploy production;
-> OAuth (43) là khung tắt khi thiếu credential, billing (49/50) chỉ
-> mock khung vì giá/nhà cung cấp chưa chốt, email thật chưa tích hợp
+> OAuth Google/GitHub (43: state + PKCE, chỉ email đã xác thực),
+> billing (49/50: Stripe/Paddle/VietQR + mock dev, giá cấu hình env
+> seed giả định chưa phải giá chốt) và AI tóm tắt (69: OpenAI-
+> compatible/Gemini, consent từng lần) đã triển khai, đều tắt khi
+> thiếu credential và chưa kiểm chứng provider live; email thật chưa tích hợp
 > (verify/reset đi qua dev outbox). GĐ0–GĐ2 (diff) **không cần API**:
 > so sánh, parse file và lịch sử cục bộ chạy phía client theo
 > [ADR-0001](../adr/0001-client-side-first.md).
@@ -93,8 +96,9 @@ thì provider tương ứng tắt, chưa kiểm chứng credential thật.
 | 9 | POST | `/api/v1/auth/verify-email/resend` | GĐ3 | guest/user | Gửi lại thư xác thực email (rate-limit) |
 | 10 | POST | `/api/v1/auth/password-reset` | GĐ3 | guest | Yêu cầu đặt lại mật khẩu qua email (không lộ email có tồn tại) |
 | 11 | POST | `/api/v1/auth/password-reset/confirm` | GĐ3 | guest | Xác nhận đặt lại mật khẩu bằng token một lần |
-| 12 | GET | `/api/v1/auth/oauth/{provider}/start` | GĐ3 | guest | Bắt đầu OAuth `google`/`github` (khung, tắt khi thiếu credential) |
-| 13 | GET | `/api/v1/auth/oauth/callback` | GĐ3 | guest | Callback OAuth (khung, chưa kiểm chứng credential thật) |
+| 12 | GET | `/api/v1/auth/oauth/providers` | GĐ3 | guest | Provider OAuth đã cấu hình (UI chỉ hiện nút tương ứng) |
+| 13 | GET | `/api/v1/auth/oauth/{provider}/start` | GĐ3 | guest | Bắt đầu OAuth `google`/`github`: state + PKCE S256, tắt khi thiếu credential |
+| 14 | GET | `/api/v1/auth/oauth/callback` | GĐ3 | guest | Callback OAuth: đổi code+verifier, userinfo, chỉ email đã xác thực mới tạo/liên kết tài khoản, cấp phiên |
 
 ### 4.2 Hồ sơ, cài đặt và đồng bộ (4)
 
@@ -154,29 +158,57 @@ giữa các thiết bị (`409 version_conflict`). Tính năng 47/48.
 | 32 | PATCH | `/api/v1/history/{historyId}` | GĐ3 | user | Cập nhật blob/tiêu đề/thư mục kèm `version`; xung đột trả 409 |
 | 33 | DELETE | `/api/v1/history/{historyId}` | GĐ3 | user | Xoá một mục lịch sử |
 
-### 4.6 Thanh toán và thuê bao — mock khung (8)
+### 4.6 Thanh toán và thuê bao — Stripe/Paddle/VietQR/mock (#49/#50)
 
-Giá, gói và nhà cung cấp thanh toán **chưa chốt** (Stripe/Paddle
-so với VietQR), xem [external-integrations](external-integrations.md)
-và [pricing-and-packages](../01-product/pricing-and-packages.md).
-GĐ3 chỉ có billing mock khung (`PAYMENT_PROVIDER=mock` hoặc tắt
-khi để trống, giá trị khác bị server từ chối): plans/subscription/
-receipts/checkout là dữ liệu giả lập cho dev/test, **không thu
-tiền thật**, webhook chưa nối nhà cung cấp thật và chưa kiểm
-chứng. Tính năng 49/50 ở trạng thái khung/Refs.
+Giá là **cấu hình env** (`BILLING_PRICE_*`), seed mặc định giả định từ
+[pricing-and-packages](../01-product/pricing-and-packages.md) (Pro
+79.000 VND / 5 USD, Team 119.000 VND / 10 USD mỗi tháng) —
+`priceStatus: "assumed_configurable_not_final"`, **chưa phải giá chốt**,
+Walter sửa qua env không cần sửa code. Provider chỉ bật khi có
+credential (`PAYMENT_PROVIDERS` liệt kê + key tương ứng; thiếu key =
+tắt, checkout trả 503 `billing_not_configured`). Mock giữ cho dev.
+Nâng cấp qua checkout (Stripe/Paddle hosted, VietQR chuyển khoản với
+nội dung đối soát duy nhất + QR payload EMVCo); hạ gói/huỷ gia hạn có
+hiệu lực cuối kỳ, không xoá dữ liệu; gia hạn qua webhook
+`invoice.paid`/`transaction.completed` + biên nhận idempotent theo
+provider ref. Webhook verify chữ ký trên raw body (Stripe
+`t=,v1=` HMAC, Paddle `ts=;h1=` HMAC, VietQR generic
+`x-diffviet-signature: sha256=<HMAC>`), cửa sổ chống replay 300 giây
+(Stripe/Paddle), idempotent theo provider event id. Client không tự
+xác nhận được checkout thật (chỉ mock confirm; VietQR xác nhận bằng
+admin token hoặc webhook ký). Chưa kiểm chứng provider live/credential
+thật. Migration `0004_billing_providers.sql` thêm cột checkout/receipt.
 
 | # | Method | Path | Giai đoạn | Vai trò | Mô tả |
 |---|---|---|---|---|---|
-| 34 | GET | `/api/v1/billing/plans` | GĐ3 | guest/user | Liệt kê gói (mock khung, giá giả định chưa chốt) |
-| 35 | GET | `/api/v1/billing/subscription` | GĐ3 | user | Thuê bao hiện tại của tài khoản (mock) |
-| 36 | PATCH | `/api/v1/billing/subscription` | GĐ3 | user | Đổi tuỳ chọn thuê bao (mock, ví dụ tự gia hạn) |
-| 37 | POST | `/api/v1/billing/subscription/cancel` | GĐ3 | user | Huỷ gia hạn thuê bao (mock; không khoá dữ liệu đã lưu) |
-| 38 | POST | `/api/v1/billing/checkout` | GĐ3 | user | Tạo phiên checkout nâng cấp gói (mock) |
-| 39 | POST | `/api/v1/billing/checkout/{checkoutId}/confirm` | GĐ3 | user | Xác nhận checkout mock để kích hoạt gói trong dev/test |
-| 40 | GET | `/api/v1/billing/receipts` | GĐ3 | user | Biên nhận/lịch sử thanh toán (mock) |
-| 41 | POST | `/api/v1/billing/webhook` | GĐ3 | system | Nhận sự kiện thanh toán (khung; provider thật chưa chốt/kiểm chứng) |
+| 34 | GET | `/api/v1/billing/plans` | GĐ3 | guest/user | Gói + giá cấu hình (giả định) + provider đang bật |
+| 35 | GET | `/api/v1/billing/subscription` | GĐ3 | user | Thuê bao hiện tại |
+| 36 | PATCH | `/api/v1/billing/subscription` | GĐ3 | user | Hạ về free = huỷ gia hạn cuối kỳ; nâng gói thật phải qua checkout (409 `checkout_required`); mock đổi ngay (dev) |
+| 37 | POST | `/api/v1/billing/subscription/cancel` | GĐ3 | user | Huỷ gia hạn (gọi provider trước, dùng tới hết kỳ; không khoá dữ liệu) |
+| 38 | POST | `/api/v1/billing/checkout` | GĐ3 | user | Tạo checkout `{plan, provider}` → `checkoutUrl` (Stripe/Paddle) hoặc `vietqr{content,qrPayload}` |
+| 39 | GET | `/api/v1/billing/checkout/{checkoutId}` | GĐ3 | user | Trạng thái checkout của mình |
+| 40 | POST | `/api/v1/billing/checkout/{checkoutId}/confirm` | GĐ3 | user | Chỉ mock dev tự xác nhận; provider thật trả 403 |
+| 41 | GET | `/api/v1/billing/receipts` | GĐ3 | user | Biên nhận (số tiền/tiền tệ/provider ref) |
+| 42 | POST | `/api/v1/billing/webhook` | GĐ3 | system | Webhook mock dev (không ký, chỉ khi mock bật) |
+| 43 | POST | `/api/v1/billing/webhook/{provider}` | GĐ3 | system | Webhook ký `stripe`/`paddle`/`vietqr`: verify chữ ký + replay + idempotency |
+| 44 | POST | `/api/v1/billing/vietqr/confirm` | GĐ3 | platform-admin | Xác nhận chuyển khoản VietQR theo nội dung đối soát (`x-admin-token`, số tiền phải khớp) |
 
-### 4.7 Dev và vận hành nội bộ (2)
+### 4.7 AI tóm tắt diff (#69)
+
+Tắt mặc định; chỉ bật khi đủ `AI_PROVIDER` (`openai` OpenAI-compatible
+hoặc `gemini`) + `AI_API_KEY` + `AI_MODEL`. Consent từng lần enforce cả
+client lẫn server: thiếu `consent: true` cho đúng request đó → 403
+`ai_consent_required`, provider không bị gọi. Cần đăng nhập + email đã
+xác thực, cap payload (`AI_MAX_INPUT_CHARS`, tối đa 80 dòng mẫu),
+rate-limit theo tài khoản, nội dung/khoá không log không lưu. Chưa
+kiểm chứng provider live.
+
+| # | Method | Path | Giai đoạn | Vai trò | Mô tả |
+|---|---|---|---|---|---|
+| 45 | GET | `/api/v1/ai/status` | GĐ5 | guest/user | AI đã bật chưa, provider/model, cap, yêu cầu consent |
+| 46 | POST | `/api/v1/ai/summarize` | GĐ5 | user | Tóm tắt diff với consent từng lần |
+
+### 4.8 Dev và vận hành nội bộ (2)
 
 | # | Method | Path | Giai đoạn | Vai trò | Mô tả |
 |---|---|---|---|---|---|

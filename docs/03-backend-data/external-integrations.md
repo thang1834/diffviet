@@ -13,10 +13,12 @@
   khi dùng dịch vụ mới phải kiểm tra giấy phép/điều khoản dữ liệu,
   ghi vào [research-references](../01-product/research-references.md).
 
-## 2. Thanh toán (GĐ3) — quyết định mở chưa chốt
+## 2. Thanh toán (#49/#50) — đã triển khai cả ba, bật bằng credential
 
-Hai hướng đang cân nhắc, **chưa chốt**, chờ Walter quyết định thị
-trường:
+Stripe Checkout, Paddle Billing và VietQR đều đã có trong backend;
+provider nào bật do credential env quyết định (thiếu key = tắt), giá
+là cấu hình env seed giả định chưa phải giá chốt. Chưa kiểm chứng
+provider live. Đặc tính từng hướng:
 
 | Hướng | Ưu điểm | Nhược điểm |
 |---|---|---|
@@ -40,9 +42,11 @@ giả định chưa chốt tại
 
 ## 4. Đăng nhập OAuth (GĐ3) và GitHub (GĐ4)
 
-- OAuth đăng nhập: Google và GitHub là ứng viên đầu; chỉ xin quyền
-  tối thiểu (định danh, email), không xin quyền đọc repo ở luồng
-  đăng nhập.
+- OAuth đăng nhập (#43): Google và GitHub đã triển khai
+  (authorization-code + state + PKCE S256, chỉ email đã xác thực ở
+  provider mới tạo/liên kết tài khoản); chỉ xin quyền tối thiểu
+  (định danh, email), không xin quyền đọc repo ở luồng đăng nhập.
+  Tắt khi thiếu credential; chưa kiểm chứng credential thật.
 - Tích hợp GitHub GĐ4 (so sánh thay đổi trong repo/PR) là kết nối
   riêng, quyền phạm vi hẹp, token mã hoá khi lưu, ngắt kết nối
   thu hồi được ngay qua API trong
@@ -70,9 +74,11 @@ giả định chưa chốt tại
   toàn bộ file khi không cần; kết quả và thời gian lưu theo chính
   sách xoá đã công bố trong
   [privacy-and-data-handling](../01-product/privacy-and-data-handling.md).
-- Nhà cung cấp mô hình chưa chọn; tiêu chí: không dùng dữ liệu
-  khách hàng để huấn luyện, có cam kết xoá, chi phí theo gói rõ
-  ràng.
+- Đã triển khai (#69) adapter OpenAI-compatible + Gemini cấu hình
+  bằng env (`AI_PROVIDER`/`AI_API_KEY`/`AI_MODEL`, tắt mặc định),
+  consent từng lần enforce ở server; chọn nhà cung cấp thật vẫn cần
+  tiêu chí: không dùng dữ liệu khách hàng để huấn luyện, có cam kết
+  xoá, chi phí theo gói rõ ràng. Chưa kiểm chứng provider live.
 
 Checklist vận hành: ghi rõ giai đoạn/dữ liệu gửi đi; điều khoản
 nhà cung cấp không mâu thuẫn cam kết privacy; secret, chữ ký
