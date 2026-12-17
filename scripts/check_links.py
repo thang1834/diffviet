@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Kiểm tra tài liệu Markdown trong repo DiffViet (tên tạm chờ Walter chốt) (chỉ dùng thư viện chuẩn).
+"""Kiểm tra tài liệu Markdown trong repo DiffViet (chỉ dùng thư viện chuẩn).
 
 Hai kiểm tra, hỏng một trong hai là thoát mã 1:
 1. Mọi link Markdown tương đối phải trỏ tới file/thư mục tồn tại.
@@ -19,9 +19,12 @@ LINK = re.compile(r"!?\[[^\]]*\]\(([^)\s]+)(?:\s+\"[^\"]*\")?\)")
 SKIP_PREFIXES = ("http://", "https://", "mailto:", "tel:", "data:", "#")
 
 
+SKIP_DIRS = {".git", "node_modules", ".nuxt", ".output", "dist", "target"}
+
+
 def markdown_files() -> list[Path]:
     return sorted(
-        md for md in ROOT.rglob("*.md") if ".git" not in md.parts
+        md for md in ROOT.rglob("*.md") if not SKIP_DIRS.intersection(md.parts)
     )
 
 

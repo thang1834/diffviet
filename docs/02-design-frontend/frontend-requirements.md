@@ -1,7 +1,7 @@
-# Yêu cầu frontend — DiffViet (tên tạm)
+# Yêu cầu frontend — DiffViet
 
 > Áp dụng cho web Nuxt 4 + Nuxt UI v4 (prerender/SEO + PWA) và, từ GĐ5,
-> desktop Tauri 2 dùng chung frontend. Tên DiffViet là tên tạm chờ Walter
+> desktop Tauri 2 dùng chung frontend. Tên DiffViet đã chốt chờ Walter
 > chốt. Giới hạn theo gói trong file này là **giả định chưa chốt**.
 
 ## 1. Bề mặt và phân loại trang

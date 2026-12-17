@@ -94,5 +94,5 @@ việc, công cụ đặt sẵn đúng chế độ của trang đó.
 - Phụ thuộc Google là rủi ro đã ghi trong [sổ rủi ro](risk-register.md):
   giảm thiểu bằng người dùng quay lại (PWA, lịch sử cục bộ), share link,
   desktop và cộng đồng dev, không chỉ một kênh tìm kiếm.
-- Tên sản phẩm DiffViet là tên tạm chờ chốt; đổi tên phải có kế hoạch chuyển
+- Tên sản phẩm DiffViet đã chốt tên chờ chốt; đổi tên phải có kế hoạch chuyển
   hướng URL và giữ thứ hạng, quyết định trước khi đầu tư nội dung lớn.

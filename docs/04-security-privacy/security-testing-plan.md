@@ -1,8 +1,8 @@
-# Kế hoạch kiểm thử bảo mật — DiffViet (tên tạm)
+# Kế hoạch kiểm thử bảo mật — DiffViet
 
 > Trọng tâm khác hệ thống backend-first: bề mặt chính là trình duyệt,
 > parser file và nội dung người dùng tự dán/gửi nhau. Backend Rust Axum +
-> PostgreSQL chỉ từ GĐ3, API/team từ GĐ4. Tên DiffViet là tên tạm;
+> PostgreSQL chỉ từ GĐ3, API/team từ GĐ4. Tên DiffViet đã chốt;
 > quota/giới hạn gói trong test là **giả định chưa chốt** cho tới khi chốt.
 
 ## 1. Phạm vi và nguyên tắc

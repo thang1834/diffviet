@@ -1,6 +1,6 @@
 # Sổ Rủi Ro — DiffViet
 
-> Sổ rủi ro của sản phẩm diff đa định dạng privacy-first, tên tạm DiffViet
+> Sổ rủi ro của sản phẩm diff đa định dạng privacy-first, DiffViet
 > chờ Walter chốt, giá/giới hạn gói là giả định chưa chốt. Rà soát mỗi tháng
 > và trước mỗi cổng giai đoạn (GĐ0 1–10, GĐ1 11–26, GĐ2 27–40, GĐ3 41–52,
 > GĐ4 53–64, GĐ5 65–74).
@@ -18,7 +18,7 @@
 
 | # | Rủi ro | Mức độ | Giảm thiểu | Chủ sở hữu |
 |---|---|---|---|---|
-| R-01 | Trùng thương hiệu đối thủ: tên/sản phẩm gây nhầm với Diffchecker của Checker Software Inc., khiếu nại nhãn hiệu, mất domain/repo | Cao | Không dùng tên Diffchecker; DiffViet chỉ là tên tạm, kiểm tra trademark/domain/GitHub trước khi chốt và đầu tư SEO; clean-room giao diện/nội dung | Walter |
+| R-01 | Trùng thương hiệu đối thủ: tên/sản phẩm gây nhầm với Diffchecker của Checker Software Inc., khiếu nại nhãn hiệu, mất domain/repo | Cao | Không dùng tên Diffchecker; DiffViet đã chốt làm tên/repo private; vẫn cần kiểm tra trademark/domain trước khi công khai và đầu tư SEO; clean-room giao diện/nội dung | Walter |
 | R-02 | Tên tạm đổi muộn: đổi tên sau khi đã có traffic SEO, người dùng, link share | Trung bình | Chốt tên trước GĐ1 ra mắt công khai; định danh code trung tính; kế hoạch chuyển hướng URL nếu đổi | Walter |
 | R-03 | Sự cố privacy: nội dung người dùng bị gửi lên server/script bên thứ ba/analytics do lỗi hoặc dependency | Cao | Kiến trúc client-side 100% ([ADR-0001](../adr/0001-client-side-first.md)), kiểm chứng network 0 byte là cổng phát hành, CSP chặt, cấm script đọc DOM editor, runbook tắt tính năng ngay | Lapis |
 | R-04 | Share link bị lộ/brute-force: link đoán được, không hết hạn, khoá nằm ở server | Cao | Mã hoá phía client, khoá ở fragment, token entropy cao, hết hạn mặc định, rate-limit, thu hồi được ([ADR-0005](../adr/0005-share-link-encryption-expiry.md)) | Lapis |

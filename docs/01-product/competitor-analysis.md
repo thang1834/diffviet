@@ -1,4 +1,4 @@
-# Phân tích đối thủ — DiffViet (tên tạm)
+# Phân tích đối thủ — DiffViet
 
 > Ngày kiểm chứng: **2026-12-17** (Asia/Saigon), từ nguồn công khai.
 > Clean-room: chỉ ghi tính năng/quan sát thị trường, **không sao chép giao
@@ -167,7 +167,7 @@ Năm tên thay thế (cảm tính trùng lặp, **chưa tra trademark/domain ch�
 
 | Tên | Repo gợi ý | Cảm tính trùng lặp |
 |---|---|---|
-| **DiffViet** (tên tạm đang dùng) | `diffviet` | Rõ định vị VN; chưa thấy sản phẩm diff nổi bật cùng tên trong khảo sát; kiểm tra domain/GitHub trước khi chốt |
+| **DiffViet** (đã chốt) | `diffviet` | Rõ định vị VN; chưa thấy sản phẩm diff nổi bật cùng tên trong khảo sát; kiểm tra domain/GitHub trước khi chốt |
 | **SoKhac** | `sokhac` | Tiếng Việt ngắn, nghĩa trực tiếp "so chỗ khác"; khả năng trùng thấp, cần kiểm tra |
 | **KhacNhau** | `khacnhau` | Dễ nhớ với người Việt, dài hơn; có thể trùng tool generic — kiểm tra |
 | **DiffLens** | `difflens` | Tiếng Anh, gợi "kính lúp khác biệt"; họ "lens" phổ biến, nguy cơ trùng vừa |

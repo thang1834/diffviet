@@ -1,7 +1,7 @@
-# Glossary — Từ điển thuật ngữ DiffViet (tên tạm)
+# Glossary — Từ điển thuật ngữ DiffViet
 
 > Phiên bản khởi tạo 1.0.0. Thuật ngữ dùng thống nhất trong docs, giao diện
-> tiếng Việt và code (định danh/comment tiếng Anh). Tên DiffViet là tên tạm
+> tiếng Việt và code (định danh/comment tiếng Anh). Tên DiffViet đã chốt
 > chờ Walter chốt. Liên quan: [yêu cầu](requirements.md) ·
 > [diff engine và thuật toán](../03-backend-data/diff-engine-and-algorithms.md) ·
 > [conventions](../05-quality-process/conventions.md)

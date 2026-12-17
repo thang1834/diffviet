@@ -1,10 +1,10 @@
-# Quy tắc kiểm tra dữ liệu (validation) — DiffViet (tên tạm)
+# Quy tắc kiểm tra dữ liệu (validation) — DiffViet
 
 > Áp dụng chủ yếu phía client (MVP GĐ0–GĐ2 gần như không có backend);
 > từ GĐ3 backend kiểm tra lại mọi dữ liệu nhận qua API/share. Mọi giới hạn
 > theo gói dưới đây là **giả định chưa chốt**, chờ Walter chốt ở
 > [giá và gói](../01-product/pricing-and-packages.md) và
-> [ADR-0007](../adr/0007-file-limits-heavy-formats.md). Tên DiffViet là tên tạm.
+> [ADR-0007](../adr/0007-file-limits-heavy-formats.md). Tên DiffViet đã chốt.
 
 ## 1. Nguyên tắc chung
 

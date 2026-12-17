@@ -1,4 +1,4 @@
-# Quyền riêng tư và xử lý dữ liệu — DiffViet (tên tạm)
+# Quyền riêng tư và xử lý dữ liệu — DiffViet
 
 > Đây là cam kết sản phẩm cốt lõi, không phải trang pháp lý. Chính sách
 > quyền riêng tư công khai và điều khoản sử dụng sẽ viết riêng trước khi ra

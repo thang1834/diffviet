@@ -1,8 +1,8 @@
-# Chống lạm dụng và giới hạn tần suất — DiffViet (tên tạm)
+# Chống lạm dụng và giới hạn tần suất — DiffViet
 
 > Áp dụng chủ yếu từ GĐ3 (share/tài khoản) và GĐ4 (API/team); MVP GĐ0–GĐ2
 > gần như không có backend nên bề mặt lạm dụng rất nhỏ. Mọi quota/giá/giới
-> hạn gói dưới đây là **giả định chưa chốt**. Tên DiffViet là tên tạm.
+> hạn gói dưới đây là **giả định chưa chốt**. Tên DiffViet đã chốt.
 > Quyết định khung: [ADR-0010](../adr/0010-abuse-quota-rate-limit.md).
 
 ## 1. Bề mặt lạm dụng

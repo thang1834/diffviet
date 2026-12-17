@@ -1,6 +1,6 @@
 # Changelog
 
-Mọi thay đổi đáng chú ý của DiffViet (tên tạm) được ghi tại đây.
+Mọi thay đổi đáng chú ý của DiffViet được ghi tại đây.
 
 Định dạng theo [Keep a Changelog](https://keepachangelog.com/vi/1.1.0/) và
 dự án tuân theo [Semantic Versioning](https://semver.org/lang/vi/). Phiên
@@ -11,12 +11,20 @@ dụng nên các mục dưới đây ghi thay đổi tài liệu và quyết đ�
 
 ### Added
 
-- (Chưa có mục nào. Ghi thay đổi tài liệu/quyết định mới tại đây trước khi
-  phát hành phiên bản tiếp theo.)
+- GĐ0+GĐ1 (tính năng 1–26): web Nuxt 4 + Nuxt UI v4 prerender trang công
+  cụ SEO (text/code/json/csv/log/markdown, vi/en), design system + dark
+  mode, PWA offline, diff core TypeScript (jsdiff trong Web Worker có
+  huỷ): side-by-side/unified, refine dòng/từ/ký tự, ignore
+  whitespace/case/dòng trống/dấu tiếng Việt/NFC-NFD/regex tuỳ chỉnh,
+  syntax highlight nhẹ, sửa trực tiếp, merge từng hunk + undo, fold,
+  điều hướng/phím tắt/thống kê, xuất patch/HTML/text, lịch sử IndexedDB,
+  profile cài đặt, share qua URL fragment nén. CSP chặt, không analytics
+  bên thứ ba. CI thêm typecheck/test/build; corpus + benchmark diff
+  engine; script đo bundle.
 
 ## [1.0.0] - 2026-12-17
 
-Khởi tạo tài liệu dự án DiffViet (tên tạm chờ Walter chốt) — công cụ so
+Khởi tạo tài liệu dự án DiffViet (đã chốt tên DiffViet) — công cụ so
 sánh diff đa định dạng privacy-first, Việt hoá, xử lý 100% client-side.
 Chưa có mã nguồn ứng dụng, chưa tạo repo GitHub; toàn bộ nội dung là thiết
 kế đích, clean-room và độc lập với Diffchecker.

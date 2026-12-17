@@ -1,6 +1,6 @@
-# Nguyên tắc thiết kế — DiffViet (tên tạm)
+# Nguyên tắc thiết kế — DiffViet
 
-> DiffViet là tên tạm, chờ Walter chốt tên/thương hiệu chính thức. Sản phẩm
+> DiffViet đã được Walter chốt tên 17/12/2026. Sản phẩm
 > độc lập, clean-room: không sao chép giao diện, nội dung hay bố cục của bất
 > kỳ công cụ so sánh nào khác. Phiên bản khởi tạo: 1.0.0.
 

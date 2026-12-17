@@ -1,7 +1,7 @@
 # Quyết Định Kiến Trúc (ADR) — DiffViet
 
 Thư mục này ghi các quyết định kiến trúc và sản phẩm nền tảng của DiffViet
-(tên tạm chờ Walter chốt), công cụ so sánh diff đa định dạng privacy-first.
+(đã chốt tên DiffViet), công cụ so sánh diff đa định dạng privacy-first.
 Catalog 74 tính năng theo giai đoạn GĐ0 1–10, GĐ1 11–26, GĐ2 27–40,
 GĐ3 41–52, GĐ4 53–64, GĐ5 65–74; API tổng 42 endpoint từ GĐ3; phiên bản
 khởi đầu 1.0.0.

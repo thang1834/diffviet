@@ -1,4 +1,4 @@
-# DiffViet (tên tạm — chờ chốt tên)
+# DiffViet
 
 Công cụ so sánh diff đa định dạng **privacy-first, Việt hoá**: text/code,
 JSON/YAML/CSV, Excel, PDF, ảnh, Word/PowerPoint và thư mục — xử lý **100%
@@ -6,20 +6,34 @@ tại trình duyệt của người dùng** (kể cả DOCX/XLSX/PDF/ảnh), kh�
 khoản để so sánh, có ignore dấu tiếng Việt, share link mã hoá phía client
 kèm hết hạn, và desktop offline ở giai đoạn sau.
 
-> **Trạng thái hiện tại (17/12/2026): khởi tạo tài liệu.**
-> Repo hiện chỉ chứa tài liệu thiết kế, **chưa có mã nguồn ứng dụng**, chưa
-> tạo repo GitHub và chưa có bản chạy thử. Mọi mô tả tính năng/API/cấu trúc
-> là **thiết kế đích**. Phiên bản bắt đầu từ **1.0.0**. Code chỉ bắt đầu khi
-> Walter yêu cầu, theo từng giai đoạn GĐ0–GĐ5.
+> **Trạng thái hiện tại (17/12/2026): GĐ0+GĐ1 — MVP diff text/code.**
+> Tên DiffViet và repo `thang1834/diffviet` (private) đã được Walter chốt.
+> Web Nuxt 4 + Nuxt UI v4 prerender trang công cụ SEO, diff chạy 100%
+> client-side trong Web Worker (jsdiff), PWA offline, không tài khoản,
+> không backend. Phiên bản **1.0.0**. Các giai đoạn GĐ2–GĐ5 vẫn là thiết
+> kế đích trong docs/catalog.
 >
-> **Tên sản phẩm chưa chốt.** "DiffViet" là tên tạm dùng nhất quán trong
-> tài liệu để đổi tên bằng một lượt thay thế khi Walter chốt. Không dùng
-> tên "Diffchecker" cho sản phẩm/repo: đó là thương hiệu đang vận hành của
-> diffchecker.com, dùng trùng tên cùng lĩnh vực có rủi ro nhãn hiệu và gây
-> nhầm lẫn là bản chính thức (phân tích trong
+> Sản phẩm **độc lập, clean-room**: không sao chép giao diện, nội dung
+> hay code của Diffchecker hoặc đối thủ nào. Không dùng tên "Diffchecker"
+> cho sản phẩm/repo vì đó là thương hiệu đang vận hành của
+> diffchecker.com (phân tích trong
 > [competitor-analysis.md](docs/01-product/competitor-analysis.md)).
-> Đây là sản phẩm **độc lập, clean-room**: không sao chép giao diện, nội
-> dung hay code của Diffchecker hoặc đối thủ nào.
+
+## Chạy thử (dev/build/test)
+
+Yêu cầu Node >= 22. Monorepo npm workspaces: `apps/web` (Nuxt 4) +
+`packages/diff-core` (lõi diff TypeScript dùng chung).
+
+```bash
+npm install
+npm run dev        # http://localhost:3000
+npm test           # unit test diff-core
+npm run typecheck
+npm run build      # prerender trang công cụ + PWA
+npm run preview
+npm run benchmark  # benchmark hồi quy diff engine trên corpus mẫu
+npm run bundle:report
+```
 
 ## Điểm khác biệt thiết kế
 
@@ -89,10 +103,9 @@ workflow `tao-issue.yml` sau khi repo được tạo và Walter đồng ý.
 ## Quyết định mở — cần Walter chốt
 
 Danh sách đầy đủ trong [brd.md](docs/01-product/brd.md) và
-[risk-register.md](docs/06-operations-customers/risk-register.md). Tóm tắt:
-tên/thương hiệu + tên repo + public/private + **license** (chưa tạo file
-LICENSE vì chưa chốt — repo dự kiến private, không tự chọn license public);
-thị trường/ngôn ngữ ưu tiên và thanh toán (Stripe/Paddle vs VietQR); giá và
-giới hạn gói; thời hạn hết hạn share mặc định; phạm vi MVP (chỉ text/code
-hay gồm định dạng GĐ2 ngay bản đầu); thời điểm desktop Tauri; tên miền và
-hạ tầng deploy.
+[risk-register.md](docs/06-operations-customers/risk-register.md). Đã chốt:
+tên DiffViet, repo `thang1834/diffviet` private, triển khai theo giai đoạn
+GĐ0–GĐ5. Còn mở: kiểm tra trademark/domain trước khi công khai + **license**
+(chưa tạo file LICENSE vì chưa chốt); thị trường/ngôn ngữ ưu tiên và thanh
+toán (Stripe/Paddle vs VietQR); giá và giới hạn gói; thời hạn hết hạn share
+mặc định; thời điểm desktop Tauri; tên miền và hạ tầng deploy production.

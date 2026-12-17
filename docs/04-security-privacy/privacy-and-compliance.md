@@ -1,7 +1,7 @@
-# Quyền riêng tư và tuân thủ — DiffViet (tên tạm)
+# Quyền riêng tư và tuân thủ — DiffViet
 
 > Cam kết cốt lõi: nội dung so sánh xử lý 100% phía client, kể cả
-> DOCX/XLSX/PDF/ảnh. Tên DiffViet là tên tạm chờ Walter chốt; thị trường
+> DOCX/XLSX/PDF/ảnh. Tên DiffViet đã được Walter chốt 17/12/2026; thị trường
 > bán (Việt Nam/quốc tế) **chưa chốt**, nên phần GDPR dưới đây là chuẩn bị
 > có điều kiện. Giá/giới hạn gói là giả định chưa chốt.
 

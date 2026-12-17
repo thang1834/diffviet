@@ -1,7 +1,7 @@
 # Kiến trúc hệ thống — DiffViet
 
-> Trạng thái: docs khởi tạo, phiên bản sản phẩm 1.0.0, chưa có code.
-> Tên "DiffViet" là tên tạm, chờ Walter chốt tên chính thức.
+> Trạng thái: docs khởi tạo, phiên bản sản phẩm 1.0.0, GĐ0+GĐ1 đang triển khai.
+> Tên DiffViet, repo thang1834/diffviet (private) đã được Walter chốt 17/12/2026.
 > Sản phẩm clean-room, độc lập; không sao chép giao diện, nội dung hay
 > mã nguồn của bất kỳ công cụ so sánh nào đang vận hành.
 
@@ -213,6 +213,6 @@ quy trình chung của dự án.
   tiêu chí chính là kích thước bundle ảnh hưởng tốc độ trang SEO.
 - Thanh toán quốc tế hay nội địa chưa chốt, xem
   [external-integrations](external-integrations.md).
-- Tên sản phẩm "DiffViet" là tên tạm; đổi tên không ảnh hưởng kiến
+- Tên sản phẩm DiffViet đã chốt; đổi tên sau này không ảnh hưởng kiến
   trúc nhưng phải kiểm tra trùng lặp thương hiệu/tên miền trước khi
   công khai, theo [risk-register](../06-operations-customers/risk-register.md).

@@ -1,7 +1,7 @@
-# BRD — DiffViet (tên tạm)
+# BRD — DiffViet
 
-> Phiên bản khởi tạo: 1.0.0. Trạng thái: chỉ có docs, chưa có code ứng dụng.
-> "DiffViet" là **tên tạm chờ Walter chốt**; chưa kiểm tra chính thức
+> Phiên bản khởi tạo: 1.0.0. Trạng thái: chỉ có docs, đang triển khai GĐ0+GĐ1.
+> "DiffViet" là **đã chốt tên DiffViet**; chưa kiểm tra chính thức
 > trademark/domain. Giá và giới hạn gói trong toàn bộ bộ docs là **giả định —
 > chưa chốt**, trừ khi ghi rõ khác.
 > Tài liệu liên quan: [mục lục docs](../README.md) ·

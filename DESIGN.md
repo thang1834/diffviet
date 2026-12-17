@@ -1,11 +1,11 @@
-# Định hướng thiết kế DiffViet (tên tạm)
+# Định hướng thiết kế DiffViet
 
 Tài liệu này tóm tắt định hướng thiết kế của DiffViet và trỏ tới đặc tả
 chi tiết trong `docs/02-design-frontend/`. Khi có mâu thuẫn, đặc tả chi
 tiết trong `docs/02` là nguồn chuẩn.
 
-> Trạng thái: tài liệu khởi tạo 17/12/2026, chưa có mã nguồn giao diện.
-> Tên DiffViet là tên tạm chờ Walter chốt. Thiết kế clean-room, độc lập —
+> Trạng thái: tài liệu khởi tạo 17/12/2026, GĐ0+GĐ1 đang triển khai mã nguồn giao diện.
+> Tên DiffViet đã được Walter chốt 17/12/2026. Thiết kế clean-room, độc lập —
 > không sao chép giao diện của Diffchecker hay đối thủ nào.
 
 ## Đặc tả chi tiết

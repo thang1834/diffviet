@@ -6,7 +6,7 @@ trùng, không thiếu; tính năng mới thêm số tiếp theo, không đánh 
 nghiệm tốt, P2 tăng trưởng/tối ưu. Cột Bề mặt cho biết tính năng sống ở
 đâu (Web/PWA/API/Desktop/CLI/Extension/Repo). Luồng người dùng:
 [user-flows.md](user-flows.md). Yêu cầu chi tiết:
-[requirements.md](requirements.md). Tên DiffViet là tên tạm chờ Walter
+[requirements.md](requirements.md). Tên DiffViet đã chốt chờ Walter
 chốt (xem [brd.md](brd.md)); đổi tên sau này bằng một lượt thay thế.
 
 ## Phân giai đoạn

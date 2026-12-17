@@ -17,7 +17,7 @@
 
 ## 2. Quyết định phải chốt trước GĐ0/GĐ1
 
-- [ ] Tên sản phẩm chính thức (DiffViet là tên tạm), kiểm tra trùng thương
+- [ ] Tên sản phẩm chính thức (DiffViet đã chốt tên), kiểm tra trùng thương
   hiệu/domain/GitHub; không dùng tên trùng thương hiệu đối thủ.
 - [ ] Thị trường và thứ tự ngôn ngữ: tiếng Việt trước hay song song vi/en;
   kéo theo SEO và thanh toán về sau.

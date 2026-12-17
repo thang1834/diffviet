@@ -1,4 +1,4 @@
-# User stories và use cases — DiffViet (tên tạm)
+# User stories và use cases — DiffViet
 
 > Phiên bản khởi tạo 1.0.0. Story ghi theo giai đoạn của
 > [feature-catalog.md](feature-catalog.md) (GĐ0 1–10, GĐ1 11–26, GĐ2 27–40,

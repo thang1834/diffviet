@@ -1,8 +1,8 @@
-# Ma trận phân quyền RBAC rút gọn — DiffViet (tên tạm)
+# Ma trận phân quyền RBAC rút gọn — DiffViet
 
 > Năm vai: guest, free, pro, team-admin, platform-admin. Thành viên team
 > thường dùng quyền của gói team nhưng không quản trị workspace — ghi chú
-> ở mục 4 thay vì thêm vai riêng. Tên DiffViet là tên tạm; giá/giới hạn
+> ở mục 4 thay vì thêm vai riêng. Tên DiffViet đã chốt; giá/giới hạn
 > gói là **giả định chưa chốt**. Backend chỉ từ GĐ3, API/team từ GĐ4.
 
 ## 1. Năm vai trò

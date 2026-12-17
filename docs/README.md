@@ -1,11 +1,12 @@
-# Tài Liệu DiffViet (tên tạm — chờ chốt tên)
+# Tài Liệu DiffViet
 
 Mục lục bộ tài liệu khởi tạo của DiffViet, công cụ so sánh diff đa định
 dạng privacy-first, Việt hoá, xử lý 100% client-side. Trạng thái
-17/12/2026: **chỉ tài liệu, chưa có mã nguồn ứng dụng**, chưa tạo repo
-GitHub. Phiên bản 1.0.0. Sản phẩm độc lập, clean-room — không sao chép
-giao diện/nội dung/code của Diffchecker; tên DiffViet là tên tạm chờ
-Walter chốt (rủi ro thương hiệu nếu dùng tên Diffchecker: xem
+17/12/2026: repo thang1834/diffviet (private) đã tạo, **GĐ0+GĐ1 đang
+triển khai** (MVP diff text/code client-side). Phiên bản 1.0.0. Sản phẩm
+độc lập, clean-room — không sao chép giao diện/nội dung/code của
+Diffchecker; tên DiffViet đã được Walter chốt (rủi ro thương hiệu nếu
+dùng tên Diffchecker: xem
 [competitor-analysis.md](01-product/competitor-analysis.md)).
 
 Kiểm tra tài liệu: `python3 scripts/check_links.py` (link nội bộ + vệ sinh
@@ -104,7 +105,7 @@ lạm dụng/quota.
 
 ## Quyết định mở — cần Walter chốt
 
-1. Tên/thương hiệu sản phẩm + tên repo (DiffViet chỉ là tên tạm), public
+1. Kiểm tra trademark/domain trước khi công khai (tên DiffViet + repo private đã chốt), public
    hay private, license (chưa tạo LICENSE vì chưa chốt).
 2. Thị trường/ngôn ngữ ưu tiên (Việt Nam trước hay toàn cầu tiếng Anh) và
    thanh toán Stripe/Paddle vs VietQR.

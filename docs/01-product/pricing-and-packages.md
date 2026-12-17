@@ -1,4 +1,4 @@
-# Giá và gói — DiffViet (tên tạm)
+# Giá và gói — DiffViet
 
 > **Toàn bộ con số trong tài liệu này là GIẢ ĐỊNH — CHƯA CHỐT, chờ Walter
 > chốt.** Không con số nào được trình bày ra ngoài như giá đã quyết. Giá đối

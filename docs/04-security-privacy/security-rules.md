@@ -1,7 +1,7 @@
-# Quy tắc bảo mật — DiffViet (tên tạm)
+# Quy tắc bảo mật — DiffViet
 
 > Sản phẩm privacy-first, xử lý 100% phía client ở luồng so sánh; backend
-> Rust Axum + PostgreSQL chỉ từ GĐ3. Tên DiffViet là tên tạm chờ Walter
+> Rust Axum + PostgreSQL chỉ từ GĐ3. Tên DiffViet đã chốt chờ Walter
 > chốt. Giá/giới hạn gói nhắc trong bộ docs là **giả định chưa chốt**.
 
 ## 1. Nguyên tắc chung

@@ -1,4 +1,4 @@
-# Yêu cầu sản phẩm — DiffViet (tên tạm)
+# Yêu cầu sản phẩm — DiffViet
 
 > Phiên bản khởi tạo 1.0.0. Tài liệu này mô tả yêu cầu chức năng theo giai
 > đoạn và định dạng, truy vết tới [feature-catalog.md](feature-catalog.md)
@@ -196,4 +196,4 @@ Backend Rust Axum + PostgreSQL bắt đầu tại đây ([ADR-0006](../adr/0006-
 - Không OCR đầy đủ, không dịch máy, không chỉnh sửa tài liệu Office như một
   trình soạn thảo — chỉ so sánh và báo cáo thay đổi.
 - Không sao chép thương hiệu/giao diện/nội dung của Diffchecker; tên
-  DiffViet là tên tạm chờ Walter chốt.
+  DiffViet đã được Walter chốt tên 17/12/2026.

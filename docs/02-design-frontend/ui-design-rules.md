@@ -1,7 +1,7 @@
-# Quy tắc thiết kế UI — DiffViet (tên tạm)
+# Quy tắc thiết kế UI — DiffViet
 
 > Token và bảng màu gốc ở [DESIGN.md](../../DESIGN.md); file này là quy tắc
-> áp dụng. Tên DiffViet là tên tạm chờ Walter chốt. Giao diện clean-room,
+> áp dụng. Tên DiffViet đã được Walter chốt 17/12/2026. Giao diện clean-room,
 > không sao chép bố cục/màu sắc nhận diện của công cụ so sánh khác.
 
 ## 1. Nguyên tắc chung

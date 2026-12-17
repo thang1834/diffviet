@@ -1,4 +1,4 @@
-# Luồng người dùng — DiffViet (tên tạm)
+# Luồng người dùng — DiffViet
 
 > Phiên bản khởi tạo 1.0.0. Luồng ghi theo giai đoạn của
 > [feature-catalog.md](feature-catalog.md): GĐ0 1–10, GĐ1 11–26, GĐ2 27–40,

@@ -1,4 +1,4 @@
-# Tiêu chí nghiệm thu MVP — DiffViet (tên tạm)
+# Tiêu chí nghiệm thu MVP — DiffViet
 
 > Phiên bản khởi tạo 1.0.0. MVP = GĐ0 (nền tảng, tính năng 1–10) + GĐ1
 > (diff text/code, tính năng 11–26) trong
@@ -24,7 +24,7 @@ không cần hướng dẫn ngoài không.
 
 ## 2. Cổng quyết định (gates)
 
-- **Tên/thương hiệu:** tên DiffViet là tên tạm; trước khi công khai phải
+- **Tên/thương hiệu:** tên DiffViet đã chốt tên; trước khi công khai phải
   kiểm tra GitHub/domain/tìm kiếm web và Walter chốt tên cuối (xem
   [competitor-analysis.md](competitor-analysis.md)).
 - **Deploy production:** chỉ khi Walter đồng ý rõ ràng; nghiệm thu trên môi
