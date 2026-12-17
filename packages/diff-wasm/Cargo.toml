@@ -1,0 +1,25 @@
+[package]
+name = "diff-wasm"
+version = "1.0.0"
+edition = "2021"
+description = "DiffViet WASM diff core: similar (Myers/Patience/Histogram) behind wasm-bindgen, JSON in/out"
+license = "MIT"
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+similar = "3"
+wasm-bindgen = "=0.2.130"
+
+# std::time::Instant panics on wasm32-unknown-unknown; similar's deadline
+# support needs web-time there. Native builds keep the std clock.
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+similar = { version = "3", features = ["wasm32_web_time"] }
+
+[profile.release]
+opt-level = "z"
+panic = "abort"
+lto = true
+codegen-units = 1
+strip = true

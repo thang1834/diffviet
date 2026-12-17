@@ -1,6 +1,12 @@
-// Minimal vi/en dictionary. Vietnamese is the default locale; English
-// mirrors live under /en for SEO (ADR-0009). No third-party i18n bundle.
-export type Locale = 'vi' | 'en'
+// Minimal vi/en/zh dictionary. Vietnamese is the default locale; English
+// mirrors live under /en and Chinese under /zh for SEO (ADR-0009).
+// Third locale choice (#73): zh (Simplified) — largest developer market
+// after English and a common diff-tool audience; ja can follow the same
+// pattern. zh is intentionally partial: missing keys fall back zh -> en
+// -> vi (see translate()), so untranslated strings degrade to English
+// instead of showing a raw key. No third-party i18n bundle.
+export type Locale = 'vi' | 'en' | 'zh'
+export const LOCALES: Locale[] = ['vi', 'en', 'zh']
 
 export const messages = {
   vi: {
@@ -78,6 +84,13 @@ export const messages = {
     merge: 'Merge 3 chiều',
     admin: 'Quản trị',
     githubDiff: 'Diff từ GitHub/URL',
+    algorithm: 'Thuật toán',
+    engine: 'Engine',
+    engineAuto: 'Tự động (WASM nếu tải được)',
+    engineJs: 'jsdiff (JavaScript)',
+    engineWasm: 'Rust/WASM',
+    aiSummary: 'Tóm tắt bằng AI',
+    sharedContent: 'Nội dung được chia sẻ vào DiffViet',
   },
   en: {
     tagline: 'Multi-format diff — processed 100% in your browser',
@@ -154,15 +167,124 @@ export const messages = {
     merge: '3-way merge',
     admin: 'Admin',
     githubDiff: 'GitHub/URL diff',
+    algorithm: 'Algorithm',
+    engine: 'Engine',
+    engineAuto: 'Auto (WASM when it loads)',
+    engineJs: 'jsdiff (JavaScript)',
+    engineWasm: 'Rust/WASM',
+    aiSummary: 'Summarize with AI',
+    sharedContent: 'Content shared into DiffViet',
+  },
+  // Partial by design: keys missing here fall back to en, then vi.
+  zh: {
+    tagline: '多格式差异对比 — 100% 在浏览器中处理',
+    privacyLine: '在您的设备上处理 — 内容不会发送到服务器',
+    original: '原始版本',
+    modified: '新版本',
+    pasteHere: '在此粘贴内容或拖放文件…',
+    openFile: '打开文件',
+    sample: '加载示例',
+    clear: '清除',
+    swap: '交换两侧',
+    compare: '对比',
+    computing: '正在对比…',
+    cancel: '取消',
+    sideBySide: '并排',
+    unified: '统一视图',
+    granularity: '粒度',
+    line: '行',
+    word: '词',
+    char: '字符',
+    ignoreWhitespace: '忽略空白',
+    wsNone: '不忽略',
+    wsTrim: '行首/行尾',
+    wsAll: '全部空白',
+    ignoreCase: '忽略大小写',
+    ignoreBlank: '忽略空行',
+    ignoreDiacritics: '忽略越南语声调符号',
+    customIgnore: '自定义忽略模式(正则,每行一个)',
+    fold: '折叠未更改行',
+    wrap: '长行换行',
+    language: '高亮语言',
+    auto: '自动识别',
+    plain: '纯文本',
+    added: '行新增',
+    removed: '行删除',
+    changed: '行修改',
+    hunks: '个变更块',
+    noDiff: '按当前选项无差异。',
+    prevChange: '上一个变更 (Alt+↑)',
+    nextChange: '下一个变更 (Alt+↓)',
+    acceptLeft: '此块保留原始版本',
+    acceptRight: '此块采用新版本',
+    acceptAll: '全部采用新版本',
+    rejectAll: '全部保留原始版本',
+    undo: '撤销合并',
+    mergedResult: '合并结果',
+    copyPatch: '复制补丁',
+    downloadPatch: '下载 .patch',
+    downloadHtml: '下载 HTML',
+    downloadText: '下载结果文本',
+    copied: '已复制到剪贴板。',
+    history: '本地历史',
+    deleteAll: '删除全部历史',
+    saveProfile: '保存设置',
+    share: '通过链接分享',
+    shortcuts: '键盘快捷键',
+    expandFold: '显示 {count} 行未更改内容',
+    showMore: '显示更多行',
+    dropFile: '松开以加载到此侧',
+    tools: '按格式的工具',
+    about: '关于',
+    privacy: '隐私',
+    terms: '条款',
+    home: '首页',
+    account: '账户',
+    shareLink: '创建分享链接(加密)',
+    team: '团队',
+    merge: '三方合并',
+    admin: '管理',
+    githubDiff: 'GitHub/URL 差异',
+    algorithm: '算法',
+    engine: '引擎',
+    engineAuto: '自动(可加载时用 WASM)',
+    engineJs: 'jsdiff (JavaScript)',
+    engineWasm: 'Rust/WASM',
+    aiSummary: '用 AI 总结',
+    sharedContent: '分享到 DiffViet 的内容',
   },
 } as const
 
 export type MessageKey = keyof typeof messages.vi
 
+/** Fallback chain: requested locale -> en -> vi (vi is complete). */
+export function translate(locale: Locale, key: MessageKey): string {
+  const table = messages[locale] as Partial<Record<MessageKey, string>>
+  return table[key] ?? messages.en[key] ?? messages.vi[key]
+}
+
+export function localeFromPath(path: string): Locale {
+  if (path === '/en' || path.startsWith('/en/')) return 'en'
+  if (path === '/zh' || path.startsWith('/zh/')) return 'zh'
+  return 'vi'
+}
+
+export function prefixForLocale(locale: Locale): string {
+  return locale === 'vi' ? '' : `/${locale}`
+}
+
+/** Same page in another locale: strip any locale prefix, add the new one. */
+export function localizedPath(path: string, locale: Locale): string {
+  const bare = path.replace(/^\/(en|zh)(?=\/|$)/, '') || '/'
+  const prefix = prefixForLocale(locale)
+  if (!prefix) return bare
+  return bare === '/' ? prefix : `${prefix}${bare}`
+}
+
 export function useLocale() {
   const route = useRoute()
-  const locale = computed<Locale>(() => (route.path === '/en' || route.path.startsWith('/en/') ? 'en' : 'vi'))
-  const t = (key: MessageKey) => messages[locale.value][key]
-  const prefix = computed(() => (locale.value === 'en' ? '/en' : ''))
+  const locale = computed<Locale>(() => localeFromPath(route.path))
+  const t = (key: MessageKey) => translate(locale.value, key)
+  const prefix = computed(() => prefixForLocale(locale.value))
   return { locale, t, prefix }
 }

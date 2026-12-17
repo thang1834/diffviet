@@ -18,6 +18,7 @@ useHead({
   link: [
     { rel: 'alternate', hreflang: 'vi', href: `/tools/${props.tool.slug}` },
     { rel: 'alternate', hreflang: 'en', href: `/en/tools/${props.tool.slug}` },
+    { rel: 'alternate', hreflang: 'zh', href: `/zh/tools/${props.tool.slug}` },
   ],
 })
 </script>
@@ -31,7 +32,7 @@ useHead({
     <FormatTool v-if="tool.formatMode" :initial-mode="tool.formatMode" :initial-kind="tool.formatKind" />
     <DiffTool v-else :preset-language="tool.language" :sample-left="tool.sampleLeft" :sample-right="tool.sampleRight" />
     <section class="max-w-3xl">
-      <h2 class="text-xl font-semibold">{{ locale === 'vi' ? 'Cách dùng' : 'How to use' }}</h2>
+      <h2 class="text-xl font-semibold">{{ locale === 'vi' ? 'Cách dùng' : locale === 'zh' ? '使用方法' : 'How to use' }}</h2>
       <ol class="mt-2 list-decimal space-y-1 pl-5 text-neutral-700 dark:text-neutral-200">
         <li v-for="step in guide" :key="step">{{ step }}</li>
       </ol>
@@ -42,7 +43,7 @@ useHead({
       </p>
       <p class="mt-2 text-sm">
         <NuxtLink :to="prefix || '/'" class="text-teal-700 underline dark:text-teal-300">
-          {{ locale === 'vi' ? '← Mở công cụ so sánh tổng quát' : '← Open the general diff tool' }}
+          {{ locale === 'vi' ? '← Mở công cụ so sánh tổng quát' : locale === 'zh' ? '← 打开通用对比工具' : '← Open the general diff tool' }}
         </NuxtLink>
       </p>
     </section>

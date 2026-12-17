@@ -1,0 +1,16 @@
+{
+  "name": "@diffviet/diff-wasm",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Rust/WASM diff core (similar Myers/Patience/Histogram) for DiffViet",
+  "exports": {
+    ".": "./pkg/diff_wasm.js",
+    "./pkg/*": "./pkg/*"
+  },
+  "types": "./pkg/diff_wasm.d.ts",
+  "scripts": {
+    "build": "./scripts/build.sh",
+    "benchmark": "node scripts/benchmark.mjs --write"
+  }
+}

@@ -2,9 +2,17 @@
 const { t, prefix, locale } = useLocale()
 const colorMode = useColorMode()
 const route = useRoute()
-const otherLocalePath = computed(() => {
-  if (locale.value === 'en') return route.path.replace(/^\/en/, '') || '/'
-  return route.path === '/' ? '/en' : `/en${route.path}`
+// Same page in each locale (#73): vi at /, en at /en, zh at /zh.
+const localeLinks = computed(() => ([
+  { code: 'vi' as const, label: 'VI', to: localizedPath(route.path, 'vi') },
+  { code: 'en' as const, label: 'EN', to: localizedPath(route.path, 'en') },
+  { code: 'zh' as const, label: '中文', to: localizedPath(route.path, 'zh') },
+]))
+useHead({
+  link: computed(() => [
+    ...localeLinks.value.map(link => ({ rel: 'alternate' as const, hreflang: link.code, href: link.to })),
+    { rel: 'alternate' as const, hreflang: 'x-default', href: localizedPath(route.path, 'vi') },
+  ]),
 })
 </script>
 
@@ -28,9 +36,15 @@ const otherLocalePath = computed(() => {
             <NuxtLink :to="`${prefix}/account`" class="hover:underline">{{ t('account') }}</NuxtLink>
             <NuxtLink :to="`${prefix}/about`" class="hover:underline">{{ t('about') }}</NuxtLink>
             <NuxtLink :to="`${prefix}/privacy`" class="hover:underline">{{ t('privacy') }}</NuxtLink>
-            <NuxtLink :to="otherLocalePath" class="font-medium hover:underline">
-              {{ locale === 'vi' ? 'EN' : 'VI' }}
-            </NuxtLink>
+            <span class="flex items-center gap-2" aria-label="Language">
+              <NuxtLink
+                v-for="link in localeLinks" :key="link.code" :to="link.to"
+                class="hover:underline" :class="{ 'font-bold': locale === link.code }"
+                :aria-current="locale === link.code ? 'true' : undefined"
+              >
+                {{ link.label }}
+              </NuxtLink>
+            </span>
             <UButton
               size="xs" variant="soft"
               :aria-label="colorMode.value === 'dark' ? 'Light mode' : 'Dark mode'"

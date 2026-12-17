@@ -11,13 +11,26 @@ try {
 } catch {
   apiOrigin = ''
 }
+// AI summary frame (#69): off unless NUXT_PUBLIC_AI_ENABLED=1. No provider
+// is chosen in code; the operator sets label/kind/endpoint. A remote
+// endpoint origin joins connect-src only when configured.
+const aiEnabled = nodeEnv.NUXT_PUBLIC_AI_ENABLED === '1' ? '1' : ''
+const aiEndpoint = (nodeEnv.NUXT_PUBLIC_AI_ENDPOINT ?? '').trim()
+let aiOrigin = ''
+try {
+  aiOrigin = aiEnabled && aiEndpoint ? new URL(aiEndpoint).origin : ''
+} catch {
+  aiOrigin = ''
+}
 const csp = [
   "default-src 'self'",
-  "script-src 'self' 'unsafe-inline'",
+  // 'wasm-unsafe-eval' lets the Rust/WASM diff core (#68) compile; it does
+  // not allow eval() of JavaScript strings.
+  "script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'",
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data: blob:",
   "font-src 'self' data:",
-  `connect-src 'self' https://api.github.com https://raw.githubusercontent.com https://github.com${apiOrigin ? ` ${apiOrigin}` : ''}`,
+  `connect-src 'self' https://api.github.com https://raw.githubusercontent.com https://github.com${apiOrigin ? ` ${apiOrigin}` : ''}${aiOrigin ? ` ${aiOrigin}` : ''}`,
   "worker-src 'self' blob:",
   "object-src 'none'",
   "base-uri 'self'",
@@ -29,6 +42,10 @@ export default defineNuxtConfig({
   runtimeConfig: {
     public: {
       apiBaseUrl,
+      aiEnabled,
+      aiProviderLabel: nodeEnv.NUXT_PUBLIC_AI_PROVIDER_LABEL ?? '',
+      aiProviderKind: nodeEnv.NUXT_PUBLIC_AI_PROVIDER_KIND ?? '',
+      aiEndpoint,
     },
   },
   css: ['~/assets/css/main.css'],
@@ -62,6 +79,15 @@ export default defineNuxtConfig({
         '/en', '/en/tools/text', '/en/tools/code', '/en/tools/json', '/en/tools/csv', '/en/tools/log', '/en/tools/markdown',
         '/en/tools/yaml', '/en/tools/xml', '/en/tools/excel', '/en/tools/pdf', '/en/tools/word', '/en/tools/powerpoint', '/en/tools/image', '/en/tools/folder',
         '/en/about', '/en/privacy', '/en/terms', '/en/account', '/en/share/new', '/en/team', '/en/admin', '/en/merge', '/en/tools/github-diff',
+        // Third locale zh (#73): home + tool pages prerendered; panels on
+        // account/team/admin zh routes fall back to English strings.
+        '/zh',
+        '/zh/tools/text', '/zh/tools/code', '/zh/tools/json', '/zh/tools/csv', '/zh/tools/log', '/zh/tools/markdown',
+        '/zh/tools/yaml', '/zh/tools/xml', '/zh/tools/excel', '/zh/tools/pdf', '/zh/tools/word', '/zh/tools/powerpoint', '/zh/tools/image', '/zh/tools/folder',
+        '/zh/about', '/zh/privacy', '/zh/terms', '/zh/merge', '/zh/tools/github-diff',
+        // PWA share target landing (#74): the service worker intercepts the
+        // POST and redirects here; the page itself is static.
+        '/share-target',
         // Share viewer pages (/s/**, /en/s/**) are intentionally NOT
         // prerendered: they depend on the id + fragment key at runtime.
       ],
@@ -69,6 +95,8 @@ export default defineNuxtConfig({
     routeRules: {
       '/s/**': { headers: { 'X-Robots-Tag': 'noindex, nofollow' } },
       '/en/s/**': { headers: { 'X-Robots-Tag': 'noindex, nofollow' } },
+      '/zh/s/**': { headers: { 'X-Robots-Tag': 'noindex, nofollow' } },
+      '/share-target': { headers: { 'X-Robots-Tag': 'noindex, nofollow' } },
       '/**': {
         headers: {
           'Content-Security-Policy': csp,

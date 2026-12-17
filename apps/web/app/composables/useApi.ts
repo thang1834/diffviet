@@ -101,7 +101,7 @@ const ERROR_MESSAGES: Record<string, { vi: string, en: string }> = {
 export function translateApiError(error: unknown, locale: Locale): string {
   if (error instanceof ApiError) {
     const known = ERROR_MESSAGES[error.code]
-    if (known) return known[locale]
+    if (known) return known[locale === 'zh' ? 'en' : locale] // zh fallback (#73)
     if (error.message && error.message !== error.code) return error.message
     return locale === 'vi'
       ? `Máy chủ trả lỗi (${error.code}). Thử lại sau.`

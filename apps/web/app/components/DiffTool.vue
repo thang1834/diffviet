@@ -5,20 +5,29 @@ import { detectLanguage, highlightLine, LANGUAGES } from '../utils/highlight'
 import type { Language } from '../utils/highlight'
 import { addHistory, clearHistory, deleteHistory, listHistory } from '../utils/idb'
 import type { HistoryEntry } from '../utils/idb'
+import type { DiffAlgorithm, EngineChoice } from '../utils/wasm-diff'
 
 const props = withDefaults(defineProps<{
   presetLanguage?: Language
   sampleLeft?: string
   sampleRight?: string
-}>(), { presetLanguage: 'auto', sampleLeft: '', sampleRight: '' })
+  /** Preloaded side content (PWA share target, #74). */
+  initialLeft?: string
+  initialRight?: string
+  initialLeftName?: string
+  initialRightName?: string
+}>(), {
+  presetLanguage: 'auto', sampleLeft: '', sampleRight: '',
+  initialLeft: '', initialRight: '', initialLeftName: '', initialRightName: '',
+})
 
 const { t, locale } = useLocale()
 const { running, compute, cancel } = useDiffWorker()
 
-const left = ref('')
-const right = ref('')
-const leftName = ref('original.txt')
-const rightName = ref('modified.txt')
+const left = ref(props.initialLeft)
+const right = ref(props.initialRight)
+const leftName = ref(props.initialLeftName || 'original.txt')
+const rightName = ref(props.initialRightName || 'modified.txt')
 const result = ref<DiffResult | null>(null)
 const errorMessage = ref('')
 const notice = ref('')
@@ -34,6 +43,10 @@ const foldEnabled = ref(true)
 const wrapLines = ref(true)
 const language = ref<Language>(props.presetLanguage)
 const contextLines = ref(3)
+const engine = ref<EngineChoice>('auto')
+const algorithm = ref<DiffAlgorithm>('patience')
+const engineUsed = ref('')
+const engineFallback = ref('')
 
 const decisions = ref<Record<number, 'left' | 'right'>>({})
 const undoStack = ref<Record<number, 'left' | 'right'>[]>([])
@@ -77,7 +90,10 @@ async function runDiff() {
       errorMessage.value = validation.errors.map(e => `${e.pattern}: ${e.message}`).join(' · ')
       return
     }
-    result.value = await compute(left.value, right.value, options.value)
+    const outcome = await compute(left.value, right.value, options.value, engine.value, algorithm.value)
+    result.value = outcome.result
+    engineUsed.value = outcome.engineUsed
+    engineFallback.value = outcome.fallbackReason ?? ''
     currentHunk.value = 0
     expandedFolds.value = new Set()
     renderLimit.value = 1500
@@ -93,7 +109,7 @@ function scheduleDiff() {
   debounceTimer = setTimeout(runDiff, 350)
 }
 
-watch([left, right, options], scheduleDiff, { deep: true })
+watch([left, right, options, engine, algorithm], scheduleDiff, { deep: true })
 
 function scheduleHistorySave() {
   if (!left.value || !right.value) return
@@ -278,6 +294,8 @@ function saveProfile() {
     wrapLines: wrapLines.value,
     language: language.value,
     contextLines: contextLines.value,
+    engine: engine.value,
+    algorithm: algorithm.value,
   }))
   notice.value = t('profileSaved')
 }
@@ -298,6 +316,8 @@ function loadProfile() {
     wrapLines.value = profile.wrapLines !== false
     language.value = profile.language ?? language.value
     contextLines.value = profile.contextLines ?? 3
+    if (['auto', 'wasm', 'jsdiff'].includes(profile.engine)) engine.value = profile.engine
+    if (['myers', 'patience', 'histogram'].includes(profile.algorithm)) algorithm.value = profile.algorithm
   } catch { /* corrupted profile is ignored */ }
 }
 
@@ -342,6 +362,7 @@ const SAMPLE_RIGHT = `Hợp đồng dịch vụ
 
 onMounted(async () => {
   loadProfile()
+  if (left.value || right.value) scheduleDiff()
   window.addEventListener('keydown', onKeydown)
   history.value = await listHistory().catch(() => [])
   if (location.hash.startsWith('#s=')) {
@@ -393,6 +414,23 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
           <option v-for="lang in LANGUAGES" :key="lang" :value="lang">{{ lang === 'auto' ? t('auto') : lang === 'plain' ? t('plain') : lang }}</option>
         </select>
       </label>
+      <label class="text-sm">{{ t('engine') }}
+        <select v-model="engine" class="ml-1 rounded-md border border-neutral-300 bg-transparent px-2 py-1 dark:border-neutral-700">
+          <option value="auto">{{ t('engineAuto') }}</option>
+          <option value="wasm">{{ t('engineWasm') }}</option>
+          <option value="jsdiff">{{ t('engineJs') }}</option>
+        </select>
+      </label>
+      <label v-if="engine !== 'jsdiff'" class="text-sm">{{ t('algorithm') }}
+        <select v-model="algorithm" class="ml-1 rounded-md border border-neutral-300 bg-transparent px-2 py-1 dark:border-neutral-700">
+          <option value="histogram">Histogram</option>
+          <option value="patience">Patience</option>
+          <option value="myers">Myers</option>
+        </select>
+      </label>
+      <span v-if="engineUsed" class="text-xs text-neutral-500" aria-live="polite">
+        {{ t('engine') }}: {{ engineUsed === 'jsdiff' ? 'jsdiff (Myers)' : `Rust/WASM (${engineUsed.replace('wasm-', '')})` }}<template v-if="engineFallback"> — fallback: {{ engineFallback }}</template>
+      </span>
     </div>
 
     <details class="rounded-lg border border-neutral-200 p-3 dark:border-neutral-800">
@@ -543,6 +581,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
         <UButton size="sm" @click="shareLink">{{ t('share') }}</UButton>
         <UButton size="sm" variant="soft" @click="showShareCreate = !showShareCreate">{{ t('shareLink') }}</UButton>
       </div>
+      <AiSummaryPanel :result="result" :left-name="leftName" :right-name="rightName" />
       <LazyShareCreateForm
         v-if="showShareCreate"
         :initial-left="left"

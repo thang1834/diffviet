@@ -1,0 +1,15 @@
+{
+  "description": "DiffViet browser extension (MV3) — local text diff from page selections",
+  "engines": {
+    "node": ">=22"
+  },
+  "name": "@diffviet/extension",
+  "private": true,
+  "scripts": {
+    "icons": "node scripts/make-icons.mjs",
+    "package": "node scripts/package.mjs",
+    "test": "node --test \"test/*.test.mjs\""
+  },
+  "type": "module",
+  "version": "1.0.0"
+}

@@ -1,0 +1,61 @@
+{
+  "activationEvents": [
+    "onCommand:diffviet.diffSelectedText",
+    "onCommand:diffviet.diffTwoFiles",
+    "onCommand:diffviet.clearStoredSelection"
+  ],
+  "categories": [
+    "Other"
+  ],
+  "contributes": {
+    "commands": [
+      {
+        "command": "diffviet.diffSelectedText",
+        "title": "DiffViet: So sánh đoạn text đã chọn (chạy 2 lần: trái rồi phải)"
+      },
+      {
+        "command": "diffviet.diffTwoFiles",
+        "title": "DiffViet: So sánh hai file…"
+      },
+      {
+        "command": "diffviet.clearStoredSelection",
+        "title": "DiffViet: Xoá đoạn text đã lưu"
+      }
+    ],
+    "menus": {
+      "editor/context": [
+        {
+          "command": "diffviet.diffSelectedText",
+          "group": "navigation",
+          "when": "editorHasSelection"
+        },
+        {
+          "command": "diffviet.clearStoredSelection",
+          "group": "navigation"
+        }
+      ],
+      "explorer/context": [
+        {
+          "command": "diffviet.diffTwoFiles",
+          "group": "navigation",
+          "when": "resourceScheme == file"
+        }
+      ]
+    }
+  },
+  "description": "So sánh hai đoạn text đã chọn hoặc hai file bằng diff editor gốc của VS Code. Cục bộ, không gửi nội dung ra mạng.",
+  "displayName": "DiffViet — so sánh văn bản cục bộ",
+  "engines": {
+    "vscode": "^1.85.0"
+  },
+  "main": "./out/extension.js",
+  "name": "diffviet",
+  "private": true,
+  "publisher": "diffviet",
+  "scripts": {
+    "compile": "node ../../node_modules/typescript/bin/tsc -p .",
+    "test": "npm run compile && node --test \"test/*.test.mjs\"",
+    "watch": "node ../../node_modules/typescript/bin/tsc -p . --watch"
+  },
+  "version": "1.0.0"
+}

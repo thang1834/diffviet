@@ -21,7 +21,8 @@
     "test:crypto": "node --experimental-strip-types --test tests/crypto-share.test.ts",
     "typecheck": "nuxt typecheck",
     "test:phase4": "node --experimental-strip-types --test tests/phase4-utils.test.ts",
-    "test": "node --experimental-strip-types --test tests/crypto-share.test.ts tests/phase4-utils.test.ts"
+    "test": "node --experimental-strip-types --test tests/crypto-share.test.ts tests/phase4-utils.test.ts tests/phase5-utils.test.ts",
+    "test:phase5": "node --experimental-strip-types --test tests/phase5-utils.test.ts"
   },
   "type": "module",
   "version": "1.0.0"

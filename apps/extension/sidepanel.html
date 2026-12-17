@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>DiffViet — so sánh văn bản</title>
+  <link rel="stylesheet" href="sidepanel.css" />
+</head>
+<body>
+  <header>
+    <h1>DiffViet</h1>
+    <p class="privacy">So sánh cục bộ trong trình duyệt — nội dung không rời khỏi máy.</p>
+  </header>
+
+  <section class="inputs">
+    <div class="pane">
+      <label for="leftText">Phía trái (bản gốc)</label>
+      <textarea id="leftText" rows="7" spellcheck="false"
+        placeholder="Bôi đen text trên trang → chuột phải → “DiffViet: chọn làm phía trái”, hoặc dán vào đây."></textarea>
+      <button id="captureLeft" type="button">Lấy text đang chọn làm phía trái</button>
+    </div>
+    <div class="pane">
+      <label for="rightText">Phía phải (bản mới)</label>
+      <textarea id="rightText" rows="7" spellcheck="false"
+        placeholder="Bôi đen text trên trang → chuột phải → “DiffViet: chọn làm phía phải”, hoặc dán vào đây."></textarea>
+      <button id="captureRight" type="button">Lấy text đang chọn làm phía phải</button>
+    </div>
+  </section>
+
+  <section class="controls">
+    <button id="runDiff" type="button" class="primary">So sánh</button>
+    <button id="swap" type="button">Đổi hai phía</button>
+    <label class="option">
+      <input id="ignoreWhitespace" type="checkbox" />
+      Bỏ qua khoảng trắng
+    </label>
+    <button id="clearData" type="button" class="danger">Xoá dữ liệu đã lưu</button>
+  </section>
+
+  <p id="status" role="status" aria-live="polite"></p>
+  <p id="stats" class="stats"></p>
+
+  <div class="tableWrap">
+    <table id="diffTable" aria-label="Kết quả so sánh">
+      <thead>
+        <tr><th class="num">#</th><th>Phía trái</th><th class="num">#</th><th>Phía phải</th></tr>
+      </thead>
+      <tbody id="diffBody"></tbody>
+    </table>
+  </div>
+
+  <script type="module" src="sidepanel.js"></script>
+</body>
+</html>

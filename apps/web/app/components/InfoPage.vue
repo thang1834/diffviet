@@ -59,7 +59,8 @@ const content = {
   },
 } as const
 
-const page = computed(() => content[props.kind][locale.value])
+// zh falls back to the English info pages until translated (#73).
+const page = computed(() => content[props.kind][locale.value === 'zh' ? 'en' : locale.value])
 useSeoMeta({ title: () => `${page.value.title} — DiffViet`, description: () => page.value.paragraphs[0] })
 useHead({ htmlAttrs: { lang: locale.value } })
 </script>
