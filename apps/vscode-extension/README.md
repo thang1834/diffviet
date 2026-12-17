@@ -89,7 +89,15 @@ ký trên Marketplace).
 ## Trạng thái kiểm chứng
 
 Đã kiểm chứng: `tsc --strict` biên dịch sạch, test logic + cấu trúc
-`package.json` chạy bằng Node. **Chưa chạy trong VS Code thật** (môi trường
-phát triển hiện tại không có VS Code): việc kích hoạt extension, menu ngữ
-cảnh, hộp thoại chọn file và diff editor cần kiểm tra tay bằng F5 như trên
-trước khi đóng gói `.vsix`/phát hành. Refs #72.
+`package.json` chạy bằng Node, đóng gói `.vsix` bằng
+`npm run package` (`@vscode/vsce`, devDependency — gói chỉ gồm
+`out/extension.js`, `out/logic.js`, `package.json`, `readme.md`,
+`icon.png`), và chạy trong VS Code thật headless bằng
+`xvfb-run -a npm run test:electron` (`@vscode/test-electron`):
+extension kích hoạt, 3 lệnh đăng ký, `diffTwoFiles` mở diff editor
+với hai file thật, `diffSelectedText` hai bước mở diff untitled.
+Chưa kiểm chứng: hộp thoại chọn file (Command Palette, không lái
+được headless) và menu ngữ cảnh Explorer bằng chuột thật — kiểm tra
+tay bằng F5 trước khi phát hành Marketplace. Repo chưa có file
+LICENSE nên vsce cảnh báo thiếu license khi đóng gói; `publisher`
+vẫn là tên giữ chỗ. Refs #72.

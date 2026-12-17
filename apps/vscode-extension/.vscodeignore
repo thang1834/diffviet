@@ -6,3 +6,5 @@ tsconfig.json
 **/*.ts
 .gitignore
 node_modules/**
+test-electron/**
+package-lock.json

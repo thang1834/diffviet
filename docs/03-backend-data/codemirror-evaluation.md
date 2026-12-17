@@ -1,8 +1,9 @@
 # Đánh Giá CodeMirror 6 Cho Editor Sửa Trực Tiếp (#19)
 
 - Ngày đo: 2026-12-17
-- Trạng thái: đánh giá bằng số để chốt ADR-0004; **chưa tích hợp**, không sửa
-  `apps/web` trong đợt này.
+- Trạng thái: đánh giá bằng số để chốt ADR-0004; **đã tích hợp** ở mảng
+  WEB (#19) theo đúng kịch bản A — xem mục "Trạng thái triển khai" cuối
+  file. Phần đo bundle ban đầu giữ nguyên làm bằng chứng quyết định.
 - Liên quan: [ADR-0004](../adr/0004-editor-codemirror-vs-monaco.md),
   ngân sách bundle trong
   [yêu cầu phi chức năng](../05-quality-process/nonfunctional-requirements.md)
@@ -81,3 +82,34 @@ lần), song điều kiện tiên quyết chưa đủ:
 Khi các điều kiện trên thỏa, chi phí bundle không còn là lý do trì hoãn:
 97 KiB gzip lazy cho merge hai phía là rẻ so với giá trị sửa trực tiếp, và
 rẻ hơn Monaco một bậc độ lớn.
+
+## Trạng thái triển khai (#19, 2026-12-17)
+
+Đã tích hợp kịch bản A (MergeView hai phía, không gói ngôn ngữ):
+
+- `DiffTool.vue` có toggle "Ô nhập thường / Editor sửa trực tiếp
+  (CodeMirror)"; mặc định vẫn textarea (0 B). Component
+  `CodeMirrorMerge.vue` nạp qua `LazyCodeMirrorMerge` và CodeMirror
+  chỉ vào qua dynamic `import()` trong component, nên chunk editor
+  không nằm trong bundle đầu. Khi chunk đang tải hoặc tải lỗi
+  (offline lần đầu, asset bị chặn), hai textarea fallback vẫn sửa
+  được; sửa ở editor ghi vào cùng `left`/`right` nên diff phía dưới
+  tự tính lại qua watcher debounce sẵn có.
+- Merge accept/reject: nút revert từng chunk của MergeView
+  (`revertControls: 'a-to-b'`) cộng toolbar bàn phím được — nhận khối
+  (phải → trái), bỏ khối (trái → phải), nhảy khối trước/sau. Toán
+  học revert nằm ở `app/utils/merge-editor-logic.ts` (thuần, có test
+  đối chiếu với `Chunk` thật của `@codemirror/merge`).
+- Dependency thêm vào `apps/web`: `@codemirror/merge@^6.13.0`,
+  `@codemirror/view@^6.44.3`, `@codemirror/state@^6.7.6`,
+  `@codemirror/commands@^6.11.2` (đúng các phiên bản đã đo).
+- Đo chunk thật trên bản build (`npm run build`, 2026-12-17): chunk
+  CodeMirror 303.891 B raw / **96.846 B gzip** — khớp phép đo kịch
+  bản A (96,6 KiB). Không file HTML prerender nào tham chiếu chunk
+  này; chỉ chunk component lazy import nó. E2E Chromium
+  (`apps/web/scripts/e2e-web.mjs`) xác nhận chunk chỉ được fetch sau
+  khi bật toggle, gõ trong editor làm diff tính lại, accept chunk
+  đổi tài liệu phía trái, tắt toggle quay về textarea.
+- Chưa đo: thời gian mở editor trên máy yếu/mobile và độ mượt với
+  file 1 MB (tiêu chí 4 ở phần kết luận) — cần thiết bị thật; ngân
+  sách bundle đã đạt nên không chặn phát hành tính năng.
