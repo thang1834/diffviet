@@ -1,0 +1,10 @@
+[package]
+name = "diffviet-core"
+version = "1.0.0"
+edition = "2021"
+description = "DiffViet phase 5 core: folder diff, two-way sync plan, large-file streaming diff, 3-way merge"
+license = "MIT"
+
+[dependencies]
+similar = "3"
+serde = { version = "1", features = ["derive"] }

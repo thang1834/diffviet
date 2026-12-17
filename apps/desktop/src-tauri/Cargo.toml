@@ -1,0 +1,25 @@
+[package]
+name = "diffviet-desktop"
+version = "1.0.0"
+edition = "2021"
+description = "DiffViet desktop (Tauri 2, feature 65) — shares the Nuxt frontend and diffviet-core"
+license = "MIT"
+
+[lib]
+name = "diffviet_desktop_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[features]
+# The GUI shell needs system webview libraries (webkit2gtk-4.1 on Linux).
+# Command logic lives in `commands.rs` with no Tauri types, so it can be
+# checked and tested headlessly: `cargo test --no-default-features`.
+default = ["gui"]
+gui = ["dep:tauri", "dep:tauri-build"]
+
+[dependencies]
+diffviet-core = { path = "../../../crates/diffviet-core" }
+serde = { version = "1", features = ["derive"] }
+tauri = { version = "2", optional = true }
+
+[build-dependencies]
+tauri-build = { version = "2", optional = true }
