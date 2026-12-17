@@ -59,3 +59,9 @@ __pycache__/
 .DS_Store
 Thumbs.db
 Desktop.ini
+# Ngoại lệ: fixture giả sinh bằng script cho kiểm thử định dạng (GĐ2)
+!packages/format-core/fixtures/*.docx
+!packages/format-core/fixtures/*.xlsx
+!packages/format-core/fixtures/*.pptx
+!packages/format-core/fixtures/*.pdf
+!packages/diff-core/corpus/*.pdf

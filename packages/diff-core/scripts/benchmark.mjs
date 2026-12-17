@@ -12,8 +12,9 @@ const here = dirname(fileURLToPath(import.meta.url))
 const corpusDir = join(here, '..', 'corpus')
 const { computeDiff } = await import('../src/index.ts')
 
+const TEXT_EXT = ['.txt', '.ts', '.json', '.csv', '.log', '.md']
 const pairs = readdirSync(corpusDir)
-  .filter(name => name.includes('-left.'))
+  .filter(name => name.includes('-left.') && TEXT_EXT.some(ext => name.endsWith(ext)))
   .map(name => ({
     name: name.replace('-left.', '.'),
     left: readFileSync(join(corpusDir, name), 'utf8'),
@@ -51,4 +52,11 @@ if (elapsed > 2000) {
   failed = true
 }
 
+// Binary corpus (image/PDF, feature #8 completed in phase 2): presence
+// and size guard; parser timing lives in format-core tests.
+for (const name of ['sample-left.png', 'sample-right.png', 'sample-left.pdf', 'sample-right.pdf']) {
+  const size = readFileSync(join(corpusDir, name)).length
+  console.log(`corpus ${name}: ${(size / 1024).toFixed(1)} KB`)
+  if (size === 0) { console.error(`  FAIL: empty corpus file ${name}`); failed = true }
+}
 process.exit(failed ? 1 : 0)
