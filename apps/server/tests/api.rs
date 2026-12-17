@@ -1136,17 +1136,19 @@ async fn history_validation() {
 // ---- billing ----------------------------------------------------------------
 
 #[tokio::test]
-async fn billing_plans_price_not_decided() {
+async fn billing_plans_assumed_configurable_prices() {
     let t = test_app();
     let (status, _, body) = req(&t.app, Method::GET, "/api/v1/billing/plans", None, &[]).await;
     assert_eq!(status, StatusCode::OK);
     let plans = body["plans"].as_array().expect("plans");
     assert_eq!(plans.len(), 3);
     for plan in plans {
-        assert!(plan["price"].is_null());
-        assert_eq!(plan["priceStatus"], "not_decided");
+        // Seed prices are assumed + env-configurable, not final pricing.
+        assert_eq!(plan["priceStatus"], "assumed_configurable_not_final");
         assert!(plan["entitlements"]["shareMaxCount"].is_number());
     }
+    assert_eq!(plans[1]["priceVnd"], 79_000);
+    assert_eq!(plans[1]["priceUsdCents"], 500);
 }
 
 #[tokio::test]
@@ -1201,7 +1203,8 @@ async fn billing_mock_checkout_confirm_and_receipts() {
     .await;
     assert_eq!(status, StatusCode::CREATED, "checkout: {body}");
     assert_eq!(body["status"], "pending");
-    assert!(body["price"].is_null());
+    assert_eq!(body["amount"], 500);
+    assert_eq!(body["priceStatus"], "assumed_configurable_not_final");
     let checkout_id = body["id"].as_str().unwrap().to_string();
 
     let confirm_uri = format!("/api/v1/billing/checkout/{checkout_id}/confirm");
@@ -1209,7 +1212,7 @@ async fn billing_mock_checkout_confirm_and_receipts() {
     assert_eq!(status, StatusCode::OK, "confirm: {body}");
     assert_eq!(body["subscription"]["plan"], "pro");
     assert_eq!(body["subscription"]["status"], "active");
-    assert!(body["receipt"]["amount"].is_null());
+    assert_eq!(body["receipt"]["amount"], 500);
     assert_eq!(body["receipt"]["provider"], "mock");
 
     // Confirm is idempotent: no second receipt.

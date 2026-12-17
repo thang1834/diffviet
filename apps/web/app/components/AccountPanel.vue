@@ -50,7 +50,7 @@ const L = computed(() => locale.value === 'vi' ? {
   verified: 'Đã xác thực email. Giờ bạn đăng nhập được.',
   resetSent: 'Nếu email có tài khoản, hướng dẫn đặt lại mật khẩu đã được gửi (ở chế độ dev token hiện ngay bên dưới).',
   resetDone: 'Đã đổi mật khẩu. Hãy đăng nhập lại.',
-  oauthNote: 'Đăng nhập qua Google/GitHub chuyển hướng sang máy chủ; nếu chưa cấu hình, máy chủ trả lỗi oauth_not_configured.',
+  oauthNote: 'Chỉ hiện nút đăng nhập của nhà cung cấp đã cấu hình trên máy chủ.',
   orEmail: 'hoặc bằng email',
   profile: 'Hồ sơ & cài đặt đồng bộ',
   emailVerified: 'Email đã xác thực', emailUnverified: 'Email chưa xác thực',
@@ -83,13 +83,13 @@ const L = computed(() => locale.value === 'vi' ? {
   keyImport: 'Nhập khoá từ thiết bị khác', importKey: 'Nhập khoá',
   keyImported: 'Đã nhập khoá. Lịch sử đồng bộ sẽ giải mã bằng khoá này.',
   keyWarning: 'Ai có khoá này đều đọc được lịch sử đồng bộ của bạn. Đừng gửi qua kênh không tin cậy.',
-  billing: 'Gói Pro (khung mock — sắp ra mắt)',
-  billingNote: 'Giá và nhà cung cấp thanh toán CHƯA chốt. Màn hình này chỉ là khung mock để kiểm tra luồng; không thu tiền thật và không hứa hẹn tính năng trả phí nào.',
-  plans: 'Các gói', priceTbd: 'Giá: chưa chốt', currentPlan: 'Gói hiện tại',
-  checkout: 'Nâng cấp (mock)', confirmCheckout: 'Xác nhận thanh toán mock',
-  changePlan: 'Chuyển gói (mock)', cancelPlan: 'Huỷ gói', receipts: 'Biên nhận',
+  billing: 'Gói Pro / Team',
+  billingNote: 'Giá hiển thị là giá giả định cấu hình trên máy chủ (chưa phải giá chốt). Chỉ hiện phương thức thanh toán đã cấu hình; mock chỉ dùng cho dev.',
+  plans: 'Các gói', priceTbd: 'Giá: chưa chốt', currentPlan: 'Gói hiện tại', perMonth: '/tháng (giả định, chưa chốt)', payWith: 'Thanh toán qua', noProvider: 'Chưa cấu hình phương thức thanh toán nào trên máy chủ.', vietqrTitle: 'Chuyển khoản VietQR', vietqrNote: 'Quét QR bằng app ngân hàng hoặc chuyển khoản đúng số tiền + nội dung dưới đây; gói kích hoạt sau khi đối soát.', vietqrContent: 'Nội dung chuyển khoản', vietqrPayload: 'Chuỗi QR (EMVCo)', copy: 'Copy', copied: 'Đã copy.', checkoutPending: 'Đang chờ thanh toán/xác nhận; tải lại để kiểm tra.',
+  checkout: 'Nâng cấp', confirmCheckout: 'Xác nhận thanh toán mock (dev)',
+  changePlan: 'Chuyển gói', cancelPlan: 'Huỷ gia hạn', receipts: 'Biên nhận',
   noReceipts: 'Chưa có biên nhận nào.', subscription: 'Đăng ký hiện tại',
-  billingDone: 'Đã ghi nhận thao tác mock.',
+  billingDone: 'Đã ghi nhận thao tác thanh toán.',
   refresh: 'Tải lại',
   teamLink: 'Team & API key', mergeLink: 'Merge 3 chiều', adminLink: 'Quản trị', githubLink: 'Diff từ GitHub/URL',
   oidcLogin: 'Đăng nhập SSO (OIDC)', oidcIssuer: 'Nhà cung cấp SSO',
@@ -107,7 +107,7 @@ const L = computed(() => locale.value === 'vi' ? {
   verified: 'Email verified. You can sign in now.',
   resetSent: 'If the email has an account, reset instructions were sent (in dev mode the token appears below).',
   resetDone: 'Password changed. Please sign in again.',
-  oauthNote: 'Google/GitHub sign-in redirects to the server; if not configured it returns oauth_not_configured.',
+  oauthNote: 'Only sign-in providers configured on the server are shown.',
   orEmail: 'or with email',
   profile: 'Profile & synced settings',
   emailVerified: 'Email verified', emailUnverified: 'Email not verified',
@@ -140,13 +140,13 @@ const L = computed(() => locale.value === 'vi' ? {
   keyImport: 'Import key from another device', importKey: 'Import key',
   keyImported: 'Key imported. Synced history will decrypt with this key.',
   keyWarning: 'Anyone with this key can read your synced history. Do not send it over untrusted channels.',
-  billing: 'Pro plan (mock frame — coming soon)',
-  billingNote: 'Pricing and the payment provider are NOT decided yet. This screen is only a mock frame to exercise the flow; no real money is charged and no paid feature is promised.',
-  plans: 'Plans', priceTbd: 'Price: to be decided', currentPlan: 'Current plan',
-  checkout: 'Upgrade (mock)', confirmCheckout: 'Confirm mock payment',
-  changePlan: 'Switch plan (mock)', cancelPlan: 'Cancel plan', receipts: 'Receipts',
+  billing: 'Pro / Team plans',
+  billingNote: 'Prices shown are assumed server-configured prices (not final). Only configured payment methods appear; mock is for dev only.',
+  plans: 'Plans', priceTbd: 'Price: to be decided', currentPlan: 'Current plan', perMonth: '/month (assumed, not final)', payWith: 'Pay with', noProvider: 'No payment method is configured on the server yet.', vietqrTitle: 'VietQR bank transfer', vietqrNote: 'Scan with your banking app or transfer the exact amount with the content below; the plan activates after reconciliation.', vietqrContent: 'Transfer content', vietqrPayload: 'QR payload (EMVCo)', copy: 'Copy', copied: 'Copied.', checkoutPending: 'Waiting for payment/confirmation; reload to check.',
+  checkout: 'Upgrade', confirmCheckout: 'Confirm mock payment (dev)',
+  changePlan: 'Switch plan', cancelPlan: 'Cancel renewal', receipts: 'Receipts',
   noReceipts: 'No receipts yet.', subscription: 'Current subscription',
-  billingDone: 'Mock action recorded.',
+  billingDone: 'Billing action recorded.',
   refresh: 'Reload',
   teamLink: 'Team & API keys', mergeLink: '3-way merge', adminLink: 'Admin', githubLink: 'GitHub/URL diff',
   oidcLogin: 'SSO sign-in (OIDC)', oidcIssuer: 'SSO provider',
@@ -423,38 +423,75 @@ function submitImportKey() {
   })
 }
 
-// --- billing (mock frame) -------------------------------------------------
-interface PlanItem { id?: string, code?: string, name?: string, price?: number | null, currency?: string, interval?: string }
+// --- billing (#49/#50: Stripe/Paddle/VietQR/mock, server-configured) ------
+interface PlanItem {
+  id?: string, code?: string, name?: string, plan?: string
+  price?: number | null, currency?: string, interval?: string
+  priceVnd?: number, priceUsdCents?: number
+}
+interface VietQrInfo {
+  bankBin?: string, accountNo?: string, accountName?: string
+  amount?: number, content?: string, qrPayload?: string
+}
+interface CheckoutResult {
+  id?: string, checkoutId?: string, provider?: string, status?: string
+  checkoutUrl?: string | null, vietqr?: VietQrInfo
+}
 const plans = ref<PlanItem[]>([])
+const billingProviders = ref<string[]>([])
 const subscription = ref<Record<string, unknown> | null>(null)
 const receipts = ref<Record<string, unknown>[]>([])
 const pendingCheckoutId = ref('')
+const pendingProvider = ref('')
+const vietqr = ref<VietQrInfo | null>(null)
 
 async function loadBilling() {
   const [planData, subData, receiptData] = await Promise.all([
-    api.request('/billing/plans').catch(() => []),
+    api.request<{ plans?: PlanItem[], providers?: string[] }>('/billing/plans').catch(() => null),
     api.request('/billing/subscription').catch(() => null),
     api.request('/billing/receipts').catch(() => []),
   ])
   plans.value = asArray<PlanItem>(planData, ['plans', 'items'])
+  billingProviders.value = planData?.providers ?? []
   subscription.value = (subData as { subscription?: Record<string, unknown> } | null)?.subscription
     ?? (subData as Record<string, unknown> | null)
   receipts.value = asArray<Record<string, unknown>>(receiptData, ['receipts', 'items'])
 }
 
 function planId(plan: PlanItem): string {
-  return plan.id ?? plan.code ?? plan.name ?? 'pro'
+  return plan.plan ?? plan.id ?? plan.code ?? plan.name ?? 'pro'
 }
 
-function checkout(plan: PlanItem) {
+function planPriceLabel(plan: PlanItem): string {
+  if (planId(plan) === 'free') return '0'
+  const vnd = plan.priceVnd ? `${plan.priceVnd.toLocaleString('vi-VN')} VND` : ''
+  const usd = plan.priceUsdCents ? `$${(plan.priceUsdCents / 100).toFixed(2)}` : ''
+  return [vnd, usd].filter(Boolean).join(' · ') + L.value.perMonth
+}
+
+function checkout(plan: PlanItem, provider: string) {
   return act('billing', async () => {
-    const result = await api.request<{ id?: string, checkoutId?: string }>('/billing/checkout', {
+    vietqr.value = null
+    const result = await api.request<CheckoutResult>('/billing/checkout', {
       method: 'POST',
-      body: { plan: planId(plan) },
+      body: { plan: planId(plan), provider },
     })
     pendingCheckoutId.value = result.checkoutId ?? result.id ?? ''
-    return L.value.billingDone
+    pendingProvider.value = result.provider ?? provider
+    if (result.checkoutUrl) {
+      // Hosted checkout (Stripe/Paddle): payment happens there, the
+      // signed webhook activates the plan — never the client.
+      window.location.assign(result.checkoutUrl)
+      return L.value.checkoutPending
+    }
+    if (result.vietqr) vietqr.value = result.vietqr
+    return provider === 'mock' ? L.value.billingDone : L.value.checkoutPending
   })
+}
+
+async function copyText(text: string) {
+  await navigator.clipboard.writeText(text)
+  notices.billing = L.value.copied
 }
 
 function confirmCheckout() {
@@ -464,6 +501,8 @@ function confirmCheckout() {
       body: {},
     })
     pendingCheckoutId.value = ''
+    pendingProvider.value = ''
+    vietqr.value = null
     await loadBilling()
     return L.value.billingDone
   })
@@ -511,9 +550,22 @@ async function loadOidcStatus() {
   oidc.value = status ? { enabled: !!(status.enabled ?? status.oidcEnabled), issuer: status.issuer } : null
 }
 
+// OAuth (#43): only render buttons for providers the server configured.
+const oauthProviders = ref<string[]>([])
+async function loadOauthProviders() {
+  if (!api.enabled.value) return
+  const data = await api.request<{ providers?: { provider: string, configured: boolean }[] }>(
+    '/auth/oauth/providers',
+  ).catch(() => null)
+  oauthProviders.value = (data?.providers ?? [])
+    .filter(entry => entry.configured)
+    .map(entry => entry.provider)
+}
+
 onMounted(async () => {
   await acct.ensureLoaded()
   void loadOidcStatus()
+  void loadOauthProviders()
   if (state.value.status === 'authed') await loadAll()
 })
 </script>
@@ -545,8 +597,8 @@ onMounted(async () => {
       </div>
       <div class="space-y-2">
         <div class="flex gap-2">
-          <UButton size="sm" variant="soft" :to="acct.oauthStartUrl('google')" external>Google</UButton>
-          <UButton size="sm" variant="soft" :to="acct.oauthStartUrl('github')" external>GitHub</UButton>
+          <UButton v-if="oauthProviders.includes('google')" size="sm" variant="soft" :to="acct.oauthStartUrl('google')" external>Google</UButton>
+          <UButton v-if="oauthProviders.includes('github')" size="sm" variant="soft" :to="acct.oauthStartUrl('github')" external>GitHub</UButton>
           <UButton v-if="oidc?.enabled" size="sm" variant="soft" :to="oidcStartUrl" external>{{ L.oidcLogin }}</UButton>
         </div>
         <p v-if="oidc?.enabled && oidc.issuer" class="break-all text-xs text-neutral-500">{{ L.oidcIssuer }}: {{ oidc.issuer }}</p>
@@ -747,7 +799,7 @@ onMounted(async () => {
         <p v-if="notices.history" role="status" class="rounded-md bg-teal-50 p-3 text-sm text-teal-900 dark:bg-teal-950 dark:text-teal-100">{{ notices.history }}</p>
       </section>
 
-      <!-- Billing mock -->
+      <!-- Billing (#49/#50) -->
       <section class="space-y-3 rounded-lg border border-neutral-200 p-4 dark:border-neutral-800">
         <div class="flex items-center gap-3">
           <h2 class="font-semibold">{{ L.billing }}</h2>
@@ -758,18 +810,43 @@ onMounted(async () => {
           {{ L.subscription }}: <strong>{{ String(subscription.plan ?? subscription.planId ?? 'free') }}</strong>
           <span v-if="subscription.status"> · {{ String(subscription.status) }}</span>
         </p>
+        <p v-if="!billingProviders.length" class="text-sm text-neutral-500">{{ L.noProvider }}</p>
         <div class="grid gap-3 sm:grid-cols-2">
           <div v-for="plan in plans" :key="planId(plan)" class="space-y-2 rounded-lg border border-neutral-200 p-3 dark:border-neutral-800">
             <p class="font-medium">{{ plan.name ?? planId(plan) }}</p>
-            <p class="text-sm text-neutral-500">{{ plan.price == null ? L.priceTbd : `${plan.price} ${plan.currency ?? ''}${plan.interval ? `/${plan.interval}` : ''}` }}</p>
-            <div class="flex flex-wrap gap-2">
-              <UButton size="xs" variant="soft" @click="checkout(plan)">{{ L.checkout }}</UButton>
-              <UButton size="xs" variant="soft" @click="changePlan(plan)">{{ L.changePlan }}</UButton>
+            <p class="text-sm text-neutral-500">{{ planPriceLabel(plan) }}</p>
+            <div v-if="planId(plan) !== 'free'" class="flex flex-wrap items-center gap-2">
+              <span class="text-xs text-neutral-500">{{ L.payWith }}:</span>
+              <UButton
+                v-for="provider in billingProviders"
+                :key="provider"
+                size="xs"
+                variant="soft"
+                @click="checkout(plan, provider)"
+              >
+                {{ provider === 'vietqr' ? 'VietQR' : provider === 'mock' ? 'Mock (dev)' : provider }}
+              </UButton>
             </div>
+            <UButton v-else size="xs" variant="soft" @click="changePlan(plan)">{{ L.changePlan }}</UButton>
           </div>
         </div>
+        <div v-if="vietqr" class="space-y-2 rounded-lg border border-neutral-200 p-3 text-sm dark:border-neutral-800">
+          <p class="font-semibold">{{ L.vietqrTitle }}</p>
+          <p class="text-neutral-500">{{ L.vietqrNote }}</p>
+          <p>{{ vietqr.accountName }} · {{ vietqr.accountNo }} (BIN {{ vietqr.bankBin }})</p>
+          <p><strong>{{ vietqr.amount?.toLocaleString('vi-VN') }} VND</strong></p>
+          <p class="flex flex-wrap items-center gap-2">
+            <span>{{ L.vietqrContent }}: <code class="font-mono font-semibold">{{ vietqr.content }}</code></span>
+            <UButton size="xs" variant="soft" @click="copyText(vietqr.content ?? '')">{{ L.copy }}</UButton>
+          </p>
+          <p class="flex flex-wrap items-center gap-2">
+            <span class="text-xs text-neutral-500">{{ L.vietqrPayload }}:</span>
+            <code class="max-w-full break-all font-mono text-xs">{{ vietqr.qrPayload }}</code>
+            <UButton size="xs" variant="soft" @click="copyText(vietqr.qrPayload ?? '')">{{ L.copy }}</UButton>
+          </p>
+        </div>
         <div class="flex flex-wrap gap-2">
-          <UButton v-if="pendingCheckoutId" size="sm" @click="confirmCheckout">{{ L.confirmCheckout }}</UButton>
+          <UButton v-if="pendingCheckoutId && pendingProvider === 'mock'" size="sm" @click="confirmCheckout">{{ L.confirmCheckout }}</UButton>
           <UButton size="sm" color="error" variant="soft" @click="cancelPlan">{{ L.cancelPlan }}</UButton>
         </div>
         <h3 class="text-sm font-semibold">{{ L.receipts }} ({{ receipts.length }})</h3>

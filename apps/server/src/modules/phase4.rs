@@ -2208,25 +2208,7 @@ async fn public_diff_files(
 
 // ---- webhooks (57) ---------------------------------------------------------
 
-fn hmac_sha256(key: &[u8], message: &[u8]) -> String {
-    let mut key_block = [0u8; 64];
-    if key.len() > 64 {
-        let digest = Sha256::digest(key);
-        key_block[..32].copy_from_slice(&digest);
-    } else {
-        key_block[..key.len()].copy_from_slice(key);
-    }
-    let ipad: Vec<u8> = key_block.iter().map(|b| b ^ 0x36).collect();
-    let opad: Vec<u8> = key_block.iter().map(|b| b ^ 0x5c).collect();
-    let mut inner = Sha256::new();
-    inner.update(&ipad);
-    inner.update(message);
-    let inner_hash = inner.finalize();
-    let mut outer = Sha256::new();
-    outer.update(&opad);
-    outer.update(inner_hash);
-    crate::security::hex_encode(&outer.finalize())
-}
+use crate::security::hmac_sha256_hex as hmac_sha256;
 
 fn webhook_secret(state: &AppState, webhook_id: &str) -> String {
     let mut hasher = Sha256::new();
@@ -2958,6 +2940,7 @@ async fn oidc_callback(
     let profile = OAuthProfile {
         subject: verified.subject.clone(),
         email,
+        email_verified: true, // asserted above; unverified never reaches here
         display_name: verified.display_name.clone(),
     };
     let account = upsert_oauth_account(

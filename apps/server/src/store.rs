@@ -174,6 +174,29 @@ pub trait Store: Send + Sync {
         &'a self,
         checkout_id: Uuid,
     ) -> BoxFuture<'a, ApiResult<Option<BillingReceipt>>>;
+    fn get_checkout_by_id<'a>(
+        &'a self,
+        id: Uuid,
+    ) -> BoxFuture<'a, ApiResult<Option<CheckoutSession>>>;
+    fn get_checkout_by_provider_ref<'a>(
+        &'a self,
+        provider: &'a str,
+        provider_ref: &'a str,
+    ) -> BoxFuture<'a, ApiResult<Option<CheckoutSession>>>;
+    fn get_checkout_by_payment_ref<'a>(
+        &'a self,
+        payment_ref: &'a str,
+    ) -> BoxFuture<'a, ApiResult<Option<CheckoutSession>>>;
+    fn get_subscription_by_provider_ref<'a>(
+        &'a self,
+        provider: &'a str,
+        provider_ref: &'a str,
+    ) -> BoxFuture<'a, ApiResult<Option<Subscription>>>;
+    fn get_receipt_by_provider_ref<'a>(
+        &'a self,
+        provider: &'a str,
+        provider_ref: &'a str,
+    ) -> BoxFuture<'a, ApiResult<Option<BillingReceipt>>>;
     /// Returns true when the event was newly recorded, false for a replay.
     fn record_billing_event<'a>(&'a self, event: BillingEvent) -> BoxFuture<'a, ApiResult<bool>>;
 
@@ -859,6 +882,70 @@ impl Store for InMemoryStore {
                 .cloned())
         })
     }
+    fn get_checkout_by_id<'a>(
+        &'a self,
+        id: Uuid,
+    ) -> BoxFuture<'a, ApiResult<Option<CheckoutSession>>> {
+        Box::pin(async move { Ok(self.lock().checkouts.get(&id).cloned()) })
+    }
+    fn get_checkout_by_provider_ref<'a>(
+        &'a self,
+        provider: &'a str,
+        provider_ref: &'a str,
+    ) -> BoxFuture<'a, ApiResult<Option<CheckoutSession>>> {
+        Box::pin(async move {
+            Ok(self
+                .lock()
+                .checkouts
+                .values()
+                .find(|c| c.provider == provider && c.provider_ref.as_deref() == Some(provider_ref))
+                .cloned())
+        })
+    }
+    fn get_checkout_by_payment_ref<'a>(
+        &'a self,
+        payment_ref: &'a str,
+    ) -> BoxFuture<'a, ApiResult<Option<CheckoutSession>>> {
+        Box::pin(async move {
+            Ok(self
+                .lock()
+                .checkouts
+                .values()
+                .find(|c| c.payment_ref.as_deref() == Some(payment_ref))
+                .cloned())
+        })
+    }
+    fn get_subscription_by_provider_ref<'a>(
+        &'a self,
+        provider: &'a str,
+        provider_ref: &'a str,
+    ) -> BoxFuture<'a, ApiResult<Option<Subscription>>> {
+        Box::pin(async move {
+            Ok(self
+                .lock()
+                .subscriptions
+                .values()
+                .find(|sub| {
+                    sub.provider.as_deref() == Some(provider)
+                        && sub.provider_ref.as_deref() == Some(provider_ref)
+                })
+                .cloned())
+        })
+    }
+    fn get_receipt_by_provider_ref<'a>(
+        &'a self,
+        provider: &'a str,
+        provider_ref: &'a str,
+    ) -> BoxFuture<'a, ApiResult<Option<BillingReceipt>>> {
+        Box::pin(async move {
+            Ok(self
+                .lock()
+                .receipts
+                .iter()
+                .find(|r| r.provider == provider && r.provider_ref.as_deref() == Some(provider_ref))
+                .cloned())
+        })
+    }
     fn record_billing_event<'a>(&'a self, event: BillingEvent) -> BoxFuture<'a, ApiResult<bool>> {
         Box::pin(async move {
             let mut inner = self.lock();
@@ -998,9 +1085,10 @@ const HISTORY_COLS: &str = "id, owner_id, encrypted_blob, blob_format_version, t
     format_kind, folder_id, version, created_at, updated_at";
 const SUBSCRIPTION_COLS: &str = "id, account_id, plan, status, current_period_end, provider, \
     provider_ref, cancel_at_period_end, created_at, updated_at";
-const CHECKOUT_COLS: &str = "id, account_id, plan, provider, status, created_at, updated_at";
-const RECEIPT_COLS: &str =
-    "id, account_id, checkout_id, plan, provider, amount, currency, status, created_at";
+const CHECKOUT_COLS: &str = "id, account_id, plan, provider, status, created_at, updated_at, \
+    amount, currency, provider_ref, checkout_url, payment_ref, expires_at";
+const RECEIPT_COLS: &str = "id, account_id, checkout_id, plan, provider, amount, currency, \
+    status, created_at, provider_ref";
 
 impl Store for PgStore {
     fn create_account<'a>(&'a self, account: Account) -> BoxFuture<'a, ApiResult<Account>> {
@@ -1697,7 +1785,7 @@ impl Store for PgStore {
     ) -> BoxFuture<'a, ApiResult<CheckoutSession>> {
         Box::pin(async move {
             let sql = format!(
-                "INSERT INTO checkout_sessions ({CHECKOUT_COLS}) VALUES ($1,$2,$3,$4,$5,$6,$7) RETURNING {CHECKOUT_COLS}"
+                "INSERT INTO checkout_sessions ({CHECKOUT_COLS}) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13) RETURNING {CHECKOUT_COLS}"
             );
             Ok(
                 sqlx::query_as::<_, CheckoutSession>(sqlx::AssertSqlSafe(sql.as_str()))
@@ -1708,6 +1796,12 @@ impl Store for PgStore {
                     .bind(&checkout.status)
                     .bind(checkout.created_at)
                     .bind(checkout.updated_at)
+                    .bind(checkout.amount)
+                    .bind(&checkout.currency)
+                    .bind(&checkout.provider_ref)
+                    .bind(&checkout.checkout_url)
+                    .bind(&checkout.payment_ref)
+                    .bind(checkout.expires_at)
                     .fetch_one(&self.pool)
                     .await?,
             )
@@ -1737,7 +1831,8 @@ impl Store for PgStore {
     ) -> BoxFuture<'a, ApiResult<CheckoutSession>> {
         Box::pin(async move {
             let sql = format!(
-                "UPDATE checkout_sessions SET status=$3, updated_at=$4 \
+                "UPDATE checkout_sessions SET status=$3, updated_at=$4, amount=$5, currency=$6, \
+                 provider_ref=$7, checkout_url=$8, payment_ref=$9, expires_at=$10 \
                  WHERE id=$1 AND account_id=$2 RETURNING {CHECKOUT_COLS}"
             );
             Ok(
@@ -1746,6 +1841,12 @@ impl Store for PgStore {
                     .bind(checkout.account_id)
                     .bind(&checkout.status)
                     .bind(checkout.updated_at)
+                    .bind(checkout.amount)
+                    .bind(&checkout.currency)
+                    .bind(&checkout.provider_ref)
+                    .bind(&checkout.checkout_url)
+                    .bind(&checkout.payment_ref)
+                    .bind(checkout.expires_at)
                     .fetch_one(&self.pool)
                     .await?,
             )
@@ -1757,7 +1858,7 @@ impl Store for PgStore {
     ) -> BoxFuture<'a, ApiResult<BillingReceipt>> {
         Box::pin(async move {
             let sql = format!(
-                "INSERT INTO billing_receipts ({RECEIPT_COLS}) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING {RECEIPT_COLS}"
+                "INSERT INTO billing_receipts ({RECEIPT_COLS}) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) RETURNING {RECEIPT_COLS}"
             );
             Ok(
                 sqlx::query_as::<_, BillingReceipt>(sqlx::AssertSqlSafe(sql.as_str()))
@@ -1770,6 +1871,7 @@ impl Store for PgStore {
                     .bind(&receipt.currency)
                     .bind(&receipt.status)
                     .bind(receipt.created_at)
+                    .bind(&receipt.provider_ref)
                     .fetch_one(&self.pool)
                     .await?,
             )
@@ -1800,6 +1902,88 @@ impl Store for PgStore {
             Ok(
                 sqlx::query_as::<_, BillingReceipt>(sqlx::AssertSqlSafe(sql.as_str()))
                     .bind(checkout_id)
+                    .fetch_optional(&self.pool)
+                    .await?,
+            )
+        })
+    }
+    fn get_checkout_by_id<'a>(
+        &'a self,
+        id: Uuid,
+    ) -> BoxFuture<'a, ApiResult<Option<CheckoutSession>>> {
+        Box::pin(async move {
+            let sql = format!("SELECT {CHECKOUT_COLS} FROM checkout_sessions WHERE id=$1");
+            Ok(
+                sqlx::query_as::<_, CheckoutSession>(sqlx::AssertSqlSafe(sql.as_str()))
+                    .bind(id)
+                    .fetch_optional(&self.pool)
+                    .await?,
+            )
+        })
+    }
+    fn get_checkout_by_provider_ref<'a>(
+        &'a self,
+        provider: &'a str,
+        provider_ref: &'a str,
+    ) -> BoxFuture<'a, ApiResult<Option<CheckoutSession>>> {
+        Box::pin(async move {
+            let sql = format!(
+                "SELECT {CHECKOUT_COLS} FROM checkout_sessions WHERE provider=$1 AND provider_ref=$2"
+            );
+            Ok(
+                sqlx::query_as::<_, CheckoutSession>(sqlx::AssertSqlSafe(sql.as_str()))
+                    .bind(provider)
+                    .bind(provider_ref)
+                    .fetch_optional(&self.pool)
+                    .await?,
+            )
+        })
+    }
+    fn get_checkout_by_payment_ref<'a>(
+        &'a self,
+        payment_ref: &'a str,
+    ) -> BoxFuture<'a, ApiResult<Option<CheckoutSession>>> {
+        Box::pin(async move {
+            let sql = format!("SELECT {CHECKOUT_COLS} FROM checkout_sessions WHERE payment_ref=$1");
+            Ok(
+                sqlx::query_as::<_, CheckoutSession>(sqlx::AssertSqlSafe(sql.as_str()))
+                    .bind(payment_ref)
+                    .fetch_optional(&self.pool)
+                    .await?,
+            )
+        })
+    }
+    fn get_subscription_by_provider_ref<'a>(
+        &'a self,
+        provider: &'a str,
+        provider_ref: &'a str,
+    ) -> BoxFuture<'a, ApiResult<Option<Subscription>>> {
+        Box::pin(async move {
+            let sql = format!(
+                "SELECT {SUBSCRIPTION_COLS} FROM subscriptions WHERE provider=$1 AND provider_ref=$2"
+            );
+            Ok(
+                sqlx::query_as::<_, Subscription>(sqlx::AssertSqlSafe(sql.as_str()))
+                    .bind(provider)
+                    .bind(provider_ref)
+                    .fetch_optional(&self.pool)
+                    .await?,
+            )
+        })
+    }
+    fn get_receipt_by_provider_ref<'a>(
+        &'a self,
+        provider: &'a str,
+        provider_ref: &'a str,
+    ) -> BoxFuture<'a, ApiResult<Option<BillingReceipt>>> {
+        Box::pin(async move {
+            let sql = format!(
+                "SELECT {RECEIPT_COLS} FROM billing_receipts WHERE provider=$1 AND provider_ref=$2"
+            );
+            Ok(
+                sqlx::query_as::<_, BillingReceipt>(sqlx::AssertSqlSafe(sql.as_str()))
+                    .bind(provider)
+                    .bind(provider_ref)
                     .fetch_optional(&self.pool)
                     .await?,
             )

@@ -97,6 +97,7 @@ pub fn build_app(state: AppState) -> Router {
         .merge(modules::share::routes())
         .merge(modules::history::routes())
         .merge(modules::billing::routes())
+        .merge(modules::ai::routes())
         .merge(modules::phase4::routes())
         .fallback(not_found)
         .layer(DefaultBodyLimit::max(body_limit))
