@@ -53,10 +53,13 @@ jobs:
           - name: windows-x64
             os: windows-latest
             bundles: nsis,msi
-          # macos-latest is Apple Silicon; Intel (macos-13) is being
+          # macos-14 is Apple Silicon (arm64). Pinned instead of
+          # macos-latest: runs 1-2 (2026-12-18) never acquired a
+          # macos-latest hosted runner (3 attempts, internal server
+          # error before any build step). Intel (macos-13) is being
           # retired by GitHub, so no x64 mac build until demand shows.
           - name: macos-arm64
-            os: macos-latest
+            os: macos-14
             bundles: dmg,app
     steps:
       - uses: actions/checkout@v4
