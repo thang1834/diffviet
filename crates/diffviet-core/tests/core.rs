@@ -316,3 +316,86 @@ fn large_synthetic_200k_lines() {
     assert_eq!(stats.added_lines, 10_000);
     assert_eq!(stats.removed_lines, 10_000);
 }
+
+#[test]
+fn large_diff_progress_and_cancel() {
+    use std::sync::atomic::{AtomicBool, Ordering};
+
+    use diffviet_core::large::{diff_large_files_with_progress, LargePhase};
+    use diffviet_core::CoreError;
+
+    let dir = TempDir::new("large-progress");
+    // >8192 lines so mid-read progress/cancel checkpoints actually fire.
+    let mut left = String::new();
+    let mut right = String::new();
+    for i in 0..20_000 {
+        left.push_str(&format!("line {i}\n"));
+        if i == 19_999 {
+            right.push_str("changed\n");
+        } else {
+            right.push_str(&format!("line {i}\n"));
+        }
+    }
+    let lp = dir.write("left.log", &left);
+    let rp = dir.write("right.log", &right);
+
+    let cancel = AtomicBool::new(false);
+    let mut phases = Vec::new();
+    let mut last_fraction = 0.0f64;
+    let stats = diff_large_files_with_progress(
+        &lp,
+        &rp,
+        Duration::from_secs(10),
+        &cancel,
+        &mut |progress| {
+            phases.push(progress.phase);
+            if let Some(fraction) = progress.fraction() {
+                assert!(fraction >= last_fraction, "progress must not go backwards");
+                last_fraction = fraction;
+            }
+        },
+    )
+    .unwrap();
+    assert_eq!(stats.added_lines, 1);
+    assert_eq!(stats.removed_lines, 1);
+    assert!(phases.contains(&LargePhase::ReadingLeft));
+    assert!(phases.contains(&LargePhase::ReadingRight));
+    assert_eq!(phases.last(), Some(&LargePhase::Done));
+    assert_eq!(last_fraction, 1.0);
+
+    // Pre-set cancel flag: stops before producing stats.
+    let cancelled = AtomicBool::new(true);
+    let err =
+        diff_large_files_with_progress(&lp, &rp, Duration::from_secs(10), &cancelled, &mut |_| {})
+            .unwrap_err();
+    assert!(matches!(err, CoreError::Cancelled));
+
+    // Cancel flipped from inside the progress callback (the UI path).
+    let flip = AtomicBool::new(false);
+    let err = diff_large_files_with_progress(&lp, &rp, Duration::from_secs(10), &flip, &mut |_| {
+        flip.store(true, Ordering::Relaxed);
+    })
+    .unwrap_err();
+    assert!(matches!(err, CoreError::Cancelled));
+}
+
+#[test]
+fn read_lines_range_pages_through_file() {
+    use diffviet_core::large::read_lines_range;
+
+    let dir = TempDir::new("line-chunk");
+    let path = dir.write("a.txt", "one\ntwo\r\nthree\nfour\nfive");
+    let first = read_lines_range(&path, 0, 2).unwrap();
+    assert_eq!(first.lines, vec!["one", "two"]);
+    assert!(first.has_more);
+    let rest = read_lines_range(&path, 2, 100).unwrap();
+    assert_eq!(rest.start_line, 2);
+    assert_eq!(rest.lines, vec!["three", "four", "five"]);
+    assert!(!rest.has_more);
+    let past_end = read_lines_range(&path, 99, 10).unwrap();
+    assert!(past_end.lines.is_empty());
+    assert!(!past_end.has_more);
+    // max_lines is clamped, never zero.
+    let clamped = read_lines_range(&path, 0, 0).unwrap();
+    assert_eq!(clamped.lines.len(), 1);
+}

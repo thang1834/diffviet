@@ -14,12 +14,16 @@ crate-type = ["staticlib", "cdylib", "rlib"]
 # Command logic lives in `commands.rs` with no Tauri types, so it can be
 # checked and tested headlessly: `cargo test --no-default-features`.
 default = ["gui"]
-gui = ["dep:tauri", "dep:tauri-build"]
+gui = ["dep:tauri", "dep:tauri-build", "dep:tauri-plugin-dialog"]
 
 [dependencies]
 diffviet-core = { path = "../../../crates/diffviet-core" }
 serde = { version = "1", features = ["derive"] }
 tauri = { version = "2", optional = true }
+# Native open/save/folder dialogs (feature 65). Only the Rust side calls
+# it from our own commands; the frontend gets no dialog plugin
+# permissions (see capabilities/default.json).
+tauri-plugin-dialog = { version = "2", optional = true }
 
 [build-dependencies]
 tauri-build = { version = "2", optional = true }

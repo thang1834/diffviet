@@ -22,7 +22,10 @@ pub mod text;
 pub mod tree;
 
 pub use error::{CoreError, Result};
-pub use large::{diff_large_files, LargeDiffStats};
+pub use large::{
+    diff_large_files, diff_large_files_with_progress, read_lines_range, LargeDiffStats, LargePhase,
+    LargeProgress, LineChunk,
+};
 pub use merge3::{merge3_files, merge3_text, Merge3Result};
 pub use sync::{execute_sync, plan_sync, SyncAction, SyncPlan, SyncReport};
 pub use text::{text_diff_stats, unified_diff, TextDiffOptions, TextDiffStats};
