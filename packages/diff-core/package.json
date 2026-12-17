@@ -1,0 +1,16 @@
+{
+  "dependencies": {
+    "diff": "^9.0.0"
+  },
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "name": "@diffviet/diff-core",
+  "private": true,
+  "scripts": {
+    "test": "node --test \"tests/*.test.ts\""
+  },
+  "type": "module",
+  "version": "1.0.0",
+  "sideEffects": false
+}
