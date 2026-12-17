@@ -1,0 +1,38 @@
+[package]
+name = "diffviet-server"
+version = "1.0.0"
+edition = "2021"
+description = "DiffViet phase 3 backend: accounts, encrypted shares, synced history, billing frame"
+license = "MIT"
+
+[dependencies]
+axum = "0.8"
+tokio = { version = "1", features = ["full"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+sqlx = { version = "0.9", default-features = false, features = [
+    "runtime-tokio",
+    "tls-rustls-ring-webpki",
+    "postgres",
+    "migrate",
+    "macros",
+    "chrono",
+    "uuid",
+    "json",
+] }
+argon2 = "0.6"
+sha2 = "0.11"
+rand = "0.10"
+base64 = "0.22"
+uuid = { version = "1", features = ["v4", "serde"] }
+chrono = { version = "0.4", default-features = false, features = ["clock", "serde"] }
+tower-http = { version = "0.6", features = ["cors", "limit"] }
+reqwest = { version = "0.13", default-features = false, features = ["json", "rustls", "form"] }
+
+[dev-dependencies]
+tower = { version = "0.5", features = ["util"] }
+
+[profile.release]
+lto = "thin"

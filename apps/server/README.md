@@ -1,0 +1,127 @@
+# DiffViet server (phase 3)
+
+Rust Axum + Tokio + sqlx/PostgreSQL modular monolith: `identity`, `share`,
+`history`, `billing`, `platform`. The server only stores accounts,
+metadata and **client-encrypted blobs** — never plaintext diff content or
+share decryption keys (those stay in the URL fragment).
+
+## Run locally
+
+```bash
+export PATH="$HOME/.cargo/bin:$PATH"
+cd apps/server
+cargo run            # in-memory store, dev mail outbox, http://127.0.0.1:8080
+curl localhost:8080/api/v1/health
+curl localhost:8080/api/v1/version
+```
+
+With PostgreSQL (migrations in `migrations/` run on startup):
+
+```bash
+DATABASE_URL=postgres://user:pass@localhost:5432/diffviet cargo run
+```
+
+Without `DATABASE_URL` the server uses an in-memory store and logs a loud
+warning; data does not survive a restart. That mode is for dev/tests only.
+
+## Configuration (environment, fail-fast)
+
+| Variable | Default | Notes |
+|---|---|---|
+| `HOST` / `BACKEND_HOST` | `127.0.0.1` | bind host |
+| `PORT` / `BACKEND_PORT` | `8080` | bind port |
+| `APP_ENV` | `development` | `development` \| `test` \| `production` |
+| `DATABASE_URL` | unset | unset = in-memory store + warning |
+| `CORS_ALLOWED_ORIGINS` | `http://localhost:3000` | comma list, `*` rejected (credentials on) |
+| `COOKIE_SECURE` | true in production | |
+| `ACCESS_TTL_SECS` / `ACCESS_TTL` | `900` | access token lifetime |
+| `REFRESH_TTL_SECS` / `REFRESH_TTL` | `2592000` | refresh token lifetime |
+| `SHARE_DEFAULT_EXPIRY_DAYS` | `7` | **undecided assumption**, 1..=90 |
+| `MAIL_PROVIDER` | `dev` | `dev` \| `smtp`; dev is rejected in production |
+| `SMTP_HOST`, `SMTP_PORT`, `SMTP_FROM`, `SMTP_USERNAME`, `SMTP_PASSWORD` | — | required when `MAIL_PROVIDER=smtp` (host+from) |
+| `OAUTH_GOOGLE_CLIENT_ID/SECRET/REDIRECT_URI` | unset | any missing = Google login disabled (503) |
+| `OAUTH_GITHUB_CLIENT_ID/SECRET/REDIRECT_URI` | unset | any missing = GitHub login disabled (503) |
+| `OAUTH_SUCCESS_REDIRECT` | unset | optional web URL to 302 to after OAuth |
+| `PAYMENT_PROVIDER` | unset | unset = billing disabled (503); `mock` = mock frame. No real provider is decided yet |
+| `ADMIN_CLEANUP_TOKEN` | unset | enables `POST /api/v1/admin/cleanup-expired` (`X-Admin-Token` header) |
+| `BODY_LIMIT_BYTES` | `16777216` | request body cap |
+| `CLEANUP_INTERVAL_SECS` | `3600` | background expired-data cleanup, `0` disables |
+| `QUOTA_{FREE,PRO,TEAM}_SHARE_MAX_COUNT` | 10 / 200 / 1000 | **undecided assumptions** |
+| `QUOTA_{FREE,PRO,TEAM}_SHARE_MAX_BLOB_BYTES` | 1 MiB / 10 MiB / 10 MiB | undecided |
+| `QUOTA_{FREE,PRO,TEAM}_HISTORY_MAX_COUNT` | 50 / 1000 / 5000 | undecided |
+| `QUOTA_{FREE,PRO,TEAM}_HISTORY_MAX_BLOB_BYTES` | 1 MiB / 10 MiB / 10 MiB | undecided |
+| `AUTH_RATE_LIMIT`, `AUTH_RATE_WINDOW_SECS` | 60 / 900 | per IP+subject |
+| `SHARE_CREATE_RATE_LIMIT` | 60 | per account per hour |
+| `COMMENT_RATE_LIMIT` | 60 | per IP+share per hour |
+| `SHARE_VIEW_RATE_LIMIT` | 300 | per IP+share per hour |
+
+Pricing is **not decided**: `GET /api/v1/billing/plans` returns
+`price: null, priceStatus: "not_decided"` and mock receipts carry
+`amount: null`.
+
+## Auth model
+
+- Argon2id password hashing; opaque session tokens stored only as SHA-256
+  hashes. Cookies: `dv_access` + `dv_refresh` (HttpOnly) and readable
+  `dv_csrf`. Mutating cookie-authenticated requests need header
+  `X-CSRF-Token` matching the cookie (register/login/verify/reset/OAuth
+  callback exempt; refresh requires it). `Authorization: Bearer <access>`
+  is accepted instead of the cookie and needs no CSRF token.
+- Refresh tokens rotate; reusing a rotated token revokes the whole
+  session family (`refresh_token_reuse_detected`).
+- Email verification / password reset tokens are hashed, expiring,
+  single-use. In `APP_ENV=development` only, responses include
+  `devVerificationToken` / `devResetToken` and `GET /api/v1/dev/outbox`
+  lists queued mail. Production never exposes tokens.
+- Login errors never reveal which field was wrong.
+
+## API surface (`/api/v1`)
+
+- Platform: `GET health`, `GET version`, `GET dev/outbox` (dev only),
+  `POST admin/cleanup-expired`.
+- Identity: `POST auth/register|login|logout|refresh`,
+  `POST|GET auth/verify-email`, `POST auth/verify-email/resend`,
+  `POST auth/password-reset`, `POST auth/password-reset/confirm`,
+  `GET auth/oauth/{google,github}/start`, `GET auth/oauth/callback`,
+  `GET|PATCH profile`, `PATCH profile/settings`, `GET sync`.
+- Shares: `POST|GET shares`, `GET|PATCH|DELETE shares/{id}`
+  (`X-Share-Password` header gate), `GET|POST shares/{id}/comments`,
+  `DELETE shares/{id}/comments/{commentId}` (share owner only).
+- History: `GET|POST history`, `GET|PATCH|DELETE history/{id}`,
+  `GET|POST history/folders`, `DELETE history/folders/{id}`.
+- Billing: `GET billing/plans`, `GET|PATCH billing/subscription`,
+  `POST billing/subscription/cancel`, `POST billing/checkout`,
+  `POST billing/checkout/{id}/confirm`, `GET billing/receipts`,
+  `POST billing/webhook` (mock, idempotent by `providerEventId`).
+
+Errors always use `{ "error": { "code", "message", "request_id" } }` with
+stable snake_case codes (see `docs/03-backend-data/api-error-codes.md` plus
+phase-3 additions such as `email_not_verified`, `share_password_invalid`,
+`share_view_limit_reached`, `version_conflict`, `oauth_not_configured`,
+`billing_not_configured`).
+
+## Tests
+
+```bash
+cargo fmt
+cargo clippy --all-targets -- -D warnings
+cargo test                                   # in-memory integration tests
+TEST_DATABASE_URL=postgres://... cargo test  # + PostgreSQL store test
+```
+
+## Not yet verified against real providers
+
+- **OAuth**: the Google/GitHub start/callback/token-exchange/userinfo flow
+  is implemented but has not been exercised against real provider
+  credentials. Token/userinfo URLs can be overridden with
+  `OAUTH_{GOOGLE,GITHUB}_{TOKEN,USERINFO}_URL` for staging/mock testing.
+- **Email**: `MAIL_PROVIDER=dev` is an in-memory outbox. `smtp` speaks
+  plain SMTP (optional AUTH LOGIN, **no STARTTLS yet**) to a configured
+  relay such as mailpit/an internal relay; public-provider delivery is
+  unverified.
+- **Payments**: only the `mock` frame exists. Provider choice
+  (Stripe/Paddle vs VietQR), prices, refunds and webhook signatures are
+  undecided product decisions.
+- **Rate limiting** is in-memory per process and keys on the first
+  `X-Forwarded-For` hop when present; a deployment behind a proxy must
+  strip/overwrite that header at the edge.
