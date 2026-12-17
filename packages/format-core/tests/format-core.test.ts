@@ -4,7 +4,8 @@ import { test } from 'node:test'
 import { diffStructuredText, parseYaml } from '../src/structured.ts'
 import { parseCsv, diffTable, diffWorkbook } from '../src/table.ts'
 import { parseXlsx, parseOds, parseXls, parseDocx, parsePptx } from '../src/office.ts'
-import { parsePdf } from '../src/pdf.ts'
+import { parsePdf, diffPdfPrimitives } from '../src/pdf.ts'
+import { deflateSync } from 'node:zlib'
 import { diffImages, parseExif, diffExif } from '../src/image.ts'
 import { entriesFromZip, diffEntries, hashBytes } from '../src/archive.ts'
 import { decodeText, assessTextSize, normalizeLineEndings } from '../src/encoding.ts'
@@ -90,6 +91,79 @@ test('#31 PDF text per page client-side', async () => {
   const rightText = right.pages.map(p => p.text).join('\n')
   assert.match(leftText, /12/)
   assert.match(rightText, /24/)
+})
+
+test('#32 PDF vector primitives: rect/line/color/text + primitive diff', async () => {
+  // Self-generated minimal PDF; content stream optionally FlateDecode.
+  const makePdf = (content: string, compress = false) => {
+    const stream = compress ? deflateSync(Buffer.from(content, 'latin1')) : Buffer.from(content, 'latin1')
+    const objects = [
+      '<< /Type /Catalog /Pages 2 0 R >>',
+      '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
+      '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>',
+      null, // content stream below
+      '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>',
+    ]
+    let pdf = '%PDF-1.4\n'
+    const chunks: Buffer[] = [Buffer.from(pdf, 'latin1')]
+    objects.forEach((body, index) => {
+      chunks.push(Buffer.from(`${index + 1} 0 obj\n`, 'latin1'))
+      if (body === null) {
+        chunks.push(Buffer.from(`<< /Length ${stream.length}${compress ? ' /Filter /FlateDecode' : ''} >>\nstream\n`, 'latin1'))
+        chunks.push(stream)
+        chunks.push(Buffer.from('\nendstream\n', 'latin1'))
+      } else {
+        chunks.push(Buffer.from(`${body}\n`, 'latin1'))
+      }
+      chunks.push(Buffer.from('endobj\n', 'latin1'))
+    })
+    chunks.push(Buffer.from('trailer << /Root 1 0 R >>\n%%EOF', 'latin1'))
+    return new Uint8Array(Buffer.concat(chunks))
+  }
+  const leftContent = [
+    '1 0 0 rg 10 20 100 50 re f',          // red filled rect
+    '0 0 1 RG 2 w 0 0 m 200 100 l S',      // blue stroked line, width 2
+    '0 g BT /F1 12 Tf 72 700 Td (Hello) Tj ET',
+    '0.5 g 300 300 m 350 300 l 350 350 l h f', // gray closed path
+  ].join('\n')
+  const rightContent = [
+    '1 0 0 rg 10 20 100 50 re f',          // same rect
+    '0 1 0 RG 2 w 0 0 m 200 100 l S',      // line now green
+    '0 g BT /F1 12 Tf 72 700 Td (Hello) Tj ET',
+    '0 g BT /F1 12 Tf 72 680 Td [(Wor) -200 (ld)] TJ ET', // extra text
+  ].join('\n')
+
+  const left = await parsePdf(makePdf(leftContent))
+  const right = await parsePdf(makePdf(rightContent, true)) // flate variant
+  assert.equal(left.primitivesTruncated, false)
+  const rect = left.primitives.find(p => p.kind === 'rect')
+  assert.deepEqual(rect, {
+    kind: 'rect', page: 1, x: 10, y: 20, width: 100, height: 50,
+    fill: [1, 0, 0], stroke: null, lineWidth: 1,
+  })
+  const line = left.primitives.find(p => p.kind === 'line')
+  assert.deepEqual(line, {
+    kind: 'line', page: 1, x1: 0, y1: 0, x2: 200, y2: 100,
+    stroke: [0, 0, 1], lineWidth: 2,
+  })
+  const text = left.primitives.find(p => p.kind === 'text')
+  assert.deepEqual(text, {
+    kind: 'text', page: 1, x: 72, y: 700, text: 'Hello', fontSize: 12, fill: [0, 0, 0],
+  })
+  const path = left.primitives.find(p => p.kind === 'path')
+  assert.equal(path?.kind === 'path' && path.closed, true)
+  assert.deepEqual(path?.kind === 'path' ? path.fill : null, [0.5, 0.5, 0.5])
+
+  const diff = diffPdfPrimitives(left.primitives, right.primitives)
+  assert.equal(diff.identical, false)
+  assert.equal(diff.unchanged, 2) // rect + Hello text
+  assert.ok(diff.removed.some(p => p.kind === 'line')) // blue line gone
+  assert.ok(diff.removed.some(p => p.kind === 'path')) // gray path gone
+  assert.ok(diff.added.some(p => p.kind === 'line' && p.stroke?.[1] === 1)) // green line
+  assert.ok(diff.added.some(p => p.kind === 'text' && p.text === 'Wor ld'))
+  const same = diffPdfPrimitives(left.primitives, left.primitives)
+  assert.equal(same.identical, true)
+  assert.equal(same.unchanged, left.primitives.length)
 })
 
 test('#33 DOCX blocks, heading/bold/table', async () => {

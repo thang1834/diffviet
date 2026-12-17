@@ -1,7 +1,13 @@
-// PDF text extraction + embedded page images, client-side (#31, #32).
-// Own parser: indirect objects, FlateDecode streams, Tj/TJ text with
-// ToUnicode CMaps. Full vector rendering is out of scope — page-image
-// comparison uses embedded raster images and says so in the UI.
+// PDF text extraction, embedded page images and vector primitives,
+// client-side (#31, #32). Own parser: indirect objects, FlateDecode
+// streams, Tj/TJ text with ToUnicode CMaps, plus a content-stream subset
+// (straight lines, rectangles, polylines, fill/stroke colors, positioned
+// text) exposed as primitives so two PDFs can be compared by drawing
+// operations. Not covered: Bézier curves (recorded as a segment to the
+// curve end point), clipping paths, transparency groups, patterns/
+// shadings, inline images, Type3 glyphs, object streams / xref streams
+// (objects inside them are invisible to this parser), and full font
+// shaping — text uses the same ToUnicode/WinAnsi decoding as page text.
 export interface PdfPage { index: number, text: string, lines: string[] }
 export interface PdfEmbeddedImage {
   page: number
@@ -12,9 +18,20 @@ export interface PdfEmbeddedImage {
   bitsPerComponent: number
   data: Uint8Array
 }
+export type PdfColor = [number, number, number]
+
+export type PdfPrimitive =
+  | { kind: 'line', page: number, x1: number, y1: number, x2: number, y2: number, stroke: PdfColor | null, lineWidth: number }
+  | { kind: 'rect', page: number, x: number, y: number, width: number, height: number, fill: PdfColor | null, stroke: PdfColor | null, lineWidth: number }
+  | { kind: 'path', page: number, points: { x: number, y: number }[], closed: boolean, fill: PdfColor | null, stroke: PdfColor | null, lineWidth: number }
+  | { kind: 'text', page: number, x: number, y: number, text: string, fontSize: number, fill: PdfColor | null }
+
 export interface ParsedPdf {
   pages: PdfPage[]
   images: PdfEmbeddedImage[]
+  primitives: PdfPrimitive[]
+  /** True when the primitive cap was hit and later drawing ops were dropped. */
+  primitivesTruncated: boolean
   encrypted: boolean
 }
 
@@ -262,6 +279,8 @@ export async function parsePdf(bytes: Uint8Array): Promise<ParsedPdf> {
 
   const pages: PdfPage[] = []
   const images: PdfEmbeddedImage[] = []
+  const primitives: PdfPrimitive[] = []
+  let primitivesTruncated = false
   for (const [index, page] of pageObjects.entries()) {
     const contentRefs = [...page.dict.matchAll(/\/Contents\s+(?:\[([^\]]*)\]|(\d+)\s+\d+\s+R)/g)]
     let content = ''
@@ -276,6 +295,11 @@ export async function parsePdf(bytes: Uint8Array): Promise<ParsedPdf> {
       }
     }
     const text = (await extractPageText(content, fonts)).replace(/[ \t]+\n/g, '\n').trim()
+    const pagePrimitives = extractPrimitives(content, fonts, index + 1)
+    for (const primitive of pagePrimitives) {
+      if (primitives.length >= MAX_PRIMITIVES) { primitivesTruncated = true; break }
+      primitives.push(primitive)
+    }
     pages.push({ index: index + 1, text, lines: text ? text.split('\n').map(l => l.trim()).filter(Boolean) : [] })
 
     // Embedded raster images reachable from this page's resources.
@@ -299,7 +323,7 @@ export async function parsePdf(bytes: Uint8Array): Promise<ParsedPdf> {
     }
   }
   if (!pages.length) throw new Error('Không tìm thấy trang PDF nào đọc được.')
-  return { pages, images, encrypted }
+  return { pages, images, primitives, primitivesTruncated, encrypted }
 }
 
 export function embeddedImageToRgba(image: PdfEmbeddedImage): { width: number, height: number, data: Uint8ClampedArray } | null {
@@ -315,4 +339,370 @@ export function embeddedImageToRgba(image: PdfEmbeddedImage): { width: number, h
     out[i * 4 + 3] = 255
   }
   return { width: image.width, height: image.height, data: out }
+}
+
+// ---- vector primitives (#32) ----------------------------------------------
+
+const MAX_PRIMITIVES = 20_000
+
+type Operand =
+  | { t: 'num', v: number }
+  | { t: 'name', v: string }
+  | { t: 'str', codes: number[] }
+  | { t: 'arr', items: Operand[] }
+  | { t: 'other' }
+
+interface Token { op?: string, operand?: Operand }
+
+function tokenizeContent(content: string): Token[] {
+  const tokens: Token[] = []
+  let i = 0
+  const isWs = (c: string) => ' \t\r\n\f\0'.includes(c)
+  const isDelim = (c: string) => '()<>[]{}/%'.includes(c)
+
+  function readArray(): Operand {
+    const items: Operand[] = []
+    i++ // [
+    while (i < content.length) {
+      skipWsAndComments()
+      if (content[i] === ']') { i++; break }
+      const before = i
+      const token = readToken()
+      if (token?.operand) items.push(token.operand)
+      if (i === before) i++
+    }
+    return { t: 'arr', items }
+  }
+  function skipWsAndComments() {
+    while (i < content.length) {
+      if (isWs(content[i]!)) i++
+      else if (content[i] === '%') { while (i < content.length && content[i] !== '\n') i++ }
+      else break
+    }
+  }
+  function readToken(): Token | null {
+    skipWsAndComments()
+    if (i >= content.length) return null
+    const c = content[i]!
+    if (c === '(') {
+      let depth = 0
+      let raw = ''
+      while (i < content.length) {
+        const ch = content[i++]!
+        if (ch === '\\' && i < content.length) { raw += ch + content[i++]!; continue }
+        if (ch === '(') { depth++; if (depth > 1) raw += ch; continue }
+        if (ch === ')') { depth--; if (depth === 0) break; raw += ch; continue }
+        raw += ch
+      }
+      return { operand: { t: 'str', codes: decodeLiteral(raw) } }
+    }
+    if (c === '<' && content[i + 1] !== '<') {
+      const end = content.indexOf('>', i)
+      const hex = content.slice(i + 1, end < 0 ? content.length : end).replace(/\s/g, '')
+      i = end < 0 ? content.length : end + 1
+      const codes: number[] = []
+      for (let k = 0; k + 2 <= hex.length; k += 2) codes.push(parseInt(hex.slice(k, k + 2), 16))
+      return { operand: { t: 'str', codes } }
+    }
+    if (c === '<' || c === '>') { // << >> dict delimiters: skip both chars
+      i += 2
+      return { operand: { t: 'other' } }
+    }
+    if (c === '[') return { operand: readArray() }
+    if (c === '/') {
+      let name = ''
+      i++
+      while (i < content.length && !isWs(content[i]!) && !isDelim(content[i]!)) name += content[i++]!
+      return { operand: { t: 'name', v: name } }
+    }
+    let word = ''
+    while (i < content.length && !isWs(content[i]!) && !isDelim(content[i]!)) word += content[i++]!
+    if (!word) { i++; return { operand: { t: 'other' } } }
+    if (/^[+-]?(\d+\.?\d*|\.\d+)$/.test(word)) return { operand: { t: 'num', v: Number(word) } }
+    if (word === 'BI') {
+      // Inline image: skip raw data up to the EI marker (approximate; the
+      // data itself is not a vector primitive).
+      const end = content.slice(i).search(/\sEI(?=[\s]|$)/)
+      i = end < 0 ? content.length : i + end + 3
+      return { op: 'BI' }
+    }
+    return { op: word }
+  }
+
+  while (i < content.length) {
+    const token = readToken()
+    if (token) tokens.push(token)
+  }
+  return tokens
+}
+
+type Matrix = [number, number, number, number, number, number]
+const IDENTITY: Matrix = [1, 0, 0, 1, 0, 0]
+
+function applyMatrix(m: Matrix, x: number, y: number): { x: number, y: number } {
+  return { x: m[0] * x + m[2] * y + m[4], y: m[1] * x + m[3] * y + m[5] }
+}
+/** Matrix that applies `inner` first, then `outer` (PDF `cm` semantics). */
+function concatMatrix(outer: Matrix, inner: Matrix): Matrix {
+  return [
+    outer[0] * inner[0] + outer[2] * inner[1],
+    outer[1] * inner[0] + outer[3] * inner[1],
+    outer[0] * inner[2] + outer[2] * inner[3],
+    outer[1] * inner[2] + outer[3] * inner[3],
+    outer[0] * inner[4] + outer[2] * inner[5] + outer[4],
+    outer[1] * inner[4] + outer[3] * inner[5] + outer[5],
+  ]
+}
+
+interface GraphicsState {
+  fill: PdfColor
+  stroke: PdfColor
+  lineWidth: number
+  ctm: Matrix
+}
+
+interface Subpath {
+  points: { x: number, y: number }[]
+  closed: boolean
+  rect?: { x: number, y: number, width: number, height: number }
+}
+
+function extractPrimitives(
+  content: string,
+  fonts: Map<string, { cmap: Map<number, string> | null, twoByte: boolean }>,
+  page: number,
+): PdfPrimitive[] {
+  const primitives: PdfPrimitive[] = []
+  let state: GraphicsState = { fill: [0, 0, 0], stroke: [0, 0, 0], lineWidth: 1, ctm: IDENTITY }
+  const stack: GraphicsState[] = []
+  let subpaths: Subpath[] = []
+  let current: Subpath | null = null
+  let fontName = ''
+  let fontSize = 0
+  let leading = 0
+  let textPos = { x: 0, y: 0 }
+  let lineStart = { x: 0, y: 0 }
+  let operands: Operand[] = []
+
+  const nums = () => operands.filter((o): o is { t: 'num', v: number } => o.t === 'num').map(o => o.v)
+  const round = (v: number) => Math.round(v * 100) / 100
+  const color = (values: number[]): PdfColor | null => {
+    if (values.length === 1) return [values[0]!, values[0]!, values[0]!]
+    if (values.length === 3) return [values[0]!, values[1]!, values[2]!]
+    if (values.length === 4) {
+      const [c, m, y, k] = values as [number, number, number, number]
+      return [(1 - c) * (1 - k), (1 - m) * (1 - k), (1 - y) * (1 - k)]
+    }
+    return null
+  }
+  const point = (x: number, y: number) => {
+    const p = applyMatrix(state.ctm, x, y)
+    return { x: round(p.x), y: round(p.y) }
+  }
+
+  function paint(fillIt: boolean, strokeIt: boolean) {
+    for (const sub of subpaths) {
+      if (primitives.length >= MAX_PRIMITIVES) break
+      const fill = fillIt ? state.fill : null
+      const stroke = strokeIt ? state.stroke : null
+      if (sub.rect && sub.points.length === 4) {
+        primitives.push({
+          kind: 'rect', page,
+          x: round(sub.rect.x), y: round(sub.rect.y),
+          width: round(sub.rect.width), height: round(sub.rect.height),
+          fill, stroke, lineWidth: state.lineWidth,
+        })
+      } else if (sub.points.length === 2 && !sub.closed) {
+        primitives.push({
+          kind: 'line', page,
+          x1: sub.points[0]!.x, y1: sub.points[0]!.y,
+          x2: sub.points[1]!.x, y2: sub.points[1]!.y,
+          stroke: stroke ?? fill, lineWidth: state.lineWidth,
+        })
+      } else if (sub.points.length >= 2) {
+        primitives.push({
+          kind: 'path', page, points: sub.points, closed: sub.closed,
+          fill, stroke, lineWidth: state.lineWidth,
+        })
+      }
+    }
+    subpaths = []
+    current = null
+  }
+
+  function showText(text: string) {
+    if (!text) return
+    const p = point(textPos.x, textPos.y)
+    primitives.push({
+      kind: 'text', page, x: p.x, y: p.y, text,
+      fontSize: round(fontSize), fill: state.fill,
+    })
+    // Approximate advance so a following Tj on the same line lands nearby;
+    // exact glyph widths need the font's width table (not parsed).
+    textPos = { x: textPos.x + text.length * fontSize * 0.5, y: textPos.y }
+  }
+  function decodeOperand(operand: Operand | undefined): string {
+    if (!operand) return ''
+    const font = fonts.get(fontName)
+    if (operand.t === 'str') {
+      return codesToText(operand.codes, font?.cmap ?? null, font?.twoByte ?? false)
+    }
+    if (operand.t === 'arr') {
+      let out = ''
+      for (const item of operand.items) {
+        if (item.t === 'str') out += codesToText(item.codes, font?.cmap ?? null, font?.twoByte ?? false)
+        else if (item.t === 'num' && item.v < -120) out += ' '
+      }
+      return out
+    }
+    return ''
+  }
+
+  for (const token of tokenizeContent(content)) {
+    if (token.operand) { operands.push(token.operand); continue }
+    const op = token.op!
+    const n = nums()
+    switch (op) {
+      case 'q': stack.push({ ...state, fill: [...state.fill] as PdfColor, stroke: [...state.stroke] as PdfColor }); break
+      case 'Q': state = stack.pop() ?? state; break
+      case 'cm':
+        if (n.length >= 6) state.ctm = concatMatrix(state.ctm, n.slice(0, 6) as Matrix)
+        break
+      case 'w': if (n.length >= 1) state.lineWidth = n[0]!; break
+      case 'rg': { const c = color(n.slice(0, 3)); if (c) state.fill = c; break }
+      case 'RG': { const c = color(n.slice(0, 3)); if (c) state.stroke = c; break }
+      case 'g': { const c = color(n.slice(0, 1)); if (c) state.fill = c; break }
+      case 'G': { const c = color(n.slice(0, 1)); if (c) state.stroke = c; break }
+      case 'k': { const c = color(n.slice(0, 4)); if (c) state.fill = c; break }
+      case 'K': { const c = color(n.slice(0, 4)); if (c) state.stroke = c; break }
+      case 'sc': case 'scn': { const c = color(n); if (c) state.fill = c; break }
+      case 'SC': case 'SCN': { const c = color(n); if (c) state.stroke = c; break }
+      case 'm':
+        if (n.length >= 2) {
+          current = { points: [point(n[0]!, n[1]!)], closed: false }
+          subpaths.push(current)
+        }
+        break
+      case 'l':
+        if (n.length >= 2) {
+          if (!current) { current = { points: [], closed: false }; subpaths.push(current) }
+          current.points.push(point(n[0]!, n[1]!))
+        }
+        break
+      case 'c': // Bézier: subset records a segment to the end point only.
+        if (n.length >= 6 && current) current.points.push(point(n[4]!, n[5]!))
+        break
+      case 'v': case 'y':
+        if (n.length >= 4 && current) current.points.push(point(n[2]!, n[3]!))
+        break
+      case 'h': if (current) current.closed = true; break
+      case 're':
+        if (n.length >= 4) {
+          const [x, y, w, h] = n as [number, number, number, number]
+          const corners = [point(x, y), point(x + w, y), point(x + w, y + h), point(x, y + h)]
+          const xs = corners.map(c => c.x)
+          const ys = corners.map(c => c.y)
+          const axisAligned = new Set(xs).size === 2 && new Set(ys).size === 2
+          current = {
+            points: corners,
+            closed: true,
+            rect: axisAligned
+              ? {
+                  x: Math.min(...xs), y: Math.min(...ys),
+                  width: Math.max(...xs) - Math.min(...xs),
+                  height: Math.max(...ys) - Math.min(...ys),
+                }
+              : undefined,
+          }
+          subpaths.push(current)
+        }
+        break
+      case 'S': paint(false, true); break
+      case 's': if (current) current.closed = true; paint(false, true); break
+      case 'f': case 'F': case 'f*': paint(true, false); break
+      case 'B': case 'B*': paint(true, true); break
+      case 'b': case 'b*':
+        if (current) current.closed = true
+        paint(true, true)
+        break
+      case 'n': subpaths = []; current = null; break
+      case 'BT': textPos = { x: 0, y: 0 }; lineStart = { x: 0, y: 0 }; break
+      case 'Tf': {
+        const name = operands.find(o => o.t === 'name')
+        if (name?.t === 'name') fontName = name.v
+        if (n.length >= 1) fontSize = n[n.length - 1]!
+        break
+      }
+      case 'TL': if (n.length >= 1) leading = n[0]!; break
+      case 'Td': case 'TD':
+        if (n.length >= 2) {
+          if (op === 'TD') leading = -n[1]!
+          lineStart = { x: lineStart.x + n[0]!, y: lineStart.y + n[1]! }
+          textPos = { ...lineStart }
+        }
+        break
+      case 'Tm':
+        if (n.length >= 6) {
+          lineStart = { x: n[4]!, y: n[5]! }
+          textPos = { ...lineStart }
+        }
+        break
+      case 'T*':
+        lineStart = { x: lineStart.x, y: lineStart.y - (leading || fontSize * 1.2) }
+        textPos = { ...lineStart }
+        break
+      case 'Tj': showText(decodeOperand(operands[operands.length - 1])); break
+      case 'TJ': showText(decodeOperand(operands[operands.length - 1])); break
+      case "'": case '"': {
+        lineStart = { x: lineStart.x, y: lineStart.y - (leading || fontSize * 1.2) }
+        textPos = { ...lineStart }
+        showText(decodeOperand(operands[operands.length - 1]))
+        break
+      }
+      default: break // clipping, ExtGState, XObject Do, shadings: not tracked
+    }
+    operands = []
+    if (primitives.length >= MAX_PRIMITIVES) break
+  }
+  return primitives
+}
+
+export interface PdfPrimitiveDiff {
+  identical: boolean
+  unchanged: number
+  /** Primitives present (extra times) in the right document. */
+  added: PdfPrimitive[]
+  /** Primitives present (extra times) in the left document. */
+  removed: PdfPrimitive[]
+}
+
+function primitiveKey(primitive: PdfPrimitive): string {
+  return JSON.stringify(primitive, (_key, value: unknown) =>
+    typeof value === 'number' ? Math.round(value * 100) / 100 : value)
+}
+
+/** Multiset comparison of two primitive lists (order-insensitive). */
+export function diffPdfPrimitives(
+  left: PdfPrimitive[],
+  right: PdfPrimitive[],
+): PdfPrimitiveDiff {
+  const counts = new Map<string, { primitive: PdfPrimitive, count: number }>()
+  for (const primitive of left) {
+    const key = primitiveKey(primitive)
+    const entry = counts.get(key) ?? { primitive, count: 0 }
+    entry.count++
+    counts.set(key, entry)
+  }
+  const added: PdfPrimitive[] = []
+  let unchanged = 0
+  for (const primitive of right) {
+    const entry = counts.get(primitiveKey(primitive))
+    if (entry && entry.count > 0) { entry.count--; unchanged++ }
+    else added.push(primitive)
+  }
+  const removed: PdfPrimitive[] = []
+  for (const entry of counts.values()) {
+    for (let i = 0; i < entry.count; i++) removed.push(entry.primitive)
+  }
+  return { identical: added.length === 0 && removed.length === 0, unchanged, added, removed }
 }

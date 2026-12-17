@@ -9,6 +9,31 @@ dụng nên các mục dưới đây ghi thay đổi tài liệu và quyết đ�
 
 ## [Unreleased]
 
+### Added (GĐ5)
+
+- GĐ5 (tính năng 65–74), **chưa deploy/ký/publish**: `crates/diffviet-core`
+  (quét/so cây thư mục chống symlink escape/traversal, kế hoạch đồng bộ
+  dry-run + apply có backup không xoá file, file lớn stream hash dòng +
+  diff deadline, merge 3-way `similar`), CLI `apps/cli` binary
+  `diffviet` (file/thư mục, unified, `--stat/-w/-i/--large/--json`,
+  `sync`, `merge3`, exit 0/1/2), khung desktop Tauri 2
+  `apps/desktop` (commands headless test xanh; GUI chưa compile trên
+  máy thiếu libgtk/webkit dev, identifier placeholder, chưa installer),
+  WASM core `packages/diff-wasm` (`similar` myers/patience/histogram,
+  artifact 428.427 B/gzip 85.311 B, worker chọn WASM + jsdiff fallback,
+  benchmark thật — patience mặc định vì histogram suy biến khi sửa rải
+  rác), AI tóm tắt opt-in tắt mặc định + đồng ý từng lần + mock cục bộ
+  (chưa chốt provider/giá), extension MV3 `apps/extension` (side panel
+  diff cục bộ, zip đóng gói, chưa store), VS Code extension khung
+  `apps/vscode-extension` (chưa chạy VS Code thật/marketplace), i18n zh
+  fallback zh→en→vi + route `/zh`, PWA share target (chưa thử thiết bị).
+- Rà soát mục cũ: OIDC (61) verify RS256/JWKS + cấp phiên khi email
+  verified, migration `0003_oidc_provider.sql`; API file (56) thêm
+  PNG/JPEG decode chống bomb; PDF (32) primitive vector subset +
+  `diffPdfPrimitives`; CodeMirror (19) đánh giá bundle trong
+  `docs/03-backend-data/codemirror-evaluation.md`, chưa tích hợp.
+  OAuth (43), thanh toán (49/50) giữ khung chờ credential/giá.
+
 ### Added (GĐ4)
 
 - GĐ4 (tính năng 53–64), **chưa deploy**: workspace team + vai trò

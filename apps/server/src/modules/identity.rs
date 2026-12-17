@@ -747,10 +747,10 @@ async fn oauth_callback(
     session_response(&state, &account, tokens, StatusCode::OK, &[clear_state]).await
 }
 
-struct OAuthProfile {
-    subject: String,
-    email: String,
-    display_name: Option<String>,
+pub(crate) struct OAuthProfile {
+    pub(crate) subject: String,
+    pub(crate) email: String,
+    pub(crate) display_name: Option<String>,
 }
 
 async fn exchange_oauth_code(
@@ -853,7 +853,7 @@ async fn exchange_oauth_code(
     })
 }
 
-async fn upsert_oauth_account(
+pub(crate) async fn upsert_oauth_account(
     state: &AppState,
     provider: &str,
     profile: &OAuthProfile,

@@ -23,12 +23,20 @@ use sha2::{Digest, Sha256};
 use uuid::Uuid;
 
 use crate::error::{ApiError, ApiResult};
+use crate::modules::identity::{upsert_oauth_account, OAuthProfile};
+use crate::modules::oidc::{
+    global_jwks_cache, token_kid, verify_id_token, verify_id_token_with_key, ExpectedClaims,
+    OidcVerifyError, VerifiedIdToken,
+};
 use crate::modules::share::share_metadata_json;
 use crate::security::{
     constant_time_eq, decode_base64_blob, hash_token, random_token, validate_email,
     validate_optional_text,
 };
-use crate::{authenticate, json_response, plan_of, require_verified, AppJson, AppState};
+use crate::{
+    account_json, authenticate, create_session, ensure_account_defaults, json_response, plan_of,
+    require_verified, session_cookies, AppJson, AppState,
+};
 
 pub fn routes() -> Router<AppState> {
     Router::new()
@@ -1827,7 +1835,7 @@ fn parse_ppm(data: &[u8]) -> ApiResult<(usize, usize, Vec<u8>)> {
         return Err(ApiError::new(
             StatusCode::UNPROCESSABLE_ENTITY,
             "image_format_unsupported",
-            "Server image diff supports PPM/PGM (P6/P5) and raw RGBA; PNG/JPEG decoding is not ported server-side yet.",
+            "Server image diff supports PNG, JPEG, PPM/PGM (P6/P5) and raw RGBA.",
         ));
     }
     let width: usize = tokens.next().and_then(|v| v.parse().ok()).unwrap_or(0);
@@ -1872,6 +1880,121 @@ fn parse_ppm(data: &[u8]) -> ApiResult<(usize, usize, Vec<u8>)> {
     Ok((width, height, rgba))
 }
 
+/// Hard caps for server-side image decoding (#56): a small compressed file
+/// must not expand into an unbounded pixel buffer (decompression bomb).
+const MAX_IMAGE_PIXELS: usize = 16_000_000;
+const MAX_IMAGE_DIMENSION: usize = 16_384;
+
+fn check_image_dimensions(width: usize, height: usize) -> ApiResult<()> {
+    if width == 0
+        || height == 0
+        || width > MAX_IMAGE_DIMENSION
+        || height > MAX_IMAGE_DIMENSION
+        || width
+            .checked_mul(height)
+            .is_none_or(|px| px > MAX_IMAGE_PIXELS)
+    {
+        return Err(ApiError::validation(
+            "Image dimensions are invalid or exceed the server pixel limit.",
+        ));
+    }
+    Ok(())
+}
+
+fn decode_png(data: &[u8]) -> ApiResult<(usize, usize, Vec<u8>)> {
+    let mut decoder = png::Decoder::new(std::io::Cursor::new(data));
+    // Bound decoder-internal allocations; the pixel cap below bounds ours.
+    decoder.set_limits(png::Limits {
+        bytes: 96 * 1024 * 1024,
+    });
+    // Normalize every PNG variant (palette, grayscale, tRNS, 16-bit) to
+    // 8-bit samples with an alpha channel where the source has one.
+    decoder.set_transformations(
+        png::Transformations::EXPAND | png::Transformations::ALPHA | png::Transformations::STRIP_16,
+    );
+    let mut reader = decoder
+        .read_info()
+        .map_err(|_| ApiError::validation("PNG file could not be decoded."))?;
+    let (width, height) = {
+        let info = reader.info();
+        (info.width as usize, info.height as usize)
+    };
+    check_image_dimensions(width, height)?;
+    let buffer_size = reader
+        .output_buffer_size()
+        .ok_or_else(|| ApiError::validation("PNG file could not be decoded."))?;
+    if buffer_size > MAX_IMAGE_PIXELS * 4 {
+        return Err(ApiError::validation(
+            "Image dimensions are invalid or exceed the server pixel limit.",
+        ));
+    }
+    let mut raw = vec![0u8; buffer_size];
+    let frame = reader
+        .next_frame(&mut raw)
+        .map_err(|_| ApiError::validation("PNG file could not be decoded."))?;
+    raw.truncate(frame.buffer_size());
+    let channels = match frame.color_type {
+        png::ColorType::Grayscale => 1,
+        png::ColorType::GrayscaleAlpha => 2,
+        png::ColorType::Rgb => 3,
+        png::ColorType::Rgba => 4,
+        png::ColorType::Indexed => {
+            return Err(ApiError::validation("PNG file could not be decoded."))
+        }
+    };
+    if raw.len() < width * height * channels {
+        return Err(ApiError::validation("Truncated PNG pixel data."));
+    }
+    let mut rgba = Vec::with_capacity(width * height * 4);
+    for i in 0..width * height {
+        let px = &raw[i * channels..(i + 1) * channels];
+        let (r, g, b, a) = match channels {
+            1 => (px[0], px[0], px[0], 255),
+            2 => (px[0], px[0], px[0], px[1]),
+            3 => (px[0], px[1], px[2], 255),
+            _ => (px[0], px[1], px[2], px[3]),
+        };
+        rgba.extend_from_slice(&[r, g, b, a]);
+    }
+    Ok((width, height, rgba))
+}
+
+fn decode_jpeg(data: &[u8]) -> ApiResult<(usize, usize, Vec<u8>)> {
+    use zune_jpeg::zune_core::colorspace::ColorSpace;
+    use zune_jpeg::zune_core::options::DecoderOptions;
+    let options = DecoderOptions::default()
+        .set_max_width(MAX_IMAGE_DIMENSION)
+        .set_max_height(MAX_IMAGE_DIMENSION)
+        .jpeg_set_out_colorspace(ColorSpace::RGBA);
+    let mut decoder = zune_jpeg::JpegDecoder::new_with_options(std::io::Cursor::new(data), options);
+    // Parse headers first so dimensions are checked before any pixel
+    // buffer is allocated.
+    decoder
+        .decode_headers()
+        .map_err(|_| ApiError::validation("JPEG file could not be decoded."))?;
+    let info = decoder
+        .info()
+        .ok_or_else(|| ApiError::validation("JPEG file could not be decoded."))?;
+    let (width, height) = (info.width as usize, info.height as usize);
+    check_image_dimensions(width, height)?;
+    let mut rgba = vec![0u8; width * height * 4];
+    decoder
+        .decode_into(&mut rgba)
+        .map_err(|_| ApiError::validation("JPEG file could not be decoded."))?;
+    Ok((width, height, rgba))
+}
+
+/// Decode a server-diff image by magic bytes: PNG, JPEG, else PPM/PGM.
+fn decode_image(data: &[u8]) -> ApiResult<(usize, usize, Vec<u8>)> {
+    if data.starts_with(&[0x89, b'P', b'N', b'G', 0x0d, 0x0a, 0x1a, 0x0a]) {
+        decode_png(data)
+    } else if data.starts_with(&[0xff, 0xd8]) {
+        decode_jpeg(data)
+    } else {
+        parse_ppm(data)
+    }
+}
+
 fn image_diff(left: &[u8], right: &[u8], raw_dims: Option<(usize, usize)>) -> ApiResult<Value> {
     let (lw, lh, lp) = match raw_dims {
         Some((w, h)) => {
@@ -1882,7 +2005,7 @@ fn image_diff(left: &[u8], right: &[u8], raw_dims: Option<(usize, usize)>) -> Ap
             }
             (w, h, left.to_vec())
         }
-        None => parse_ppm(left)?,
+        None => decode_image(left)?,
     };
     let (rw, rh, rp) = match raw_dims {
         Some((w, h)) => {
@@ -1893,7 +2016,7 @@ fn image_diff(left: &[u8], right: &[u8], raw_dims: Option<(usize, usize)>) -> Ap
             }
             (w, h, right.to_vec())
         }
-        None => parse_ppm(right)?,
+        None => decode_image(right)?,
     };
     let width = lw.max(rw);
     let height = lh.max(rh);
@@ -2057,7 +2180,7 @@ async fn public_diff_files(
             let b = extract_pdf_text(&right)?;
             line_diff(&a, &b, body.ignore_whitespace.unwrap_or(false), body.ignore_case.unwrap_or(false))
         }
-        "image" | "ppm" | "pgm" | "rgba" => {
+        "image" | "png" | "jpg" | "jpeg" | "ppm" | "pgm" | "rgba" => {
             let dims = match (body.width, body.height) {
                 (Some(w), Some(h)) => Some((w, h)),
                 _ => None,
@@ -2068,7 +2191,7 @@ async fn public_diff_files(
             return Err(ApiError::new(
                 StatusCode::UNPROCESSABLE_ENTITY,
                 "format_unsupported_server",
-                format!("Format {other} is not supported by the server API yet (supported: text, csv, json, docx, xlsx, pdf text layer, ppm/pgm/rgba image). Use the web client for other formats."),
+                format!("Format {other} is not supported by the server API yet (supported: text, csv, json, docx, xlsx, pdf text layer, png/jpeg/ppm/pgm/rgba image). Use the web client for other formats."),
             ))
         }
     };
@@ -2623,7 +2746,7 @@ async fn url_fetch(
     ))
 }
 
-// ---- OIDC frame (61) + GitHub connect frame (59) ---------------------------
+// ---- OIDC SSO (61) + GitHub connect frame (59) -----------------------------
 
 async fn oidc_status(State(state): State<AppState>) -> Response {
     json_response(
@@ -2632,10 +2755,32 @@ async fn oidc_status(State(state): State<AppState>) -> Response {
             "oidcEnabled": state.config.oidc_configured(),
             "issuer": state.config.oidc_issuer,
             "samlEnabled": false,
-            "note": "OIDC frame: discovery/authorize/token exchange implemented; id_token signature verification against JWKS is not implemented yet, so no session is issued. SAML is not implemented.",
+            "note": "OIDC SSO: discovery/authorize/token exchange with RS256 id_token verification against the provider JWKS (iss/aud/exp/nonce checked); a session is issued only after verification and a verified email claim. SAML is not implemented.",
         }),
         &[],
     )
+}
+
+fn oidc_http_client() -> ApiResult<reqwest::Client> {
+    reqwest::Client::builder()
+        .timeout(StdDuration::from_secs(10))
+        .redirect(reqwest::redirect::Policy::none())
+        .build()
+        .map_err(|_| ApiError::internal())
+}
+
+/// Read a provider JSON response with a hard size cap. Provider endpoints
+/// come from the discovery document, so every URL goes through the same
+/// SSRF guard as user-supplied fetch URLs before any request is made.
+async fn oidc_read_json(response: reqwest::Response) -> ApiResult<Value> {
+    if !response.status().is_success() {
+        return Err(oidc_failed());
+    }
+    let bytes = response.bytes().await.map_err(|_| oidc_failed())?;
+    if bytes.len() > 256 * 1024 {
+        return Err(oidc_failed());
+    }
+    serde_json::from_slice(&bytes).map_err(|_| oidc_failed())
 }
 
 async fn oidc_discovery(state: &AppState) -> ApiResult<Value> {
@@ -2648,18 +2793,17 @@ async fn oidc_discovery(state: &AppState) -> ApiResult<Value> {
         "{}/.well-known/openid-configuration",
         issuer.trim_end_matches('/')
     );
-    let client = reqwest::Client::builder()
-        .timeout(StdDuration::from_secs(10))
-        .build()
-        .map_err(|_| ApiError::internal())?;
-    let doc: Value = client
-        .get(&url)
-        .send()
-        .await
-        .map_err(|_| oidc_failed())?
-        .json()
+    let url = validate_outbound_url(state, &url, false)
         .await
         .map_err(|_| oidc_failed())?;
+    let doc = oidc_read_json(
+        oidc_http_client()?
+            .get(url)
+            .send()
+            .await
+            .map_err(|_| oidc_failed())?,
+    )
+    .await?;
     if s(&doc, "issuer").trim_end_matches('/') != issuer.trim_end_matches('/') {
         return Err(oidc_failed());
     }
@@ -2758,61 +2902,159 @@ async fn oidc_callback(
     if token_endpoint.is_empty() || jwks_uri.is_empty() {
         return Err(oidc_failed());
     }
-    let client = reqwest::Client::builder()
-        .timeout(StdDuration::from_secs(10))
-        .build()
-        .map_err(|_| ApiError::internal())?;
-    let token_response: Value = client
-        .post(&token_endpoint)
-        .form(&[
-            ("grant_type", "authorization_code"),
-            ("code", code.as_str()),
-            (
-                "redirect_uri",
-                state
-                    .config
-                    .oidc_redirect_uri
-                    .as_deref()
-                    .unwrap_or_default(),
-            ),
-            (
-                "client_id",
-                state.config.oidc_client_id.as_deref().unwrap_or_default(),
-            ),
-            (
-                "client_secret",
-                state
-                    .config
-                    .oidc_client_secret
-                    .as_deref()
-                    .unwrap_or_default(),
-            ),
-        ])
-        .send()
-        .await
-        .map_err(|_| oidc_failed())?
-        .json()
+    let client = oidc_http_client()?;
+    let token_url = validate_outbound_url(&state, &token_endpoint, false)
         .await
         .map_err(|_| oidc_failed())?;
+    let token_response = oidc_read_json(
+        client
+            .post(token_url)
+            .form(&[
+                ("grant_type", "authorization_code"),
+                ("code", code.as_str()),
+                (
+                    "redirect_uri",
+                    state
+                        .config
+                        .oidc_redirect_uri
+                        .as_deref()
+                        .unwrap_or_default(),
+                ),
+                (
+                    "client_id",
+                    state.config.oidc_client_id.as_deref().unwrap_or_default(),
+                ),
+                (
+                    "client_secret",
+                    state
+                        .config
+                        .oidc_client_secret
+                        .as_deref()
+                        .unwrap_or_default(),
+                ),
+            ])
+            .send()
+            .await
+            .map_err(|_| oidc_failed())?,
+    )
+    .await?;
     let id_token = s(&token_response, "id_token").to_string();
     if id_token.is_empty() {
         return Err(oidc_failed());
     }
-    // Fetch JWKS to prove the frame reaches the provider keys, but do NOT
-    // issue a session: signature verification is deliberately not faked.
-    let _jwks: Value = client
-        .get(&jwks_uri)
-        .send()
-        .await
-        .map_err(|_| oidc_failed())?
-        .json()
+    let nonce_hash = s(&stored, "nonceHash").to_string();
+    let verified = verify_oidc_id_token(&state, &client, &jwks_uri, &id_token, &nonce_hash).await?;
+    // Account linking is by email (same rule as Google/GitHub OAuth), so a
+    // session is issued only when the provider asserts a verified email.
+    let email = match (&verified.email, verified.email_verified) {
+        (Some(email), true) => email.clone(),
+        _ => return Err(ApiError::new(
+            StatusCode::FORBIDDEN,
+            "oidc_email_not_verified",
+            "The identity provider did not assert a verified email address; no session was issued.",
+        )),
+    };
+    let issuer = state.config.oidc_issuer.clone().unwrap_or_default();
+    let profile = OAuthProfile {
+        subject: verified.subject.clone(),
+        email,
+        display_name: verified.display_name.clone(),
+    };
+    let account = upsert_oauth_account(
+        &state,
+        &format!("oidc:{}", issuer.trim_end_matches('/')),
+        &profile,
+    )
+    .await?;
+    if account.status != "active" {
+        return Err(ApiError::new(
+            StatusCode::FORBIDDEN,
+            "account_disabled",
+            "This account has been disabled.",
+        ));
+    }
+    ensure_account_defaults(&state, account.id).await?;
+    let tokens = create_session(&state, account.id, None).await?;
+    if let Some(redirect) = &state.config.oauth_success_redirect {
+        let cookies = session_cookies(&state, &tokens);
+        let mut response =
+            json_response(StatusCode::FOUND, json!({ "status": "redirect" }), &cookies);
+        if let Ok(value) = redirect.parse::<axum::http::HeaderValue>() {
+            response
+                .headers_mut()
+                .insert(axum::http::header::LOCATION, value);
+        }
+        return Ok(response);
+    }
+    let plan = plan_of(&state, account.id).await?;
+    let cookies = session_cookies(&state, &tokens);
+    Ok(json_response(
+        StatusCode::OK,
+        json!({
+            "account": account_json(&account),
+            "plan": plan,
+            "accessToken": tokens.access_token,
+            "csrfToken": tokens.csrf_token,
+            "tokenType": "Bearer",
+            "expiresIn": state.config.access_ttl_secs,
+        }),
+        &cookies,
+    ))
+}
+
+/// Verify an id_token against the provider JWKS (#61). Cached keys are tried
+/// first; on a cache miss — or a signature failure that may mean the
+/// provider rotated keys under the same `kid` — the JWKS is refetched once
+/// through the SSRF guard and verification retried. Any other failure is
+/// final and no session is issued.
+async fn verify_oidc_id_token(
+    state: &AppState,
+    client: &reqwest::Client,
+    jwks_uri: &str,
+    id_token: &str,
+    nonce_hash: &str,
+) -> ApiResult<VerifiedIdToken> {
+    let issuer = state.config.oidc_issuer.clone().unwrap_or_default();
+    let audience = state.config.oidc_client_id.clone().unwrap_or_default();
+    let expected = ExpectedClaims {
+        issuer: &issuer,
+        audience: &audience,
+        nonce_hash,
+        now_unix: now().timestamp(),
+    };
+    let invalid = |err: OidcVerifyError| {
+        tracing::warn!(error = %err, "OIDC id_token verification failed");
+        ApiError::new(
+            StatusCode::UNAUTHORIZED,
+            "oidc_token_invalid",
+            "The identity provider token could not be verified; no session was issued.",
+        )
+    };
+    let kid = token_kid(id_token).map_err(invalid)?;
+    if let Some(kid) = &kid {
+        if let Some(key) = global_jwks_cache().get(jwks_uri, kid) {
+            match verify_id_token_with_key(id_token, &key, &expected) {
+                Ok(verified) => return Ok(verified),
+                Err(OidcVerifyError::BadSignature) => {
+                    // Possible key rotation: fall through to one refetch.
+                }
+                Err(err) => return Err(invalid(err)),
+            }
+        }
+    }
+    let jwks_url = validate_outbound_url(state, jwks_uri, false)
         .await
         .map_err(|_| oidc_failed())?;
-    Err(ApiError::new(
-        StatusCode::NOT_IMPLEMENTED,
-        "oidc_signature_verification_not_implemented",
-        "OIDC discovery and code exchange succeeded, but id_token signature verification is not implemented yet; no session was issued.",
-    ))
+    let jwks = oidc_read_json(
+        client
+            .get(jwks_url)
+            .send()
+            .await
+            .map_err(|_| oidc_failed())?,
+    )
+    .await?;
+    global_jwks_cache().insert_jwks(jwks_uri, &jwks);
+    verify_id_token(id_token, &jwks, &expected).map_err(invalid)
 }
 
 async fn github_connect_frame(
@@ -3068,5 +3310,78 @@ mod tests {
         };
         let image = image_diff(&ppm([255, 0, 0]), &ppm([0, 0, 0]), None).unwrap();
         assert_eq!(image["stats"]["differentPixels"], 1);
+    }
+    fn encode_png(width: u32, height: u32, rgba: &[u8]) -> Vec<u8> {
+        let mut out = Vec::new();
+        let mut encoder = png::Encoder::new(&mut out, width, height);
+        encoder.set_color(png::ColorType::Rgba);
+        encoder.set_depth(png::BitDepth::Eight);
+        let mut writer = encoder.write_header().unwrap();
+        writer.write_image_data(rgba).unwrap();
+        writer.finish().unwrap();
+        out
+    }
+
+    #[test]
+    fn png_and_jpeg_image_diff() {
+        // PNG encoded in-test with the same crate the decoder uses.
+        let red = encode_png(2, 1, &[255, 0, 0, 255, 255, 0, 0, 255]);
+        let mixed = encode_png(2, 1, &[255, 0, 0, 255, 0, 0, 0, 255]);
+        let image = image_diff(&red, &mixed, None).unwrap();
+        assert_eq!(image["stats"]["differentPixels"], 1);
+        assert_eq!(image["stats"]["width"], 2);
+        let same = image_diff(&red, &red, None).unwrap();
+        assert_eq!(same["identical"], true);
+
+        // JPEG byte fixtures: 8x8 solid red vs solid black (quality 100,
+        // generated with Pillow; embedded because zune-jpeg has no encoder).
+        use base64::Engine;
+        let decode = |b64: &str| {
+            base64::engine::general_purpose::STANDARD
+                .decode(b64)
+                .unwrap()
+        };
+        let jpeg_red = decode("/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQH/2wBDAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQH/wAARCAAIAAgDASIAAhEBAxEB/8QAHwAAAQUBAQEBAQEAAAAAAAAAAAECAwQFBgcICQoL/8QAtRAAAgEDAwIEAwUFBAQAAAF9AQIDAAQRBRIhMUEGE1FhByJxFDKBkaEII0KxwRVS0fAkM2JyggkKFhcYGRolJicoKSo0NTY3ODk6Q0RFRkdISUpTVFVWV1hZWmNkZWZnaGlqc3R1dnd4eXqDhIWGh4iJipKTlJWWl5iZmqKjpKWmp6ipqrKztLW2t7i5usLDxMXGx8jJytLT1NXW19jZ2uHi4+Tl5ufo6erx8vP09fb3+Pn6/8QAHwEAAwEBAQEBAQEBAQAAAAAAAAECAwQFBgcICQoL/8QAtREAAgECBAQDBAcFBAQAAQJ3AAECAxEEBSExBhJBUQdhcRMiMoEIFEKRobHBCSMzUvAVYnLRChYkNOEl8RcYGRomJygpKjU2Nzg5OkNERUZHSElKU1RVVldYWVpjZGVmZ2hpanN0dXZ3eHl6goOEhYaHiImKkpOUlZaXmJmaoqOkpaanqKmqsrO0tba3uLm6wsPExcbHyMnK0tPU1dbX2Nna4uPk5ebn6Onq8vP09fb3+Pn6/9oADAMBAAIRAxEAPwD8X6KKK/ynP+/g/9k=");
+        let jpeg_black = decode("/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQH/2wBDAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQH/wAARCAAIAAgDASIAAhEBAxEB/8QAHwAAAQUBAQEBAQEAAAAAAAAAAAECAwQFBgcICQoL/8QAtRAAAgEDAwIEAwUFBAQAAAF9AQIDAAQRBRIhMUEGE1FhByJxFDKBkaEII0KxwRVS0fAkM2JyggkKFhcYGRolJicoKSo0NTY3ODk6Q0RFRkdISUpTVFVWV1hZWmNkZWZnaGlqc3R1dnd4eXqDhIWGh4iJipKTlJWWl5iZmqKjpKWmp6ipqrKztLW2t7i5usLDxMXGx8jJytLT1NXW19jZ2uHi4+Tl5ufo6erx8vP09fb3+Pn6/8QAHwEAAwEBAQEBAQEBAQAAAAAAAAECAwQFBgcICQoL/8QAtREAAgECBAQDBAcFBAQAAQJ3AAECAxEEBSExBhJBUQdhcRMiMoEIFEKRobHBCSMzUvAVYnLRChYkNOEl8RcYGRomJygpKjU2Nzg5OkNERUZHSElKU1RVVldYWVpjZGVmZ2hpanN0dXZ3eHl6goOEhYaHiImKkpOUlZaXmJmaoqOkpaanqKmqsrO0tba3uLm6wsPExcbHyMnK0tPU1dbX2Nna4uPk5ebn6Onq8vP09fb3+Pn6/9oADAMBAAIRAxEAPwD/AD/6KKKAP//Z");
+        let image = image_diff(&jpeg_red, &jpeg_black, None).unwrap();
+        assert_eq!(image["stats"]["width"], 8);
+        assert_eq!(image["stats"]["differentPixels"], 64);
+        let same = image_diff(&jpeg_red, &jpeg_red, None).unwrap();
+        assert_eq!(same["identical"], true);
+        // Cross-format: PNG red vs JPEG red of the same size is near-equal
+        // (JPEG is lossy, so only the dimensions are asserted).
+        let png_red = encode_png(8, 8, &[255, 0, 0, 255].repeat(64));
+        let cross = image_diff(&png_red, &jpeg_red, None).unwrap();
+        assert_eq!(cross["stats"]["totalPixels"], 64);
+    }
+
+    #[test]
+    fn image_decode_rejects_bomb_and_garbage() {
+        // Patch a 1x1 PNG header to claim 100000x100000 and fix the IHDR
+        // CRC so the decoder reaches our dimension check.
+        let mut bomb = encode_png(1, 1, &[0, 0, 0, 255]);
+        bomb[16..20].copy_from_slice(&100_000u32.to_be_bytes());
+        bomb[20..24].copy_from_slice(&100_000u32.to_be_bytes());
+        let crc = crc32(&bomb[12..29]);
+        bomb[29..33].copy_from_slice(&crc.to_be_bytes());
+        assert!(decode_image(&bomb).is_err());
+        assert!(decode_image(b"\x89PNG\r\n\x1a\nnot-a-png").is_err());
+        assert!(decode_image(b"\xff\xd8not-a-jpeg").is_err());
+        assert!(decode_image(b"GIF89a......").is_err());
+    }
+
+    fn crc32(data: &[u8]) -> u32 {
+        let mut crc = 0xffff_ffffu32;
+        for &byte in data {
+            crc ^= byte as u32;
+            for _ in 0..8 {
+                crc = if crc & 1 != 0 {
+                    (crc >> 1) ^ 0xedb8_8320
+                } else {
+                    crc >> 1
+                };
+            }
+        }
+        !crc
     }
 }

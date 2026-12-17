@@ -4,6 +4,7 @@
 pub mod billing;
 pub mod history;
 pub mod identity;
+pub mod oidc;
 pub mod phase4;
 pub mod platform;
 pub mod share;

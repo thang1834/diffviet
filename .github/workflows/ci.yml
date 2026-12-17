@@ -94,3 +94,50 @@ jobs:
         run: cargo clippy --all-targets -- -D warnings
       - name: Test server (in-memory + PostgreSQL service)
         run: cargo test
+
+  kiem-tra-gd5:
+    name: Kiểm tra GĐ5 (Rust core/CLI/WASM, extension)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+      - name: Cài Rust stable (rustfmt + clippy)
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+      - name: Cache cargo GĐ5
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: |
+            crates/diffviet-core
+            apps/cli
+            packages/diff-wasm
+            apps/desktop/src-tauri
+      - name: Test + clippy diffviet-core
+        run: |
+          cargo fmt --manifest-path crates/diffviet-core/Cargo.toml --check
+          cargo clippy --manifest-path crates/diffviet-core/Cargo.toml --all-targets -- -D warnings
+          cargo test --manifest-path crates/diffviet-core/Cargo.toml
+      - name: Test + clippy CLI diffviet
+        run: |
+          cargo fmt --manifest-path apps/cli/Cargo.toml --check
+          cargo clippy --manifest-path apps/cli/Cargo.toml --all-targets -- -D warnings
+          cargo test --manifest-path apps/cli/Cargo.toml
+      - name: Test diff-wasm (native) + artifact WASM có sẵn
+        run: |
+          cargo test --manifest-path packages/diff-wasm/Cargo.toml
+          test -s packages/diff-wasm/pkg/diff_wasm_bg.wasm
+      - name: Test desktop commands headless (không GUI)
+        run: cargo test --manifest-path apps/desktop/src-tauri/Cargo.toml --no-default-features
+      - name: Test extension MV3 + đóng gói zip
+        run: |
+          node --test "apps/extension/test/*.test.mjs"
+          node apps/extension/scripts/package.mjs
+      - name: Test VS Code extension logic (cần typescript từ npm ci)
+        run: |
+          npm ci --no-audit --no-fund
+          npm test --prefix apps/vscode-extension

@@ -6,20 +6,31 @@ tại trình duyệt của người dùng** (kể cả DOCX/XLSX/PDF/ảnh), kh�
 khoản để so sánh, có ignore dấu tiếng Việt, share link mã hoá phía client
 kèm hết hạn, và desktop offline ở giai đoạn sau.
 
-> **Trạng thái hiện tại (17/12/2026): GĐ0–GĐ4 đã triển khai** —
+> **Trạng thái hiện tại (17/12/2026): GĐ0–GĐ5 đã triển khai** —
 > client-side diff/định dạng, backend Rust Axum `apps/server`
 > (tài khoản, share/lịch sử mã hoá, billing mock, team/API key/API
-> diff/webhook/admin), merge 3-way, tích hợp GitHub/URL chống SSRF.
-> **Chưa deploy production.** GĐ5 vẫn là thiết kế đích.
+> diff/webhook/admin), merge 3-way, tích hợp GitHub/URL chống SSRF;
+> GĐ5: Rust core thư mục/file lớn/merge3 + CLI `diffviet`, khung
+> desktop Tauri 2, WASM `similar` (patience mặc định, jsdiff
+> fallback), AI tóm tắt opt-in tắt mặc định (mock cục bộ), extension
+> MV3, VS Code extension khung, i18n zh, PWA share target.
+> **Chưa deploy production, chưa ký/phát hành installer, chưa publish
+> extension/marketplace.**
 > Tên DiffViet và repo `thang1834/diffviet` (private) đã được Walter chốt.
 > Web Nuxt 4 + Nuxt UI v4 prerender trang công cụ SEO, diff chạy 100%
 > client-side trong Web Worker (jsdiff), PWA offline; không cần tài
 > khoản để so sánh. Phiên bản **1.0.0**.
 >
-> Giới hạn chưa kiểm chứng: SSO OIDC (61) là khung discovery/code
-> exchange, chưa verify chữ ký id_token nên không cấp phiên, SAML
-> chưa làm; API diff file (56) hỗ trợ text/csv/json/docx/xlsx/pdf
-> text-layer/ảnh PPM-PGM-RGBA, định dạng khác trả lỗi rõ ràng;
+> Giới hạn chưa kiểm chứng: SSO OIDC (61) đã verify chữ ký id_token
+> RS256 bằng JWKS + cấp phiên khi email verified (test khoá tự tạo,
+> chưa thử provider thật), SAML chưa làm; API diff file (56) hỗ trợ
+> text/csv/json/docx/xlsx/pdf text-layer/ảnh PPM-PGM-RGBA/PNG/JPEG;
+> PDF vector (32) trích primitive line/rect/path/text subset, chưa
+> curve/clipping/object stream; CodeMirror (19) mới đánh giá bundle
+> (~96,6 KiB gzip lazy), chưa tích hợp; desktop GUI Tauri chưa
+> compile được trên máy dev thiếu libgtk/webkit dev (commands
+> headless đã test), VS Code extension chưa chạy trong VS Code thật,
+> PWA share target chưa thử thiết bị thật;
 > OAuth Google/GitHub (43) là khung
 > tắt khi thiếu credential; email xác thực/đặt lại mật khẩu đi qua
 > dev outbox (email thật chưa tích hợp); billing (49/50) chỉ mock

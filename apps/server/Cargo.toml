@@ -31,6 +31,13 @@ chrono = { version = "0.4", default-features = false, features = ["clock", "serd
 tower-http = { version = "0.6", features = ["cors", "limit"] }
 flate2 = "1"
 reqwest = { version = "0.13", default-features = false, features = ["json", "rustls", "form"] }
+# OIDC id_token RS256 verification against provider JWKS (#61). Only the
+# public-key verify path is used in production; key generation is test-only.
+rsa = { version = "0.9", default-features = false, features = ["std", "getrandom"] }
+# Server-side image diff decoding (#56): PNG + JPEG without the full
+# `image` crate. Both are pure Rust and decode into caller-owned buffers.
+png = "0.18"
+zune-jpeg = "0.5"
 
 [dev-dependencies]
 tower = { version = "0.5", features = ["util"] }
