@@ -30,7 +30,7 @@ jobs:
         run: python scripts/create_issues.py --dry-run
 
   kiem-tra-web:
-    name: Typecheck, test và build web (GĐ0+GĐ1)
+    name: Typecheck, test và build web (GĐ0–GĐ2)
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -41,7 +41,7 @@ jobs:
           cache: npm
       - name: Cài dependencies (npm ci)
         run: npm ci --no-audit --no-fund
-      - name: Unit test diff-core
+      - name: Unit test diff-core + format-core
         run: npm test
       - name: Typecheck web
         run: npm run typecheck

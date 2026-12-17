@@ -126,14 +126,20 @@ nào.
 |---|---|---|---|
 | jsdiff (npm `diff`) | Diff text dòng/từ/ký tự, tạo patch | BSD-3-Clause | Chạy trong Worker; không có histogram/patience |
 | Rust `similar` (WASM/native) | Engine nâng cao, file lớn | Apache-2.0 | Chỉ khi benchmark kích hoạt, xem [ADR-0003](../adr/0003-diff-engine-worker-wasm.md) |
-| pixelmatch | So pixel ảnh | ISC | Cần cùng kích thước; tự căn chỉnh/pad trước |
-| pdf.js (`pdfjs-dist`) | Render và trích text PDF | Apache-2.0 | Worker riêng; text trích theo thứ tự vẽ, cần gom dòng |
-| PapaParse | Đọc CSV/TSV theo chunk | MIT | Tự nhận diện dấu phân cách |
-| SheetJS CE | Đọc XLSX/XLS/ODS | Apache-2.0 (bản CE) | Lấy từ CDN chính thức của SheetJS và pin phiên bản; không cài bản npm cũ; không dùng tính năng Pro |
-| jsondiffpatch | Delta JSON theo đường dẫn | MIT | Formatter HTML phải escape; trần node cho file lớn |
+| pixelmatch | So pixel ảnh | ISC | Ứng viên nghiên cứu; GĐ2 tự viết thuật toán tương đương (threshold + anti-alias) trong format-core |
+| pdf.js (`pdfjs-dist`) | Render và trích text PDF | Apache-2.0 | Ứng viên nghiên cứu; GĐ2 tự viết trích text/ToUnicode + ảnh nhúng, **chưa render vector** (#32 một phần) |
+| PapaParse | Đọc CSV/TSV theo chunk | MIT | Ứng viên nghiên cứu; GĐ2 tự viết parser RFC 4180 |
+| SheetJS CE | Đọc XLSX/XLS/ODS | Apache-2.0 (bản CE) | Ứng viên nghiên cứu; GĐ2 tự viết parser XLSX/ODS (ZIP+XML) và XLS (OLE2/BIFF8) để tránh phụ thuộc CDN/license |
+| jsondiffpatch | Delta JSON theo đường dẫn | MIT | Ứng viên nghiên cứu; GĐ2 tự viết semantic diff theo path |
 | CodeMirror 6 merge hoặc Monaco | Editor sửa trực tiếp hai phía | MIT | Chỉ chọn một, lazy-load; quyết định ở [ADR-0004](../adr/0004-editor-codemirror-vs-monaco.md) |
 
-Danh sách này là ứng viên đã nghiên cứu, không phải cam kết dùng
-tất cả; lựa chọn cuối cùng ghi vào
-[research-references](../01-product/research-references.md) kèm
-phiên bản pin khi bắt đầu code.
+**Quyết định triển khai GĐ2 (17/12/2026):** không thêm dependency
+parser nào; `packages/format-core` tự viết toàn bộ (ZIP, XML, CSV,
+YAML subset, XLSX/ODS/XLS, DOCX/PPTX, PDF text/ảnh nhúng, pixel diff,
+EXIF, hash, báo cáo) để giữ bundle nhẹ (tổng JS gzip gồm lazy chunk
+205 KB / trần 250 KB), tránh rủi ro CDN/license và kiểm chứng được
+bằng unit test + fixture. Giới hạn đã biết: PDF chưa render trang
+vector (chỉ slider ảnh raster nhúng), YAML anchor/alias bị từ chối
+rõ ràng, ô ngày Excel hiện số serial, PDF mã hoá bị từ chối.
+Danh sách ứng viên phía trên giữ làm tham chiếu nếu sau này cần
+nâng cấp (ví dụ pdf.js cho render vector).

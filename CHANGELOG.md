@@ -11,6 +11,21 @@ dụng nên các mục dưới đây ghi thay đổi tài liệu và quyết đ�
 
 ### Added
 
+- GĐ2 (tính năng 27–40, trừ phần render vector của 32): package
+  `packages/format-core` parser tự viết không dependency ngoài —
+  JSON/YAML/XML semantic diff theo path, CSV/TSV theo hàng/ô + khoá
+  hàng, Excel XLSX/XLS/ODS theo sheet/ô, PDF diff text theo trang +
+  slider ảnh raster nhúng, DOCX theo đoạn/bảng/định dạng cơ bản, PPTX
+  theo slide, ảnh pixel slider/fade/blink/overlay + % lệch + cụm vùng
+  lệch + EXIF + xuất PNG, thư mục/ZIP cây file + hash SHA-256, nhận
+  diện mã hoá UTF-8/UTF-16/Windows-1258 + CRLF/LF, file lớn theo tầng,
+  xuất báo cáo HTML/PDF tự chứa. UI FormatTool kéo-thả tự nhận diện
+  định dạng, parser nặng chạy Web Worker và lazy-load theo định dạng;
+  thêm trang SEO yaml/xml/excel/pdf/word/powerpoint/image/folder
+  (72 route prerender). Corpus bổ sung ảnh/PDF (đóng #8). Chưa làm:
+  render trang PDF vector (#32 một phần), CodeMirror merge (#19, giữ
+  ngân sách bundle), YAML anchor/alias.
+
 - GĐ0+GĐ1 (tính năng 1–26): web Nuxt 4 + Nuxt UI v4 prerender trang công
   cụ SEO (text/code/json/csv/log/markdown, vi/en), design system + dark
   mode, PWA offline, diff core TypeScript (jsdiff trong Web Worker có

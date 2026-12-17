@@ -6,7 +6,8 @@ tại trình duyệt của người dùng** (kể cả DOCX/XLSX/PDF/ảnh), kh�
 khoản để so sánh, có ignore dấu tiếng Việt, share link mã hoá phía client
 kèm hết hạn, và desktop offline ở giai đoạn sau.
 
-> **Trạng thái hiện tại (17/12/2026): GĐ0+GĐ1 — MVP diff text/code.**
+> **Trạng thái hiện tại (17/12/2026): GĐ0+GĐ1+GĐ2 — diff text/code và
+> đa định dạng client-side.**
 > Tên DiffViet và repo `thang1834/diffviet` (private) đã được Walter chốt.
 > Web Nuxt 4 + Nuxt UI v4 prerender trang công cụ SEO, diff chạy 100%
 > client-side trong Web Worker (jsdiff), PWA offline, không tài khoản,
@@ -22,12 +23,13 @@ kèm hết hạn, và desktop offline ở giai đoạn sau.
 ## Chạy thử (dev/build/test)
 
 Yêu cầu Node >= 22. Monorepo npm workspaces: `apps/web` (Nuxt 4) +
-`packages/diff-core` (lõi diff TypeScript dùng chung).
+`packages/diff-core` (lõi diff text) + `packages/format-core` (parser
+định dạng GĐ2, không dependency ngoài).
 
 ```bash
 npm install
 npm run dev        # http://localhost:3000
-npm test           # unit test diff-core
+npm test           # unit test diff-core + format-core
 npm run typecheck
 npm run build      # prerender trang công cụ + PWA
 npm run preview
@@ -78,7 +80,7 @@ thanh toán). Xem [api-specification.md](docs/03-backend-data/api-specification.
 | Web | Nuxt 4 + Nuxt UI v4, prerender trang công cụ SEO, PWA offline | Editor là client island; trang đích nhẹ, tải nhanh |
 | Diff core | jsdiff (BSD-3-Clause) trong Web Worker trước | Rust `similar` (Apache-2.0) biên dịch WASM chỉ khi benchmark chứng minh cần |
 | Editor | CodeMirror 6 merge (đề xuất, ADR-0004) vs Monaco | Chọn theo bundle/mobile/merge view, nạp lười |
-| Parse file | pixelmatch, pdf.js, PapaParse, SheetJS CE (CDN chính thức), jsondiffpatch | Tất cả client-side, license permissive — xem [research-references.md](docs/01-product/research-references.md) |
+| Parse file | Parser tự viết trong `packages/format-core` (ZIP/XML/CSV/YAML/pixel/PDF-text/Office), không dependency ngoài | Quyết định GĐ2: tránh rủi ro license/CDN của SheetJS và bundle nặng của pdf.js/Monaco; giới hạn đã biết: PDF chỉ so ảnh raster nhúng (chưa render vector), YAML chưa hỗ trợ anchor/alias, ô ngày Excel hiện số serial — xem [import-export-formats.md](docs/03-backend-data/import-export-formats.md) |
 | Backend | Rust Axum + sqlx + PostgreSQL, modular monolith — **chỉ từ GĐ3** | Tài khoản/share/billing; không đa tenant từ đầu |
 | Desktop | Tauri 2 ở GĐ5, dùng chung web + diff core | Offline, file lớn, thư mục đệ quy |
 
@@ -105,7 +107,7 @@ workflow `tao-issue.yml` sau khi repo được tạo và Walter đồng ý.
 Danh sách đầy đủ trong [brd.md](docs/01-product/brd.md) và
 [risk-register.md](docs/06-operations-customers/risk-register.md). Đã chốt:
 tên DiffViet, repo `thang1834/diffviet` private, triển khai theo giai đoạn
-GĐ0–GĐ5. Còn mở: kiểm tra trademark/domain trước khi công khai + **license**
+GĐ0–GĐ5, tiến hành các giai đoạn luôn (17/12/2026). Còn mở: kiểm tra trademark/domain trước khi công khai + **license**
 (chưa tạo file LICENSE vì chưa chốt); thị trường/ngôn ngữ ưu tiên và thanh
 toán (Stripe/Paddle vs VietQR); giá và giới hạn gói; thời hạn hết hạn share
 mặc định; thời điểm desktop Tauri; tên miền và hạ tầng deploy production.
