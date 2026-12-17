@@ -41,6 +41,7 @@ const currentHunk = ref(0)
 const expandedFolds = ref<Set<number>>(new Set())
 const renderLimit = ref(1500)
 const history = ref<HistoryEntry[]>([])
+const showShareCreate = ref(false)
 const showHistory = ref(false)
 const showShortcuts = ref(false)
 const dragSide = ref<'left' | 'right' | null>(null)
@@ -540,7 +541,15 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
         <UButton size="sm" variant="soft" @click="exportHtml">{{ t('downloadHtml') }}</UButton>
         <UButton size="sm" variant="soft" @click="download('diffviet-merged.txt', mergedText)">{{ t('downloadText') }}</UButton>
         <UButton size="sm" @click="shareLink">{{ t('share') }}</UButton>
+        <UButton size="sm" variant="soft" @click="showShareCreate = !showShareCreate">{{ t('shareLink') }}</UButton>
       </div>
+      <LazyShareCreateForm
+        v-if="showShareCreate"
+        :initial-left="left"
+        :initial-right="right"
+        :initial-left-name="leftName"
+        :initial-right-name="rightName"
+      />
 
       <details v-if="result.stats.hunks" class="rounded-lg border border-neutral-200 p-3 dark:border-neutral-800">
         <summary class="cursor-pointer font-medium">{{ t('mergedResult') }}</summary>

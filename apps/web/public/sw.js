@@ -2,7 +2,7 @@
 // Strategy: navigations network-first with cache fallback; static assets
 // cache-first with background refresh. User diff content is never fetched
 // over the network, so nothing private can enter this cache.
-const CACHE = 'diffviet-shell-v1'
+const CACHE = 'diffviet-shell-v2'
 const SHELL = ['/', '/manifest.webmanifest', '/icons/icon.svg', '/icons/icon-192.png', '/icons/icon-512.png']
 
 self.addEventListener('install', (event) => {
@@ -19,8 +19,14 @@ self.addEventListener('activate', (event) => {
 
 self.addEventListener('fetch', (event) => {
   const { request } = event
-  if (request.method !== 'GET' || new URL(request.url).origin !== self.location.origin) return
+  const url = new URL(request.url)
+  if (request.method !== 'GET' || url.origin !== self.location.origin) return
+  // Phase 3: never cache API responses (profile/shares/history blobs) and
+  // never cache account/share navigations.
+  if (url.pathname.startsWith('/api/')) return
+  const privatePage = /^\/(en\/)?(account|s\/|share\/)/.test(url.pathname)
   if (request.mode === 'navigate') {
+    if (privatePage) return
     event.respondWith(
       fetch(request)
         .then((response) => {

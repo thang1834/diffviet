@@ -72,6 +72,8 @@ export const messages = {
     privacy: 'Riêng tư',
     terms: 'Điều khoản',
     home: 'Trang chủ',
+    account: 'Tài khoản',
+    shareLink: 'Tạo link chia sẻ (mã hoá)',
   },
   en: {
     tagline: 'Multi-format diff — processed 100% in your browser',
@@ -142,6 +144,8 @@ export const messages = {
     privacy: 'Privacy',
     terms: 'Terms',
     home: 'Home',
+    account: 'Account',
+    shareLink: 'Create share link (encrypted)',
   },
 } as const
 

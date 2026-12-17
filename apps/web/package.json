@@ -18,6 +18,7 @@
     "generate": "nuxt generate",
     "postinstall": "nuxt prepare",
     "preview": "nuxt preview",
+    "test:crypto": "node --experimental-strip-types --test tests/crypto-share.test.ts",
     "typecheck": "nuxt typecheck"
   },
   "type": "module",
