@@ -7,8 +7,8 @@ useSeoMeta({
     ? 'DiffViet — So sánh diff 100% tại trình duyệt'
     : 'DiffViet — Diff 100% in your browser',
   description: () => locale.value === 'vi'
-    ? 'So sánh text, code, JSON, CSV ngay trong trình duyệt. Không tài khoản, nội dung không rời khỏi máy, bỏ qua dấu tiếng Việt.'
-    : 'Compare text, code, JSON and CSV right in your browser. No account, content never leaves your device.',
+    ? 'So sánh text, code, JSON, Excel, PDF, Word, ảnh, thư mục ngay trong trình duyệt. Không tài khoản, nội dung không rời khỏi máy.'
+    : 'Compare text, code, JSON, Excel, PDF, Word, images and folders right in your browser. No account, content never leaves your device.',
 })
 useHead({ htmlAttrs: { lang: locale.value } })
 </script>
@@ -27,6 +27,18 @@ useHead({ htmlAttrs: { lang: locale.value } })
     </section>
 
     <DiffTool />
+
+    <section class="space-y-4">
+      <h2 class="text-2xl font-semibold">
+        {{ locale === 'vi' ? 'So sánh theo định dạng: JSON, Excel, PDF, Word, ảnh, thư mục' : 'Compare by format: JSON, Excel, PDF, Word, images, folders' }}
+      </h2>
+      <p class="max-w-3xl text-neutral-600 dark:text-neutral-300">
+        {{ locale === 'vi'
+          ? 'Kéo-thả file vào đây, DiffViet tự nhận diện định dạng và mở đúng chế độ so sánh. Mọi parser chạy trên máy của bạn, file nặng được xử lý trong Web Worker.'
+          : 'Drop a file here and DiffViet detects the format and opens the right comparison mode. Every parser runs on your device; heavy files use a Web Worker.' }}
+      </p>
+      <FormatTool />
+    </section>
 
     <section>
       <h2 class="text-2xl font-semibold">{{ t('tools') }}</h2>

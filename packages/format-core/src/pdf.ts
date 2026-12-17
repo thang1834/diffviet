@@ -142,7 +142,7 @@ function decodeLiteral(raw: string): number[] {
       else if (next === 't') codes.push(9)
       else if (next >= '0' && next <= '7') {
         let octal = next
-        while (octal.length < 3 && raw[i + 1] >= '0' && raw[i + 1] <= '7') octal += raw[++i]
+        while (octal.length < 3 && (raw[i + 1] ?? '') >= '0' && (raw[i + 1] ?? '') <= '7') octal += raw[++i]
         codes.push(parseInt(octal, 8))
       } else codes.push(next.charCodeAt(0))
     } else codes.push(char.charCodeAt(0) & 0xff)

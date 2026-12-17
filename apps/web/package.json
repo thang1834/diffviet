@@ -1,1 +1,25 @@
-{"dependencies":{"@diffviet/diff-core":"*","@nuxt/ui":"^4.13.3","nuxt":"^4.7.1","vue":"^3.5.47"},"devDependencies":{"typescript":"^5.9.0","vue-tsc":"^3.0.0"},"name":"@diffviet/web","private":true,"scripts":{"build":"nuxt build","dev":"nuxt dev","generate":"nuxt generate","postinstall":"nuxt prepare","preview":"nuxt preview","typecheck":"nuxt typecheck"},"type":"module","version":"1.0.0"}
+{
+  "dependencies": {
+    "@diffviet/diff-core": "*",
+    "@nuxt/ui": "^4.13.3",
+    "nuxt": "^4.7.1",
+    "vue": "^3.5.47",
+    "@diffviet/format-core": "*"
+  },
+  "devDependencies": {
+    "typescript": "^5.9.0",
+    "vue-tsc": "^3.0.0"
+  },
+  "name": "@diffviet/web",
+  "private": true,
+  "scripts": {
+    "build": "nuxt build",
+    "dev": "nuxt dev",
+    "generate": "nuxt generate",
+    "postinstall": "nuxt prepare",
+    "preview": "nuxt preview",
+    "typecheck": "nuxt typecheck"
+  },
+  "type": "module",
+  "version": "1.0.0"
+}

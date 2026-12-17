@@ -1,0 +1,760 @@
+<script setup lang="ts">
+// Phase 2 format tool: structured data, spreadsheets, documents,
+// images and folders — all parsed and compared on this device.
+// Heavy parsers are lazy-loaded per format and run in a worker.
+type Mode = 'structured' | 'table' | 'document' | 'image' | 'archive'
+type Side = 'left' | 'right'
+
+const props = withDefaults(defineProps<{ initialMode?: Mode, initialKind?: string }>(), {
+  initialMode: 'structured',
+  initialKind: 'json',
+})
+
+const { locale } = useLocale()
+const vi = computed(() => locale.value === 'vi')
+
+interface SideState {
+  name: string
+  bytes: Uint8Array | null
+  text: string
+  kind: string
+  label: string
+  encoding: string
+  lineEndings: string
+  folderFiles: { path: string, bytes: Uint8Array }[]
+}
+
+const emptySide = (): SideState => ({
+  name: '', bytes: null, text: '', kind: '', label: '', encoding: '', lineEndings: '', folderFiles: [],
+})
+
+const mode = ref<Mode>(props.initialMode)
+const structuredKind = ref(props.initialKind === 'yaml' || props.initialKind === 'xml' ? props.initialKind : 'json')
+const sides = reactive<Record<Side, SideState>>({ left: emptySide(), right: emptySide() })
+const errorMessage = ref('')
+const notice = ref('')
+const running = ref(false)
+const dragSide = ref<Side | null>(null)
+const resultHtml = ref('')
+const reportData = ref<any>(null)
+const summary = ref('')
+
+// Table options/results
+const keyColumn = ref<string>('')
+const tableHeaders = ref<string[]>([])
+const sheetNames = ref<string[]>([])
+const activeSheet = ref('')
+const workbookCache = ref<{ left: any[], right: any[] } | null>(null)
+
+// Image options/results
+const imageMode = ref<'slider' | 'fade' | 'blink' | 'overlay'>('slider')
+const sliderPos = ref(50)
+const fadePos = ref(50)
+const blinkOn = ref(true)
+const threshold = ref(10)
+const alignCenter = ref(false)
+const imageStats = ref('')
+const imageClusters = ref<any[]>([])
+const exifChanges = ref<any[]>([])
+const leftImageUrl = ref('')
+const rightImageUrl = ref('')
+const overlayUrl = ref('')
+let blinkTimer: ReturnType<typeof setInterval> | null = null
+watch(imageMode, (value) => {
+  if (blinkTimer) clearInterval(blinkTimer)
+  if (value === 'blink') blinkTimer = setInterval(() => { blinkOn.value = !blinkOn.value }, 700)
+})
+onBeforeUnmount(() => { if (blinkTimer) clearInterval(blinkTimer) })
+
+// PDF page-image compare
+const pdfImageInfo = ref('')
+const pdfLeftUrl = ref('')
+const pdfRightUrl = ref('')
+const pdfSlider = ref(50)
+
+const MODES: { id: Mode, vi: string, en: string }[] = [
+  { id: 'structured', vi: 'JSON / YAML / XML', en: 'JSON / YAML / XML' },
+  { id: 'table', vi: 'CSV / Excel / ODS', en: 'CSV / Excel / ODS' },
+  { id: 'document', vi: 'PDF / Word / PowerPoint', en: 'PDF / Word / PowerPoint' },
+  { id: 'image', vi: 'Ảnh', en: 'Images' },
+  { id: 'archive', vi: 'Thư mục / ZIP', en: 'Folder / ZIP' },
+]
+
+const ACCEPT: Record<Mode, string> = {
+  structured: '.json,.yaml,.yml,.xml,.txt',
+  table: '.csv,.tsv,.xlsx,.xlsm,.xls,.ods',
+  document: '.pdf,.docx,.pptx',
+  image: 'image/*',
+  archive: '.zip',
+}
+
+function esc(text: unknown): string {
+  return String(text ?? '')
+    .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;').replace(/'/g, '&#39;')
+}
+
+function modeForKind(kind: string): Mode | null {
+  if (kind === 'json' || kind === 'yaml' || kind === 'xml') return 'structured'
+  if (kind === 'csv' || kind === 'spreadsheet') return 'table'
+  if (kind === 'pdf' || kind === 'docx' || kind === 'pptx') return 'document'
+  if (kind === 'image') return 'image'
+  if (kind === 'archive') return 'archive'
+  return null
+}
+
+async function loadFile(file: File, side: Side) {
+  errorMessage.value = ''
+  const bytes = new Uint8Array(await file.arrayBuffer())
+  const detect = await import('@diffviet/format-core/detect')
+  const detected = detect.detectFormat(file.name, bytes)
+  const encoding = await import('@diffviet/format-core/encoding')
+  const assessment = encoding.assessBinarySize(bytes.length, detected.kind === 'spreadsheet' ? 'spreadsheet' : detected.kind)
+  if (assessment.tier === 'reject') {
+    errorMessage.value = vi.value ? assessment.messageVi : assessment.messageEn
+    return
+  }
+  const state = sides[side]
+  state.name = file.name
+  state.bytes = bytes
+  state.kind = detected.kind
+  state.label = detected.label
+  state.folderFiles = []
+  if (['json', 'yaml', 'xml', 'csv', 'text'].includes(detected.kind)) {
+    const decoded = encoding.decodeText(bytes)
+    state.text = decoded.text
+    state.encoding = decoded.encoding + (decoded.bom ? ' (BOM)' : '')
+    state.lineEndings = decoded.lineEndings.dominant
+    if (decoded.binarySuspect) {
+      errorMessage.value = vi.value ? 'File có vẻ là nhị phân, không đọc dạng text được.' : 'This file looks binary.'
+    }
+  } else {
+    state.text = ''
+    state.encoding = ''
+    state.lineEndings = ''
+  }
+  const targetMode = modeForKind(detected.kind)
+  if (targetMode) {
+    mode.value = targetMode
+    if (targetMode === 'structured') structuredKind.value = detected.kind
+  }
+  if (assessment.messageVi) notice.value = vi.value ? assessment.messageVi : assessment.messageEn
+}
+
+async function loadFolder(files: FileList, side: Side) {
+  const loaded: { path: string, bytes: Uint8Array }[] = []
+  for (const file of [...files].slice(0, 2000)) {
+    const path = (file as any).webkitRelativePath || file.name
+    // Strip the shared root folder name so both sides align.
+    loaded.push({ path: path.split('/').slice(1).join('/') || file.name, bytes: new Uint8Array(await file.arrayBuffer()) })
+  }
+  sides[side].folderFiles = loaded
+  sides[side].name = `${loaded.length} file`
+  sides[side].kind = 'archive'
+  sides[side].label = vi.value ? 'Thư mục' : 'Folder'
+  sides[side].bytes = null
+  mode.value = 'archive'
+}
+
+function onDrop(event: DragEvent, side: Side) {
+  event.preventDefault()
+  dragSide.value = null
+  const file = event.dataTransfer?.files?.[0]
+  if (file) loadFile(file, side)
+}
+
+function onPick(event: Event, side: Side) {
+  const input = event.target as HTMLInputElement
+  const file = input.files?.[0]
+  if (file) loadFile(file, side)
+  input.value = ''
+}
+
+function onPickFolder(event: Event, side: Side) {
+  const input = event.target as HTMLInputElement
+  if (input.files?.length) loadFolder(input.files, side)
+  input.value = ''
+}
+
+// --- format worker -------------------------------------------------------
+let formatWorker: Worker | null = null
+let workerSeq = 0
+const workerPending = new Map<number, { resolve: (v: any) => void, reject: (e: Error) => void }>()
+
+function runInWorker(action: string, bytes: Uint8Array, extension = ''): Promise<any> {
+  try {
+    if (!formatWorker) {
+      formatWorker = new Worker(new URL('../workers/format.worker.ts', import.meta.url), { type: 'module' })
+      formatWorker.onmessage = (event: MessageEvent) => {
+        const { id, type, result, message } = event.data
+        const pending = workerPending.get(id)
+        if (!pending) return
+        workerPending.delete(id)
+        if (type === 'result') pending.resolve(result)
+        else pending.reject(new Error(message ?? 'Worker failed'))
+      }
+      formatWorker.onerror = () => {
+        for (const pending of workerPending.values()) pending.reject(new Error('Format worker failed'))
+        workerPending.clear()
+        formatWorker = null
+      }
+    }
+    const id = ++workerSeq
+    const copy = bytes.slice()
+    return new Promise((resolve, reject) => {
+      workerPending.set(id, { resolve, reject })
+      formatWorker!.postMessage({ id, action, bytes: copy.buffer, extension }, [copy.buffer])
+    })
+  } catch {
+    return Promise.reject(new Error('worker-unavailable'))
+  }
+}
+
+async function parseViaWorkerOrMain(action: string, bytes: Uint8Array, extension = ''): Promise<any> {
+  try {
+    return await runInWorker(action, bytes, extension)
+  } catch (error) {
+    if (error instanceof Error && error.message !== 'worker-unavailable' && error.message !== 'Format worker failed') throw error
+    if (action === 'workbook') return (await import('@diffviet/format-core/office')).parseWorkbook(bytes, extension)
+    if (action === 'pdf') return (await import('@diffviet/format-core/pdf')).parsePdf(bytes)
+    if (action === 'docx') return (await import('@diffviet/format-core/office')).parseDocx(bytes)
+    if (action === 'pptx') return (await import('@diffviet/format-core/office')).parsePptx(bytes)
+    return (await import('@diffviet/format-core/archive')).entriesFromZip(bytes)
+  }
+}
+
+function sideExtension(side: Side): string {
+  const name = sides[side].name
+  const at = name.lastIndexOf('.')
+  return at < 0 ? '' : name.slice(at + 1).toLowerCase()
+}
+
+function setReport(title: string, summaryText: string, sections: any[]) {
+  summary.value = summaryText
+  reportData.value = {
+    title,
+    leftName: sides.left.name || (vi.value ? 'Bản gốc' : 'Original'),
+    rightName: sides.right.name || (vi.value ? 'Bản mới' : 'Modified'),
+    summary: summaryText,
+    sections,
+  }
+}
+
+const changeClass = (type: string) => type === 'added' ? 'diff-row-add' : type === 'removed' ? 'diff-row-remove' : 'diff-row-change-right'
+const changeSign = (type: string) => type === 'added' ? '+' : type === 'removed' ? '−' : '~'
+
+async function compareStructured() {
+  const structured = await import('@diffviet/format-core/structured')
+  const result = structured.diffStructuredText(
+    structuredKind.value as 'json' | 'yaml' | 'xml', sides.left.text, sides.right.text,
+  )
+  const summaryText = `+${result.stats.added} / −${result.stats.removed} / ~${result.stats.changed}`
+  const rows = result.changes.map(change => `
+    <tr class="${changeClass(change.type)}"><td>${changeSign(change.type)}</td>
+    <td class="font-mono">${esc(change.path)}</td>
+    <td class="font-mono">${esc(change.left === undefined ? '' : JSON.stringify(change.left))}</td>
+    <td class="font-mono">${esc(change.right === undefined ? '' : JSON.stringify(change.right))}</td></tr>`).join('')
+  resultHtml.value = result.changes.length
+    ? `<table class="w-full text-sm"><thead><tr><th></th><th class="text-left">Path</th><th class="text-left">${vi.value ? 'Bản gốc' : 'Original'}</th><th class="text-left">${vi.value ? 'Bản mới' : 'Modified'}</th></tr></thead><tbody>${rows}</tbody></table>
+       <details class="mt-3"><summary class="cursor-pointer text-sm font-medium">${vi.value ? 'Bản chuẩn hoá (sắp xếp key)' : 'Canonical form (sorted keys)'}</summary>
+       <div class="grid gap-3 lg:grid-cols-2 mt-2"><pre class="overflow-auto rounded border p-3 text-xs">${esc(result.leftCanonical)}</pre><pre class="overflow-auto rounded border p-3 text-xs">${esc(result.rightCanonical)}</pre></div></details>`
+    : `<p class="rounded-md bg-green-50 p-3 text-green-900 dark:bg-green-950 dark:text-green-100">${vi.value ? 'Không có khác biệt cấu trúc (thứ tự key không tính).' : 'No structural differences (key order ignored).'}</p>`
+  setReport(`DiffViet ${structuredKind.value.toUpperCase()}`, summaryText, [{
+    heading: structuredKind.value.toUpperCase(),
+    lines: result.changes.map(c => ({
+      type: c.type,
+      text: `${c.path}: ${c.left === undefined ? '' : JSON.stringify(c.left)} → ${c.right === undefined ? '' : JSON.stringify(c.right)}`,
+    })),
+  }])
+}
+
+async function loadWorkbookSide(side: Side): Promise<any[]> {
+  const state = sides[side]
+  if (state.kind === 'csv' || sideExtension(side) === 'csv' || sideExtension(side) === 'tsv') {
+    const table = await import('@diffviet/format-core/table')
+    return [{ name: state.name || 'CSV', table: table.parseCsv(state.text) }]
+  }
+  if (!state.bytes) throw new Error(vi.value ? 'Hãy mở file bảng tính cho cả hai phía.' : 'Open a spreadsheet on both sides.')
+  return parseViaWorkerOrMain('workbook', state.bytes, sideExtension(side))
+}
+
+async function compareTable() {
+  const table = await import('@diffviet/format-core/table')
+  if (!workbookCache.value) {
+    workbookCache.value = { left: await loadWorkbookSide('left'), right: await loadWorkbookSide('right') }
+  }
+  const diff = table.diffWorkbook(workbookCache.value.left, workbookCache.value.right, keyColumn.value || null)
+  sheetNames.value = diff.sheets.map(s => s.name)
+  if (!activeSheet.value || !sheetNames.value.includes(activeSheet.value)) activeSheet.value = sheetNames.value[0] ?? ''
+  const firstCompared = diff.sheets.find(s => s.diff)
+  tableHeaders.value = firstCompared?.diff?.headers ?? []
+  const summaryText = `+${diff.stats.added} / −${diff.stats.removed} / ~${diff.stats.changed} ${vi.value ? 'hàng' : 'rows'}`
+  const sections: any[] = []
+  let html = ''
+  for (const sheet of diff.sheets) {
+    if (sheet.status !== 'compared' || !sheet.diff) {
+      html += `<h3 class="mt-4 font-semibold">${esc(sheet.name)} — ${sheet.status === 'added' ? (vi.value ? 'sheet mới' : 'new sheet') : (vi.value ? 'sheet bị xoá' : 'removed sheet')}</h3>`
+      sections.push({ heading: sheet.name, lines: [{ type: sheet.status === 'added' ? 'added' : 'removed', text: sheet.status }] })
+      continue
+    }
+    const rows = sheet.diff.changes.map(change => {
+      const cells = change.type === 'changed'
+        ? change.cells.map(c => `${c.column}: ${c.left} → ${c.right}`).join(' · ')
+        : (change.right ?? change.left ?? []).join(' | ')
+      return `<tr class="${changeClass(change.type)}"><td>${changeSign(change.type)}</td><td class="font-mono">${esc(change.key)}</td><td>${esc(cells)}</td></tr>`
+    }).join('')
+    html += `<h3 class="mt-4 font-semibold">${esc(sheet.name)} <span class="text-sm font-normal">(+${sheet.diff.stats.added} / −${sheet.diff.stats.removed} / ~${sheet.diff.stats.changed})</span></h3>`
+      + (rows
+        ? `<table class="w-full text-sm"><tbody>${rows}</tbody></table>`
+        : `<p class="text-sm">${vi.value ? 'Không có hàng khác biệt.' : 'No row differences.'}</p>`)
+    sections.push({
+      heading: sheet.name,
+      lines: sheet.diff.changes.map(c => ({
+        type: c.type,
+        text: `${c.key}: ${c.type === 'changed' ? c.cells.map(cell => `${cell.column}: ${cell.left} → ${cell.right}`).join(' · ') : (c.right ?? c.left ?? []).join(' | ')}`,
+      })),
+    })
+  }
+  resultHtml.value = html
+  setReport('DiffViet CSV/Excel', summaryText, sections)
+}
+
+async function documentLines(side: Side): Promise<{ label: string, lines: string[] }[]> {
+  const state = sides[side]
+  if (!state.bytes) throw new Error(vi.value ? 'Hãy mở file tài liệu cho cả hai phía.' : 'Open a document on both sides.')
+  if (state.kind === 'pdf') {
+    const parsed = await parseViaWorkerOrMain('pdf', state.bytes)
+    return parsed.pages.map((page: any) => ({ label: `${vi.value ? 'Trang' : 'Page'} ${page.index}`, lines: page.lines }))
+  }
+  if (state.kind === 'docx') {
+    const parsed = await parseViaWorkerOrMain('docx', state.bytes)
+    return [{ label: 'DOCX', lines: parsed.lines }]
+  }
+  if (state.kind === 'pptx') {
+    const parsed = await parseViaWorkerOrMain('pptx', state.bytes)
+    return parsed.slides.map((slide: any) => ({ label: `Slide ${slide.index}`, lines: slide.lines }))
+  }
+  throw new Error(vi.value ? 'Định dạng tài liệu chưa hỗ trợ (chỉ PDF/DOCX/PPTX).' : 'Unsupported document format.')
+}
+
+async function compareDocument() {
+  const [leftSections, rightSections] = [await documentLines('left'), await documentLines('right')]
+  const core = await import('@diffviet/diff-core')
+  const count = Math.max(leftSections.length, rightSections.length)
+  let added = 0
+  let removed = 0
+  let changed = 0
+  let html = ''
+  const reportSections: any[] = []
+  for (let i = 0; i < count; i++) {
+    const left = leftSections[i]
+    const right = rightSections[i]
+    const label = right?.label ?? left?.label ?? `${i + 1}`
+    const result = core.computeDiff((left?.lines ?? []).join('\n'), (right?.lines ?? []).join('\n'), { granularity: 'word' })
+    added += result.stats.added
+    removed += result.stats.removed
+    changed += result.stats.changed
+    const rows = result.rows.filter(row => row.type !== 'equal').map(row => `
+      <tr class="${row.type === 'add' ? 'diff-row-add' : row.type === 'remove' ? 'diff-row-remove' : 'diff-row-change-right'}">
+      <td>${row.type === 'add' ? '+' : row.type === 'remove' ? '−' : '~'}</td>
+      <td>${esc(row.leftText ?? '')}</td><td>${esc(row.rightText ?? '')}</td></tr>`).join('')
+    html += `<h3 class="mt-4 font-semibold">${esc(label)}</h3>`
+      + (rows ? `<table class="w-full text-sm"><tbody>${rows}</tbody></table>`
+        : `<p class="text-sm">${vi.value ? 'Không khác biệt text.' : 'No text differences.'}</p>`)
+    reportSections.push({
+      heading: label,
+      lines: result.rows.filter(r => r.type !== 'equal').map(r => ({
+        type: r.type === 'add' ? 'added' : r.type === 'remove' ? 'removed' : 'changed',
+        text: `${r.leftText ?? ''} → ${r.rightText ?? ''}`,
+      })),
+    })
+  }
+  resultHtml.value = html
+  setReport('DiffViet PDF/Word/PowerPoint', `+${added} / −${removed} / ~${changed} ${vi.value ? 'dòng' : 'lines'}`, reportSections)
+  await comparePdfImages()
+}
+
+async function comparePdfImages() {
+  pdfImageInfo.value = ''
+  pdfLeftUrl.value = ''
+  pdfRightUrl.value = ''
+  if (sides.left.kind !== 'pdf' || sides.right.kind !== 'pdf' || !sides.left.bytes || !sides.right.bytes) return
+  const pdf = await import('@diffviet/format-core/pdf')
+  const [left, right] = [
+    await parseViaWorkerOrMain('pdf', sides.left.bytes),
+    await parseViaWorkerOrMain('pdf', sides.right.bytes),
+  ]
+  const normalize = (parsed: any) => parsed.images.map((image: any) => ({
+    ...image,
+    data: image.data instanceof Uint8Array ? image.data : new Uint8Array(image.data),
+  }))
+  const leftImages = normalize(left)
+  const rightImages = normalize(right)
+  const toUrl = (image: any): string => {
+    if (image.filter === 'DCTDecode') {
+      return URL.createObjectURL(new Blob([image.data], { type: 'image/jpeg' }))
+    }
+    const rgba = pdf.embeddedImageToRgba(image)
+    if (!rgba) return ''
+    const canvas = document.createElement('canvas')
+    canvas.width = rgba.width
+    canvas.height = rgba.height
+    canvas.getContext('2d')!.putImageData(new ImageData(new Uint8ClampedArray(rgba.data), rgba.width, rgba.height), 0, 0)
+    return canvas.toDataURL('image/png')
+  }
+  if (leftImages.length && rightImages.length) {
+    pdfLeftUrl.value = toUrl(leftImages[0])
+    pdfRightUrl.value = toUrl(rightImages[0])
+    pdfImageInfo.value = vi.value
+      ? `Ảnh nhúng trong PDF: trái ${leftImages.length}, phải ${rightImages.length}. Slider so ảnh nhúng trang đầu có ảnh; PDF vector thuần không có ảnh nhúng thì dùng diff text phía trên.`
+      : `Embedded PDF images: left ${leftImages.length}, right ${rightImages.length}. The slider compares the first embedded image; pure-vector PDFs use the text diff above.`
+  } else {
+    pdfImageInfo.value = vi.value
+      ? 'PDF không có ảnh raster nhúng để so slider (PDF vector/text) — kết quả diff text phía trên là phần so sánh chính.'
+      : 'No embedded raster images for the slider (vector/text PDF) — the text diff above is the comparison.'
+  }
+}
+
+async function decodeImage(bytes: Uint8Array): Promise<{ width: number, height: number, data: Uint8ClampedArray }> {
+  const bitmap = await createImageBitmap(new Blob([bytes as BlobPart]))
+  const canvas = document.createElement('canvas')
+  canvas.width = bitmap.width
+  canvas.height = bitmap.height
+  const context = canvas.getContext('2d')!
+  context.drawImage(bitmap, 0, 0)
+  const imageData = context.getImageData(0, 0, bitmap.width, bitmap.height)
+  return { width: bitmap.width, height: bitmap.height, data: imageData.data }
+}
+
+function alignImage(image: { width: number, height: number, data: Uint8ClampedArray }, width: number, height: number) {
+  if (!alignCenter.value) return image
+  const data = new Uint8ClampedArray(width * height * 4)
+  const offsetX = Math.floor((width - image.width) / 2)
+  const offsetY = Math.floor((height - image.height) / 2)
+  for (let y = 0; y < image.height; y++) {
+    data.set(
+      image.data.subarray(y * image.width * 4, (y + 1) * image.width * 4),
+      ((y + offsetY) * width + offsetX) * 4,
+    )
+  }
+  return { width, height, data }
+}
+
+async function compareImage() {
+  if (!sides.left.bytes || !sides.right.bytes) {
+    throw new Error(vi.value ? 'Hãy mở hai file ảnh.' : 'Open two image files.')
+  }
+  const image = await import('@diffviet/format-core/image')
+  const [leftRaw, rightRaw] = [await decodeImage(sides.left.bytes), await decodeImage(sides.right.bytes)]
+  const width = Math.max(leftRaw.width, rightRaw.width)
+  const height = Math.max(leftRaw.height, rightRaw.height)
+  const result = image.diffImages(
+    alignImage(leftRaw, width, height), alignImage(rightRaw, width, height),
+    { threshold: threshold.value / 100 },
+  )
+  const canvas = document.createElement('canvas')
+  canvas.width = result.width
+  canvas.height = result.height
+  canvas.getContext('2d')!.putImageData(new ImageData(new Uint8ClampedArray(result.overlay), result.width, result.height), 0, 0)
+  overlayUrl.value = canvas.toDataURL('image/png')
+  leftImageUrl.value = URL.createObjectURL(new Blob([sides.left.bytes as BlobPart]))
+  rightImageUrl.value = URL.createObjectURL(new Blob([sides.right.bytes as BlobPart]))
+  imageClusters.value = result.clusters
+  imageStats.value = `${result.diffPixels.toLocaleString()} / ${result.totalPixels.toLocaleString()} pixel `
+    + `(${result.percentDifferent.toFixed(2)}%) · ${leftRaw.width}×${leftRaw.height} ↔ ${rightRaw.width}×${rightRaw.height}`
+  exifChanges.value = image.diffExif(image.parseExif(sides.left.bytes), image.parseExif(sides.right.bytes))
+  resultHtml.value = ''
+  setReport('DiffViet Image', imageStats.value, [{
+    heading: vi.value ? 'Vùng lệch' : 'Change clusters',
+    lines: result.clusters.map(c => ({
+      type: 'changed',
+      text: `x=${c.x} y=${c.y} ${c.width}×${c.height} — ${c.pixels} pixel`,
+    })),
+  }])
+}
+
+async function compareArchive() {
+  const archive = await import('@diffviet/format-core/archive')
+  const entriesFor = async (side: Side) => {
+    const state = sides[side]
+    if (state.folderFiles.length) return archive.entriesFromFiles(state.folderFiles)
+    if (!state.bytes) throw new Error(vi.value ? 'Hãy mở file ZIP hoặc chọn thư mục cho cả hai phía.' : 'Open a ZIP or folder on both sides.')
+    return parseViaWorkerOrMain('zip-entries', state.bytes)
+  }
+  const diff = archive.diffEntries(await entriesFor('left'), await entriesFor('right'))
+  const summaryText = `+${diff.stats.added} / −${diff.stats.removed} / ~${diff.stats.changed} / =${diff.stats.unchanged} file`
+  const rows = diff.changes.filter(c => c.type !== 'unchanged').map(change => `
+    <tr class="${changeClass(change.type)}"><td>${changeSign(change.type)}</td>
+    <td class="font-mono">${esc(change.path)}</td>
+    <td>${change.leftSize ?? ''} → ${change.rightSize ?? ''} B</td>
+    <td class="font-mono text-xs">${esc((change.leftHash ?? '').slice(0, 12))} → ${esc((change.rightHash ?? '').slice(0, 12))}</td></tr>`).join('')
+  resultHtml.value = rows
+    ? `<table class="w-full text-sm"><thead><tr><th></th><th class="text-left">File</th><th class="text-left">${vi.value ? 'Kích thước' : 'Size'}</th><th class="text-left">SHA-256</th></tr></thead><tbody>${rows}</tbody></table>`
+    : `<p class="rounded-md bg-green-50 p-3 text-green-900 dark:bg-green-950 dark:text-green-100">${vi.value ? 'Hai cây file giống hệt nhau (hash trùng).' : 'Identical trees (hashes match).'}</p>`
+  setReport('DiffViet Folder/ZIP', summaryText, [{
+    heading: 'Files',
+    lines: diff.changes.filter(c => c.type !== 'unchanged').map(c => ({ type: c.type, text: c.path })),
+  }])
+}
+
+async function compare() {
+  errorMessage.value = ''
+  notice.value = ''
+  running.value = true
+  try {
+    if (mode.value === 'structured') await compareStructured()
+    else if (mode.value === 'table') await compareTable()
+    else if (mode.value === 'document') await compareDocument()
+    else if (mode.value === 'image') await compareImage()
+    else await compareArchive()
+  } catch (error) {
+    errorMessage.value = error instanceof Error ? error.message : String(error)
+  } finally {
+    running.value = false
+  }
+}
+
+watch([keyColumn], () => { if (mode.value === 'table' && workbookCache.value) compare() })
+watch([sides.left, sides.right], () => { workbookCache.value = null }, { deep: false })
+
+function download(name: string, content: BlobPart, type: string) {
+  const url = URL.createObjectURL(new Blob([content], { type }))
+  const anchor = document.createElement('a')
+  anchor.href = url
+  anchor.download = name
+  anchor.click()
+  URL.revokeObjectURL(url)
+}
+
+async function exportHtmlReport() {
+  if (!reportData.value) return
+  const report = await import('@diffviet/format-core/report')
+  download('diffviet-report.html', report.createHtmlReport(reportData.value), 'text/html;charset=utf-8')
+}
+
+async function exportPdfReport() {
+  if (!reportData.value) return
+  const report = await import('@diffviet/format-core/report')
+  const lines = report.reportToPlainLines(reportData.value)
+  const linesPerPage = 52
+  const pages: { jpeg: Uint8Array, width: number, height: number }[] = []
+  for (let start = 0; start < Math.max(lines.length, 1); start += linesPerPage) {
+    const canvas = document.createElement('canvas')
+    canvas.width = 1240
+    canvas.height = 1754
+    const context = canvas.getContext('2d')!
+    context.fillStyle = '#ffffff'
+    context.fillRect(0, 0, canvas.width, canvas.height)
+    context.fillStyle = '#111111'
+    context.font = '24px system-ui, sans-serif'
+    lines.slice(start, start + linesPerPage).forEach((line, i) => {
+      context.fillStyle = line.startsWith('+') ? '#14532d' : line.startsWith('-') ? '#7f1d1d' : '#111111'
+      context.fillText(line.slice(0, 110), 60, 80 + i * 32)
+    })
+    const blob = await new Promise<Blob | null>(resolve => canvas.toBlob(resolve, 'image/jpeg', 0.85))
+    if (blob) pages.push({ jpeg: new Uint8Array(await blob.arrayBuffer()), width: canvas.width, height: canvas.height })
+  }
+  download('diffviet-report.pdf', report.createPdfFromJpegs(pages) as BlobPart, 'application/pdf')
+}
+
+function exportOverlayPng() {
+  if (!overlayUrl.value) return
+  const anchor = document.createElement('a')
+  anchor.href = overlayUrl.value
+  anchor.download = 'diffviet-image-diff.png'
+  anchor.click()
+}
+
+function loadSample() {
+  if (mode.value === 'structured') {
+    if (structuredKind.value === 'json') {
+      sides.left.text = '{\n  "name": "DiffViet",\n  "price": 10,\n  "tags": ["a"]\n}'
+      sides.right.text = '{\n  "price": 12,\n  "name": "DiffViet",\n  "tags": ["a", "b"]\n}'
+    } else if (structuredKind.value === 'yaml') {
+      sides.left.text = 'name: DiffViet\nserver:\n  port: 8080\n'
+      sides.right.text = 'server:\n  port: 9090\nname: DiffViet\n'
+    } else {
+      sides.left.text = '<root><item id="1">một</item></root>'
+      sides.right.text = '<root><item id="1">một sửa</item><item id="2">hai</item></root>'
+    }
+  } else if (mode.value === 'table') {
+    sides.left.text = 'ma,ten,gia\nA01,Áo thun,150000\nA02,Quần jean,350000\n'
+    sides.right.text = 'ma,ten,gia\nA01,Áo thun,165000\nA03,Mũ lưỡi trai,90000\n'
+    sides.left.kind = 'csv'
+    sides.right.kind = 'csv'
+    sides.left.name = 'sample-left.csv'
+    sides.right.name = 'sample-right.csv'
+    workbookCache.value = null
+  }
+  compare()
+}
+
+</script>
+
+<template>
+  <section class="space-y-4" :aria-label="vi ? 'So sánh định dạng' : 'Format comparison'">
+    <p class="flex items-center gap-2 text-sm text-teal-800 dark:text-teal-200">
+      <span aria-hidden="true">🔒</span>
+      {{ vi ? 'File được đọc và so sánh ngay trên máy của bạn — không upload, kể cả Excel/PDF/Word.' : 'Files are read and compared on your device — no upload, including Excel/PDF/Word.' }}
+    </p>
+
+    <div class="flex flex-wrap gap-2" role="tablist">
+      <UButton
+        v-for="item in MODES" :key="item.id" size="sm"
+        :variant="mode === item.id ? 'solid' : 'soft'"
+        @click="mode = item.id; resultHtml = ''; summary = ''"
+      >
+        {{ vi ? item.vi : item.en }}
+      </UButton>
+      <label v-if="mode === 'structured'" class="text-sm">
+        <select v-model="structuredKind" class="rounded-md border border-neutral-300 bg-transparent px-2 py-1 dark:border-neutral-700">
+          <option value="json">JSON</option>
+          <option value="yaml">YAML</option>
+          <option value="xml">XML</option>
+        </select>
+      </label>
+      <UButton v-if="mode === 'structured' || mode === 'table'" size="sm" variant="soft" @click="loadSample">
+        {{ vi ? 'Ví dụ mẫu' : 'Load sample' }}
+      </UButton>
+      <UButton size="sm" :loading="running" @click="compare">
+        {{ running ? (vi ? 'Đang so sánh…' : 'Comparing…') : (vi ? 'So sánh' : 'Compare') }}
+      </UButton>
+    </div>
+
+    <div class="grid gap-4 lg:grid-cols-2">
+      <div
+        v-for="side in (['left', 'right'] as const)" :key="side"
+        class="rounded-lg border-2 p-3"
+        :class="dragSide === side ? 'border-teal-500' : 'border-neutral-200 dark:border-neutral-800'"
+        @dragover.prevent="dragSide = side" @dragleave="dragSide = null" @drop="onDrop($event, side)"
+      >
+        <div class="mb-2 flex flex-wrap items-center justify-between gap-2">
+          <span class="font-medium">
+            {{ side === 'left' ? (vi ? 'Bản gốc' : 'Original') : (vi ? 'Bản mới' : 'Modified') }}
+            <span v-if="sides[side].name" class="text-sm font-normal text-neutral-500">
+              ({{ sides[side].name }}<template v-if="sides[side].label"> · {{ sides[side].label }}</template><template v-if="sides[side].encoding"> · {{ sides[side].encoding }} · {{ sides[side].lineEndings }}</template>)
+            </span>
+          </span>
+          <span class="flex gap-3 text-sm">
+            <label class="cursor-pointer underline">
+              {{ vi ? 'Mở file' : 'Open file' }}
+              <input type="file" class="sr-only" :accept="ACCEPT[mode]" @change="onPick($event, side)">
+            </label>
+            <label v-if="mode === 'archive'" class="cursor-pointer underline">
+              {{ vi ? 'Chọn thư mục' : 'Choose folder' }}
+              <input type="file" class="sr-only" webkitdirectory @change="onPickFolder($event, side)">
+            </label>
+          </span>
+        </div>
+        <textarea
+          v-if="mode === 'structured' || mode === 'table'"
+          v-model="sides[side].text" rows="10" spellcheck="false"
+          class="w-full resize-y rounded-md border border-neutral-300 bg-transparent p-3 font-mono text-sm leading-6 dark:border-neutral-700"
+          :placeholder="vi ? 'Dán nội dung hoặc kéo-thả file vào đây…' : 'Paste content or drop a file here…'"
+          @input="workbookCache = null"
+        />
+        <p v-else class="py-8 text-center text-sm text-neutral-500">
+          {{ sides[side].name || (vi ? 'Kéo-thả file vào đây hoặc bấm Mở file' : 'Drop a file here or click Open file') }}
+        </p>
+      </div>
+    </div>
+
+    <div v-if="mode === 'table' && tableHeaders.length" class="flex flex-wrap items-center gap-3 text-sm">
+      <label>{{ vi ? 'Khoá hàng' : 'Row key' }}
+        <select v-model="keyColumn" class="ml-1 rounded-md border border-neutral-300 bg-transparent px-2 py-1 dark:border-neutral-700">
+          <option value="">{{ vi ? '(theo vị trí hàng)' : '(by row position)' }}</option>
+          <option v-for="header in tableHeaders" :key="header" :value="header">{{ header }}</option>
+        </select>
+      </label>
+      <span v-if="sheetNames.length > 1">{{ vi ? 'Sheet' : 'Sheets' }}: {{ sheetNames.join(' · ') }}</span>
+    </div>
+
+    <div v-if="mode === 'image'" class="flex flex-wrap items-center gap-3 text-sm">
+      <div class="flex gap-1">
+        <UButton v-for="item in (['slider', 'fade', 'blink', 'overlay'] as const)" :key="item" size="xs" :variant="imageMode === item ? 'solid' : 'soft'" @click="imageMode = item">
+          {{ item }}
+        </UButton>
+      </div>
+      <label v-if="imageMode === 'slider'">{{ vi ? 'Vị trí slider' : 'Slider' }}
+        <input v-model.number="sliderPos" type="range" min="0" max="100">
+      </label>
+      <label v-if="imageMode === 'fade'">{{ vi ? 'Độ mờ' : 'Fade' }}
+        <input v-model.number="fadePos" type="range" min="0" max="100">
+      </label>
+      <label>{{ vi ? 'Ngưỡng lệch %' : 'Threshold %' }}
+        <input v-model.number="threshold" type="range" min="0" max="50" class="align-middle">
+        {{ threshold }}
+      </label>
+      <label class="flex items-center gap-1"><input v-model="alignCenter" type="checkbox"> {{ vi ? 'Căn giữa khi khác kích thước' : 'Center-align different sizes' }}</label>
+      <UButton size="xs" variant="soft" @click="compare">{{ vi ? 'Tính lại' : 'Recompute' }}</UButton>
+    </div>
+
+    <p v-if="errorMessage" role="alert" class="rounded-md bg-red-50 p-3 text-sm text-red-800 dark:bg-red-950 dark:text-red-200">{{ errorMessage }}</p>
+    <p v-if="notice" role="status" class="rounded-md bg-amber-50 p-3 text-sm text-amber-900 dark:bg-amber-950 dark:text-amber-100">{{ notice }}</p>
+    <p v-if="summary" class="font-semibold" aria-live="polite">{{ summary }}</p>
+
+    <div v-if="mode === 'image' && leftImageUrl" class="space-y-3">
+      <p class="text-sm">{{ imageStats }}</p>
+      <div class="relative inline-block max-w-full overflow-hidden rounded-lg border border-neutral-200 dark:border-neutral-800">
+        <img :src="leftImageUrl" :alt="vi ? 'Ảnh gốc' : 'Original image'" class="block max-w-full">
+        <img
+          v-if="imageMode === 'slider'" :src="rightImageUrl" :alt="vi ? 'Ảnh mới' : 'Modified image'"
+          class="absolute inset-0 h-full w-full object-contain"
+          :style="{ clipPath: `inset(0 0 0 ${sliderPos}%)` }"
+        >
+        <img
+          v-else-if="imageMode === 'fade'" :src="rightImageUrl" alt=""
+          class="absolute inset-0 h-full w-full object-contain" :style="{ opacity: fadePos / 100 }"
+        >
+        <img
+          v-else-if="imageMode === 'blink' && blinkOn" :src="rightImageUrl" alt=""
+          class="absolute inset-0 h-full w-full object-contain"
+        >
+        <img
+          v-else-if="imageMode === 'overlay'" :src="overlayUrl" :alt="vi ? 'Ảnh vùng lệch' : 'Diff overlay'"
+          class="absolute inset-0 h-full w-full object-contain"
+        >
+      </div>
+      <div v-if="imageClusters.length" class="text-sm">
+        <strong>{{ vi ? 'Vùng lệch lớn nhất' : 'Largest change clusters' }}:</strong>
+        <ul class="list-disc pl-5">
+          <li v-for="(cluster, i) in imageClusters.slice(0, 10)" :key="i">
+            x={{ cluster.x }} y={{ cluster.y }} · {{ cluster.width }}×{{ cluster.height }} · {{ cluster.pixels }} pixel
+          </li>
+        </ul>
+      </div>
+      <div v-if="exifChanges.length" class="text-sm">
+        <strong>EXIF:</strong>
+        <ul class="list-disc pl-5">
+          <li v-for="change in exifChanges" :key="change.key">{{ change.key }}: {{ change.left ?? '—' }} → {{ change.right ?? '—' }}</li>
+        </ul>
+      </div>
+      <UButton size="sm" variant="soft" @click="exportOverlayPng">{{ vi ? 'Tải ảnh diff PNG' : 'Download diff PNG' }}</UButton>
+    </div>
+
+    <!-- Result tables are built with escaped content only (esc()). -->
+    <div v-if="resultHtml" class="overflow-auto" v-html="resultHtml" />
+
+    <div v-if="mode === 'document' && pdfImageInfo" class="space-y-3">
+      <p class="text-sm text-neutral-600 dark:text-neutral-300">{{ pdfImageInfo }}</p>
+      <div v-if="pdfLeftUrl && pdfRightUrl">
+        <label class="text-sm">{{ vi ? 'Slider ảnh trang PDF' : 'PDF page image slider' }}
+          <input v-model.number="pdfSlider" type="range" min="0" max="100">
+        </label>
+        <div class="relative inline-block max-w-full overflow-hidden rounded-lg border border-neutral-200 dark:border-neutral-800">
+          <img :src="pdfLeftUrl" alt="PDF original" class="block max-w-full">
+          <img
+            :src="pdfRightUrl" alt="PDF modified"
+            class="absolute inset-0 h-full w-full object-contain"
+            :style="{ clipPath: `inset(0 0 0 ${pdfSlider}%)` }"
+          >
+        </div>
+      </div>
+    </div>
+
+    <div v-if="reportData" class="flex flex-wrap gap-2">
+      <UButton size="sm" variant="soft" @click="exportHtmlReport">{{ vi ? 'Tải báo cáo HTML' : 'Download HTML report' }}</UButton>
+      <UButton size="sm" variant="soft" @click="exportPdfReport">{{ vi ? 'Tải báo cáo PDF' : 'Download PDF report' }}</UButton>
+    </div>
+  </section>
+</template>

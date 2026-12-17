@@ -15,7 +15,7 @@ const KEYWORDS: Record<string, string[]> = {
   bash: 'if then else elif fi for while do done case esac function return echo export local set'.split(' '),
 }
 
-export const LANGUAGES = ['auto', 'plain', 'javascript', 'typescript', 'python', 'java', 'rust', 'go', 'sql', 'json', 'yaml', 'bash', 'markdown', 'log'] as const
+export const LANGUAGES = ['auto', 'plain', 'javascript', 'typescript', 'python', 'java', 'rust', 'go', 'sql', 'json', 'yaml', 'xml', 'bash', 'markdown', 'log'] as const
 export type Language = typeof LANGUAGES[number]
 
 export function detectLanguage(fileName: string, text: string): Language {
@@ -23,7 +23,7 @@ export function detectLanguage(fileName: string, text: string): Language {
   const byExt: Record<string, Language> = {
     js: 'javascript', mjs: 'javascript', cjs: 'javascript', jsx: 'javascript',
     ts: 'typescript', tsx: 'typescript', py: 'python', java: 'java', rs: 'rust',
-    go: 'go', sql: 'sql', json: 'json', yaml: 'yaml', yml: 'yaml',
+    go: 'go', sql: 'sql', json: 'json', yaml: 'yaml', yml: 'yaml', xml: 'xml',
     sh: 'bash', bash: 'bash', md: 'markdown', log: 'log',
   }
   if (byExt[ext]) return byExt[ext]

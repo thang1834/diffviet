@@ -162,29 +162,39 @@ function goToHunk(delta: number) {
 }
 
 async function readFile(file: File, side: 'left' | 'right') {
-  if (file.size > 10 * 1024 * 1024) {
-    errorMessage.value = t('fileTooLarge')
-    return
-  }
   const buffer = await file.arrayBuffer()
   const bytes = new Uint8Array(buffer)
-  if (bytes.slice(0, 4096).includes(0)) {
+  // Format files belong to the format tool below; say so instead of
+  // pretending they are text (auto-detection lives there, phase 2).
+  const ext = file.name.split('.').pop()?.toLowerCase() ?? ''
+  if (['xlsx', 'xls', 'ods', 'pdf', 'docx', 'pptx', 'png', 'jpg', 'jpeg', 'webp', 'gif', 'bmp', 'zip'].includes(ext)) {
+    errorMessage.value = locale.value === 'vi'
+      ? `File .${ext} thuộc công cụ so sánh theo định dạng ở mục bên dưới — kéo-thả vào đó để tự nhận diện và so đúng chế độ.`
+      : `.${ext} files belong to the format comparison tool below — drop it there for auto-detection.`
+    return
+  }
+  const encoding = await import('@diffviet/format-core/encoding')
+  const decoded = encoding.decodeText(bytes)
+  if (decoded.binarySuspect) {
     errorMessage.value = t('binaryFile')
     return
   }
-  let text: string
-  try {
-    text = new TextDecoder('utf-8', { fatal: true }).decode(buffer)
-  } catch {
-    // Legacy Vietnamese Windows files are commonly Windows-1258.
-    text = new TextDecoder('windows-1258').decode(buffer)
+  const lineCount = decoded.text.split('\n').length
+  const assessment = encoding.assessTextSize(file.size, lineCount)
+  if (assessment.tier === 'reject') {
+    errorMessage.value = locale.value === 'vi' ? assessment.messageVi : assessment.messageEn
+    return
   }
+  if (assessment.tier === 'line-only') granularity.value = 'line'
+  else if (assessment.tier === 'reduced' && granularity.value === 'char') granularity.value = 'word'
+  if (assessment.messageVi) notice.value = locale.value === 'vi' ? assessment.messageVi : assessment.messageEn
+  const label = `${file.name} (${decoded.encoding}${decoded.bom ? ' BOM' : ''} · ${decoded.lineEndings.dominant})`
   if (side === 'left') {
-    left.value = text
-    leftName.value = file.name
+    left.value = decoded.text
+    leftName.value = label
   } else {
-    right.value = text
-    rightName.value = file.name
+    right.value = decoded.text
+    rightName.value = label
   }
 }
 

@@ -28,7 +28,8 @@ useHead({
       <h1 class="text-3xl font-bold">{{ title }}</h1>
       <p class="mt-2 max-w-3xl text-neutral-600 dark:text-neutral-300">{{ intro }}</p>
     </div>
-    <DiffTool :preset-language="tool.language" :sample-left="tool.sampleLeft" :sample-right="tool.sampleRight" />
+    <FormatTool v-if="tool.formatMode" :initial-mode="tool.formatMode" :initial-kind="tool.formatKind" />
+    <DiffTool v-else :preset-language="tool.language" :sample-left="tool.sampleLeft" :sample-right="tool.sampleRight" />
     <section class="max-w-3xl">
       <h2 class="text-xl font-semibold">{{ locale === 'vi' ? 'Cách dùng' : 'How to use' }}</h2>
       <ol class="mt-2 list-decimal space-y-1 pl-5 text-neutral-700 dark:text-neutral-200">
