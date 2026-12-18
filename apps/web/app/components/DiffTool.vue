@@ -61,9 +61,6 @@ const algorithm = ref<DiffAlgorithm>('patience')
 const versionCount = ref(2)
 // 4+ versions need room: widen the page container (app.vue) instead of
 // squeezing columns (Walter 18/12).
-const diffWide = useState<boolean>('diff-wide', () => false)
-watchEffect(() => { diffWide.value = versionCount.value >= 4 })
-onBeforeUnmount(() => { diffWide.value = false })
 const extraVersions = reactive([3, 4, 5].map(n => ({ text: '', name: `version-${n}.txt` })))
 const extraResults = ref<(DiffResult | null)[]>([null, null, null])
 const multiPicks = ref<Record<string, number>>({})
