@@ -963,7 +963,7 @@ async function loadSample() {
       >
         <div
           v-if="!pane.state.name"
-          class="flex flex-col items-center gap-2 rounded-lg border-2 border-dashed px-4 py-8 text-center"
+          class="flex flex-col items-center gap-2 rounded-lg border-2 border-dashed px-4 py-16 text-center"
           :class="dragSide === pane.key ? 'border-teal-500 bg-teal-50 dark:bg-teal-950' : 'border-neutral-300 dark:border-neutral-700'"
         >
           <svg xmlns="http://www.w3.org/2000/svg" width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="text-neutral-400" v-html="DROPZONE[mode].icon" />
