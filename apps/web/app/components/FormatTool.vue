@@ -1005,7 +1005,7 @@ async function loadSample() {
             </label>
           </span>
         </div>
-        <div v-else-if="mode !== 'table'" class="relative overflow-hidden rounded-md">
+        <div v-else class="relative overflow-hidden rounded-md">
           <img v-if="pane.state.previewUrl" :src="pane.state.previewUrl" :alt="pane.state.name" class="mx-auto max-h-48 max-w-full rounded-md object-contain">
           <div v-else class="flex flex-col items-center gap-2 py-8 text-neutral-500">
             <svg xmlns="http://www.w3.org/2000/svg" width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" v-html="DROPZONE[mode].icon" />
@@ -1025,14 +1025,6 @@ async function loadSample() {
             </button>
           </span>
         </div>
-        <EditorPane
-          v-if="mode === 'table'"
-          v-model="pane.state.text" :rows="10" :vi="vi" :accept="ACCEPT[mode]"
-          :label="paneLabel(pane.index)"
-          :sublabel="pane.state.name ? `${pane.state.name}${pane.state.label ? ` · ${pane.state.label}` : ''}${pane.state.encoding ? ` · ${pane.state.encoding} · ${pane.state.lineEndings}` : ''}` : ''"
-          :placeholder="vi ? 'Dán nội dung hoặc kéo-thả file vào đây…' : 'Paste content or drop a file here…'"
-          @pick="onPick($event, pane)" @input="workbookCache = null; scheduleCompare()"
-        />
         <div v-if="mode === 'table' && pane.state.name" class="absolute bottom-2 right-2 opacity-0 transition focus-within:opacity-100 group-hover:opacity-100">
           <button type="button" class="rounded-md border border-neutral-300 bg-white px-3 py-1.5 text-sm text-red-600 shadow hover:bg-red-50 dark:border-neutral-700 dark:bg-neutral-900 dark:hover:bg-red-950" @click="clearPane(pane.state); workbookCache = null">
             {{ vi ? 'Xoá file' : 'Remove file' }}
