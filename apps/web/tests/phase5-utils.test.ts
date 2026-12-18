@@ -187,6 +187,38 @@ test('wasm-diff: ops become rows/hunks/stats with word refinement', () => {
   assert.ok(change.leftSegments.some(seg => !seg.changed && seg.text.includes('price')))
 })
 
+test('wasm-diff: duplicated equal lines realign into a change pair', () => {
+  // Ops as the WASM engine emits them for aaa/a/a/a -> a/b/a/a/a:
+  // delete aaa, keep a, insert b+a, keep a/a. The slide must turn this
+  // into change aaa->a plus add b, same as the jsdiff path.
+  const output = parseWasmOutput(JSON.stringify({
+    algorithm: 'patience',
+    ops: [
+      { tag: 'delete', oldStart: 0, oldLen: 1, newStart: 0, newLen: 0 },
+      { tag: 'equal', oldStart: 1, oldLen: 1, newStart: 0, newLen: 1 },
+      { tag: 'insert', oldStart: 2, oldLen: 0, newStart: 1, newLen: 2 },
+      { tag: 'equal', oldStart: 2, oldLen: 2, newStart: 3, newLen: 2 },
+    ],
+    hunks: [],
+    stats: { added: 2, removed: 1, unchanged: 3, hunks: 2 },
+  }))
+  const result = buildResultFromWasmOps('aaa\na\na\na', 'a\nb\na\na\na', {}, output)
+  assert.deepEqual(
+    result.rows.map(row => [row.type, row.leftText, row.rightText]),
+    [
+      ['change', 'aaa', 'a'],
+      ['add', null, 'b'],
+      ['equal', 'a', 'a'],
+      ['equal', 'a', 'a'],
+      ['equal', 'a', 'a'],
+    ],
+  )
+  assert.deepEqual(
+    [result.stats.changed, result.stats.added, result.stats.removed, result.stats.hunks],
+    [1, 1, 0, 2],
+  )
+})
+
 test('wasm-diff: normalization honours ignore options; bad ops throw', () => {
   const options = { ignoreVietnameseDiacritics: true, ignoreCase: true }
   assert.equal(normalizedTextForWasm('Tiếng Việt\nABC', options), 'tieng viet\nabc\n')

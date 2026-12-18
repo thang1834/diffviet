@@ -142,6 +142,85 @@ test('stats split changed pair from pure removals (a/a/a/a -> aa)', () => {
   assert.equal(result.rows[1]?.rightText, null)
 })
 
+test('realign: duplicated equal lines slide into a change pair (aaa/a/a/a -> a/b/a/a/a)', () => {
+  const left = 'aaa\na\na\na'
+  const right = 'a\nb\na\na\na'
+  const result = computeDiff(left, right)
+  assert.deepEqual(
+    result.rows.map(row => [row.type, row.leftText, row.rightText]),
+    [
+      ['change', 'aaa', 'a'],
+      ['add', null, 'b'],
+      ['equal', 'a', 'a'],
+      ['equal', 'a', 'a'],
+      ['equal', 'a', 'a'],
+    ],
+  )
+  assert.deepEqual(
+    [result.stats.changed, result.stats.added, result.stats.removed, result.stats.hunks],
+    [1, 1, 0, 2],
+  )
+  // Line numbers stay exact on both sides after the slide.
+  assert.deepEqual(result.rows.map(row => row.leftLine), [1, null, 2, 3, 4])
+  assert.deepEqual(result.rows.map(row => row.rightLine), [1, 2, 3, 4, 5])
+  assert.equal(applyMerge(left, right, result, {}), right)
+  const allLeft = Object.fromEntries(result.hunks.map(hunk => [hunk.id, 'left' as const]))
+  assert.equal(applyMerge(left, right, result, allLeft), left)
+})
+
+test('realign: mirror case pairs the added line as a change', () => {
+  const left = 'a\nb\na\na\na'
+  const right = 'aaa\na\na\na'
+  const result = computeDiff(left, right)
+  assert.deepEqual(
+    result.rows.map(row => row.type),
+    ['change', 'remove', 'equal', 'equal', 'equal'],
+  )
+  assert.deepEqual(
+    [result.stats.changed, result.stats.added, result.stats.removed],
+    [1, 0, 1],
+  )
+  assert.equal(applyMerge(left, right, result, {}), right)
+  const allLeft = Object.fromEntries(result.hunks.map(hunk => [hunk.id, 'left' as const]))
+  assert.equal(applyMerge(left, right, result, allLeft), left)
+})
+
+test('realign: slide across two duplicated equal lines', () => {
+  const result = computeDiff('aaa\na\na', 'a\na\nb\na')
+  assert.deepEqual(
+    result.rows.map(row => [row.type, row.leftText, row.rightText]),
+    [
+      ['change', 'aaa', 'a'],
+      ['equal', 'a', 'a'],
+      ['add', null, 'b'],
+      ['equal', 'a', 'a'],
+    ],
+  )
+  assert.deepEqual([result.stats.changed, result.stats.added, result.stats.removed], [1, 1, 0])
+})
+
+test('realign: similar edited line with a duplicated neighbour', () => {
+  const left = 'giá 100\nx\nx'
+  const right = 'x\ngiá 120\nx\nx'
+  const result = computeDiff(left, right)
+  // The edited price line pairs as a change and the extra duplicated
+  // neighbour is a pure addition.
+  assert.deepEqual(
+    result.rows.map(row => row.type),
+    ['add', 'change', 'equal', 'equal'],
+  )
+  assert.deepEqual([result.stats.changed, result.stats.added, result.stats.removed], [1, 1, 0])
+  assert.equal(applyMerge(left, right, result, {}), right)
+})
+
+test('realign: unrelated lines are not glued into a change pair', () => {
+  const result = computeDiff('xyz\na', 'a\na')
+  assert.deepEqual(result.rows.map(row => row.type), ['remove', 'equal', 'add'])
+  assert.equal(result.stats.changed, 0)
+  const mirrored = computeDiff('a\na', 'xyz\na')
+  assert.equal(mirrored.stats.changed, 0)
+})
+
 test('merge per row inside one hunk (a/a/a/a -> aa)', () => {
   const left = 'a\na\na\na'
   const right = 'aa'

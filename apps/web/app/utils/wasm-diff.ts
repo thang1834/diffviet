@@ -6,7 +6,7 @@
 // both engines honour identical options and only the line-matching
 // algorithm differs. Word/char refinement inside change rows is a small
 // token LCS here (jsdiff does it inside diff-core on the fallback path).
-import { buildHunks, normalizeForCompare } from '@diffviet/diff-core'
+import { buildHunks, normalizeForCompare, realignRows } from '@diffviet/diff-core'
 import type { DiffOptions, DiffResult, DiffRow, DiffSegment, Granularity } from '@diffviet/diff-core'
 
 export type DiffAlgorithm = 'myers' | 'patience' | 'histogram'
@@ -133,23 +133,30 @@ export function buildResultFromWasmOps(
   let refinedPairs = 0
   let refineSkipped = false
 
-  const pushChange = (l: PreparedLine, r: PreparedLine) => {
+  const refineChange = (leftText: string, rightText: string) => {
     let segments: { left: DiffSegment[], right: DiffSegment[] } | null = null
-    if (l.text.length > MAX_REFINE_LINE_LENGTH || r.text.length > MAX_REFINE_LINE_LENGTH || refinedPairs >= MAX_REFINE_PAIRS) {
+    if (leftText.length > MAX_REFINE_LINE_LENGTH || rightText.length > MAX_REFINE_LINE_LENGTH || refinedPairs >= MAX_REFINE_PAIRS) {
       refineSkipped = true
     } else {
-      segments = refineSegments(l.text, r.text, granularity)
+      segments = refineSegments(leftText, rightText, granularity)
       if (segments) refinedPairs++
       else if (granularity !== 'line') refineSkipped = true
     }
+    return {
+      left: segments?.left ?? [{ text: leftText, changed: true }],
+      right: segments?.right ?? [{ text: rightText, changed: true }],
+    }
+  }
+  const pushChange = (l: PreparedLine, r: PreparedLine) => {
+    const segments = refineChange(l.text, r.text)
     rows.push({
       type: 'change',
       leftLine: l.lineNo,
       rightLine: r.lineNo,
       leftText: l.text,
       rightText: r.text,
-      leftSegments: segments?.left ?? [{ text: l.text, changed: true }],
-      rightSegments: segments?.right ?? [{ text: r.text, changed: true }],
+      leftSegments: segments.left,
+      rightSegments: segments.right,
       hunkId: null,
     })
   }
@@ -201,20 +208,23 @@ export function buildResultFromWasmOps(
     for (let k = pairs; k < block.newLen; k++) pushAdd(rightLines[block.newStart + k]!)
   }
 
-  const hunks = buildHunks(rows)
+  // Same duplicate-line slide as the jsdiff path, so both engines pair
+  // aaa/a/a/a -> a/b/a/a/a as one change plus one addition.
+  const alignedRows = realignRows(rows, options, refineChange)
+  const hunks = buildHunks(alignedRows)
 
   const warnings: string[] = []
   if (refineSkipped) {
     warnings.push('Một số dòng quá dài hoặc quá nhiều thay đổi: chỉ so theo dòng, không tinh chỉnh từ/ký tự.')
   }
   return {
-    rows,
+    rows: alignedRows,
     hunks,
     stats: {
-      added: rows.filter(row => row.type === 'add').length,
-      removed: rows.filter(row => row.type === 'remove').length,
-      changed: rows.filter(row => row.type === 'change').length,
-      unchanged: rows.filter(row => row.type === 'equal').length,
+      added: alignedRows.filter(row => row.type === 'add').length,
+      removed: alignedRows.filter(row => row.type === 'remove').length,
+      changed: alignedRows.filter(row => row.type === 'change').length,
+      unchanged: alignedRows.filter(row => row.type === 'equal').length,
       hunks: hunks.length,
     },
     warnings,

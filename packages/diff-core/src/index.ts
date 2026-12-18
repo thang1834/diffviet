@@ -160,6 +160,280 @@ function refineSegments(
   return { left, right }
 }
 
+// --- Alignment refinement -------------------------------------------------
+// Myers/patience/histogram minimize edit distance, but with duplicated
+// lines several alignments share that distance and the engine may pick
+// the unintuitive one: aaa/a/a/a -> a/b/a/a/a comes out as "remove aaa,
+// keep a, add b and a" instead of "aaa edited to a, add b". realignRows
+// re-aligns small windows around a remove/add pair separated by equal
+// (duplicated) lines with a similarity-aware DP and keeps the result
+// only when it is strictly cheaper, so a removed line and a similar
+// added line become one change row. New change pairings require real
+// similarity, so unrelated lines are never glued together; pairings the
+// engine already made are always allowed to stay.
+
+export type RealignRefine = (
+  leftText: string,
+  rightText: string,
+) => { left: DiffSegment[], right: DiffSegment[] }
+
+const REALIGN_MAX_WINDOW_ROWS = 40
+const REALIGN_MAX_EVALUATIONS = 4000
+const REALIGN_MAX_ITERATIONS = 200
+const REALIGN_MIN_SIMILARITY = 0.3
+const REALIGN_MIN_IMPROVEMENT = 0.05
+const EQUAL_ROW_BONUS = -0.01
+
+/** Character-LCS Dice similarity of two normalized lines, 0..1. */
+function lineSimilarity(a: string, b: string, cache: Map<string, number>): number {
+  if (a === b) return 1
+  if (a === '' || b === '') return 0
+  const key = `${a.length}:${a}\u0000${b}`
+  const cached = cache.get(key)
+  if (cached !== undefined) return cached
+  let similarity: number
+  if (Math.max(a.length, b.length) > 240) {
+    // Long lines: word-set Dice is cheap and close enough for pairing.
+    const wordsA = new Set(a.split(/\s+/).filter(Boolean))
+    const wordsB = new Set(b.split(/\s+/).filter(Boolean))
+    let shared = 0
+    for (const word of wordsA) if (wordsB.has(word)) shared++
+    similarity = wordsA.size + wordsB.size === 0
+      ? 0
+      : (2 * shared) / (wordsA.size + wordsB.size)
+  } else {
+    const dp = new Array<number>(b.length + 1).fill(0)
+    for (let i = 1; i <= a.length; i++) {
+      let diagonal = 0
+      for (let j = 1; j <= b.length; j++) {
+        const above = dp[j]!
+        dp[j] = a[i - 1] === b[j - 1] ? diagonal + 1 : Math.max(dp[j]!, dp[j - 1]!)
+        diagonal = above
+      }
+    }
+    similarity = (2 * dp[b.length]!) / (a.length + b.length)
+  }
+  cache.set(key, similarity)
+  return similarity
+}
+
+function changeRowCost(similarity: number): number {
+  return Math.max(0.6, Math.min(1.9, 2 * (1 - similarity)))
+}
+
+interface RealignItem { lineNo: number, text: string, normalized: string }
+
+function realignWindow(
+  window: DiffRow[],
+  options: DiffOptions,
+  refineChange: RealignRefine,
+  similarityCache: Map<string, number>,
+): { rows: DiffRow[], improvement: number } | null {
+  const leftItems: RealignItem[] = []
+  const rightItems: RealignItem[] = []
+  const originalPairs = new Map<string, DiffRow>()
+  for (const row of window) {
+    let leftIndex: number | null = null
+    let rightIndex: number | null = null
+    if (row.leftText !== null && row.leftLine !== null) {
+      leftIndex = leftItems.length
+      leftItems.push({
+        lineNo: row.leftLine,
+        text: row.leftText,
+        normalized: normalizeForCompare(row.leftText, options),
+      })
+    }
+    if (row.rightText !== null && row.rightLine !== null) {
+      rightIndex = rightItems.length
+      rightItems.push({
+        lineNo: row.rightLine,
+        text: row.rightText,
+        normalized: normalizeForCompare(row.rightText, options),
+      })
+    }
+    if (leftIndex !== null && rightIndex !== null) {
+      originalPairs.set(`${leftIndex}:${rightIndex}`, row)
+    }
+  }
+
+  const similarity = (i: number, j: number) =>
+    lineSimilarity(leftItems[i]!.normalized, rightItems[j]!.normalized, similarityCache)
+
+  let currentCost = 0
+  for (const row of window) {
+    if (row.type === 'equal') currentCost += EQUAL_ROW_BONUS
+    else if (row.type === 'change') {
+      currentCost += changeRowCost(lineSimilarity(
+        normalizeForCompare(row.leftText ?? '', options),
+        normalizeForCompare(row.rightText ?? '', options),
+        similarityCache,
+      ))
+    } else currentCost += 1
+  }
+
+  const diagonalCost = (i: number, j: number): number | null => {
+    if (leftItems[i]!.normalized === rightItems[j]!.normalized) return EQUAL_ROW_BONUS
+    const sim = similarity(i, j)
+    if (!originalPairs.has(`${i}:${j}`) && sim < REALIGN_MIN_SIMILARITY) return null
+    return changeRowCost(sim)
+  }
+
+  const n = leftItems.length
+  const m = rightItems.length
+  const dp: number[][] = Array.from(
+    { length: n + 1 },
+    () => new Array<number>(m + 1).fill(Number.POSITIVE_INFINITY),
+  )
+  dp[n]![m] = 0
+  for (let i = n; i >= 0; i--) {
+    for (let j = m; j >= 0; j--) {
+      if (i === n && j === m) continue
+      let best = Number.POSITIVE_INFINITY
+      if (i < n && j < m) {
+        const cost = diagonalCost(i, j)
+        if (cost !== null) best = Math.min(best, cost + dp[i + 1]![j + 1]!)
+      }
+      if (i < n) best = Math.min(best, 1 + dp[i + 1]![j]!)
+      if (j < m) best = Math.min(best, 1 + dp[i]![j + 1]!)
+      dp[i]![j] = best
+    }
+  }
+  const improvement = currentCost - dp[0]![0]!
+  if (improvement <= REALIGN_MIN_IMPROVEMENT) return null
+
+  const rows: DiffRow[] = []
+  let i = 0
+  let j = 0
+  while (i < n || j < m) {
+    const target = dp[i]![j]!
+    const diagonal = i < n && j < m ? diagonalCost(i, j) : null
+    if (diagonal !== null && Math.abs(diagonal + dp[i + 1]![j + 1]! - target) < 1e-9) {
+      const l = leftItems[i]!
+      const r = rightItems[j]!
+      const original = originalPairs.get(`${i}:${j}`)
+      if (l.normalized === r.normalized) {
+        rows.push(original?.type === 'equal'
+          ? { ...original, hunkId: null }
+          : {
+              type: 'equal',
+              leftLine: l.lineNo,
+              rightLine: r.lineNo,
+              leftText: l.text,
+              rightText: r.text,
+              leftSegments: [{ text: l.text, changed: false }],
+              rightSegments: [{ text: r.text, changed: false }],
+              hunkId: null,
+            })
+      } else if (original?.type === 'change') {
+        rows.push({ ...original, hunkId: null })
+      } else {
+        const segments = refineChange(l.text, r.text)
+        rows.push({
+          type: 'change',
+          leftLine: l.lineNo,
+          rightLine: r.lineNo,
+          leftText: l.text,
+          rightText: r.text,
+          leftSegments: segments.left,
+          rightSegments: segments.right,
+          hunkId: null,
+        })
+      }
+      i++
+      j++
+    } else if (i < n && Math.abs(1 + dp[i + 1]![j]! - target) < 1e-9) {
+      const l = leftItems[i]!
+      rows.push({
+        type: 'remove',
+        leftLine: l.lineNo,
+        rightLine: null,
+        leftText: l.text,
+        rightText: null,
+        leftSegments: [{ text: l.text, changed: true }],
+        rightSegments: [],
+        hunkId: null,
+      })
+      i++
+    } else {
+      const r = rightItems[j]!
+      rows.push({
+        type: 'add',
+        leftLine: null,
+        rightLine: r.lineNo,
+        leftText: null,
+        rightText: r.text,
+        leftSegments: [],
+        rightSegments: [{ text: r.text, changed: true }],
+        hunkId: null,
+      })
+      j++
+    }
+  }
+  return { rows, improvement }
+}
+
+/**
+ * Slide alignments across duplicated equal lines so a removed line pairs
+ * with a similar added line as one change row (see note above). Call
+ * before buildHunks; every left/right line is consumed exactly once, in
+ * order, so merge and line numbers stay exact.
+ */
+export function realignRows(
+  inputRows: DiffRow[],
+  options: DiffOptions = {},
+  refineChange: RealignRefine = (leftText, rightText) => ({
+    left: [{ text: leftText, changed: true }],
+    right: [{ text: rightText, changed: true }],
+  }),
+): DiffRow[] {
+  const rows: DiffRow[] = inputRows.map(row => ({ ...row, hunkId: null }))
+  const similarityCache = new Map<string, number>()
+  let evaluations = 0
+
+  for (let iteration = 0; iteration < REALIGN_MAX_ITERATIONS; iteration++) {
+    let best: { start: number, end: number, rows: DiffRow[], improvement: number } | null = null
+    for (let start = 0; start < rows.length; start++) {
+      const startType = rows[start]!.type
+      if (startType !== 'remove' && startType !== 'add') continue
+      const opposite = startType === 'remove' ? 'add' : 'remove'
+      const limit = Math.min(rows.length, start + REALIGN_MAX_WINDOW_ROWS)
+      for (let j = start + 1; j < limit; j++) {
+        if (rows[j]!.type !== opposite || rows[j - 1]!.type === opposite) continue
+        const between = rows.slice(start + 1, j)
+        if (!between.some(row => row.type === 'equal')) continue
+        let end = j + 1
+        while (end < limit && rows[end]!.type === opposite) end++
+        const window = rows.slice(start, end)
+        // A slide is only possible when an added/removed line duplicates
+        // an intervening equal line; skip everything else cheaply.
+        const equalTexts = new Set(
+          window
+            .filter(row => row.type === 'equal')
+            .map(row => normalizeForCompare(
+              (startType === 'remove' ? row.leftText : row.rightText) ?? '',
+              options,
+            )),
+        )
+        const slides = window.some(row => row.type === opposite && equalTexts.has(
+          normalizeForCompare(
+            (startType === 'remove' ? row.rightText : row.leftText) ?? '',
+            options,
+          ),
+        ))
+        if (!slides) continue
+        if (++evaluations > REALIGN_MAX_EVALUATIONS) return rows
+        const result = realignWindow(window, options, refineChange, similarityCache)
+        if (result && (!best || result.improvement > best.improvement)) {
+          best = { start, end, rows: result.rows, improvement: result.improvement }
+        }
+      }
+    }
+    if (!best) return rows
+    rows.splice(best.start, best.end - best.start, ...best.rows)
+  }
+  return rows
+}
+
 /**
  * Group changed rows into merge blocks ("khối"). A block is a run of
  * same-type changed rows (change / remove / add) with no equal row in
@@ -222,6 +496,14 @@ export function computeDiff(left: string, right: string, options: DiffOptions = 
   let rightIndex = 0
   let refinedPairs = 0
   let refineSkipped = false
+  const refineChange: RealignRefine = (leftText, rightText) => {
+    if (leftText.length > MAX_REFINE_LINE_LENGTH || rightText.length > MAX_REFINE_LINE_LENGTH || refinedPairs >= MAX_REFINE_PAIRS) {
+      refineSkipped = true
+      return refineSegments(leftText, rightText, 'line')
+    }
+    refinedPairs++
+    return refineSegments(leftText, rightText, granularity)
+  }
 
   const pushEqual = (count: number) => {
     for (let i = 0; i < count; i++) {
@@ -254,14 +536,7 @@ export function computeDiff(left: string, right: string, options: DiffOptions = 
       for (let i = 0; i < pairs; i++) {
         const l = leftLines[leftIndex++]!
         const r = rightLines[rightIndex++]!
-        let segments: { left: DiffSegment[], right: DiffSegment[] }
-        if (l.text.length > MAX_REFINE_LINE_LENGTH || r.text.length > MAX_REFINE_LINE_LENGTH || refinedPairs >= MAX_REFINE_PAIRS) {
-          refineSkipped = true
-          segments = refineSegments(l.text, r.text, 'line')
-        } else {
-          refinedPairs++
-          segments = refineSegments(l.text, r.text, granularity)
-        }
+        const segments = refineChange(l.text, r.text)
         rows.push({
           type: 'change',
           leftLine: l.lineNo,
@@ -320,21 +595,23 @@ export function computeDiff(left: string, right: string, options: DiffOptions = 
     }
   }
 
+  const alignedRows = realignRows(rows, options, refineChange)
+
   if (refineSkipped) {
     warnings.push('Một số dòng quá dài hoặc quá nhiều thay đổi: chỉ so theo dòng, không tinh chỉnh từ/ký tự.')
   }
 
-  const hunks = buildHunks(rows)
+  const hunks = buildHunks(alignedRows)
 
   const stats: DiffStats = {
-    added: rows.filter(row => row.type === 'add').length,
-    removed: rows.filter(row => row.type === 'remove').length,
-    changed: rows.filter(row => row.type === 'change').length,
-    unchanged: rows.filter(row => row.type === 'equal').length,
+    added: alignedRows.filter(row => row.type === 'add').length,
+    removed: alignedRows.filter(row => row.type === 'remove').length,
+    changed: alignedRows.filter(row => row.type === 'change').length,
+    unchanged: alignedRows.filter(row => row.type === 'equal').length,
     hunks: hunks.length,
   }
 
-  return { rows, hunks, stats, warnings }
+  return { rows: alignedRows, hunks, stats, warnings }
 }
 
 export function createUnifiedPatch(

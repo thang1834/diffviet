@@ -9,6 +9,14 @@ dụng nên các mục dưới đây ghi thay đổi tài liệu và quyết đ�
 
 ## [Unreleased]
 
+### Fixed (ghép cặp dòng trùng lặp, 18/12/2026)
+
+- Hậu xử lý `realignRows` trong diff-core (dùng chung jsdiff + WASM):
+  dòng xoá/thêm bị ngăn bởi dòng bằng nhau trùng lặp được trượt căn lại
+  thành cặp sửa khi giống nhau, vd `aaa/a/a/a -> a/b/a/a/a` giờ là
+  ~1 dòng sửa +1 dòng thêm thay vì -1 xoá +2 thêm. Cặp sửa mới yêu cầu
+  độ tương đồng tối thiểu nên dòng khác hẳn nhau không bị ghép bừa.
+
 ### Added (GitHub Pages, 18/12/2026)
 
 - Workflow `.github/workflows/pages.yml` deploy bản web tĩnh lên
