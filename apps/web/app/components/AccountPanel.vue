@@ -577,12 +577,6 @@ onMounted(async () => {
     <div>
       <h1 class="text-2xl font-bold">{{ L.title }}</h1>
       <p class="mt-1 text-sm text-neutral-600 dark:text-neutral-300">{{ L.intro }}</p>
-      <p class="mt-2 flex flex-wrap gap-3 text-sm">
-        <NuxtLink :to="`${prefix}/team`" class="underline">{{ L.teamLink }}</NuxtLink>
-        <NuxtLink :to="`${prefix}/merge`" class="underline">{{ L.mergeLink }}</NuxtLink>
-        <NuxtLink :to="`${prefix}/tools/github-diff`" class="underline">{{ L.githubLink }}</NuxtLink>
-        <NuxtLink :to="`${prefix}/admin`" class="underline">{{ L.adminLink }}</NuxtLink>
-      </p>
     </div>
 
     <p v-if="!api.enabled.value" role="status" class="rounded-md bg-amber-50 p-3 text-amber-900 dark:bg-amber-950 dark:text-amber-100">

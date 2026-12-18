@@ -547,12 +547,6 @@ onMounted(async () => {
     <div>
       <h1 class="text-2xl font-bold">{{ L.title }}</h1>
       <p class="mt-1 text-sm text-neutral-600 dark:text-neutral-300">{{ L.intro }}</p>
-      <p class="mt-2 flex flex-wrap gap-3 text-sm">
-        <NuxtLink :to="`${prefix}/merge`" class="underline">{{ locale === 'vi' ? 'Merge 3 chiều' : '3-way merge' }}</NuxtLink>
-        <NuxtLink :to="`${prefix}/tools/github-diff`" class="underline">GitHub/URL diff</NuxtLink>
-        <NuxtLink :to="`${prefix}/admin`" class="underline">{{ locale === 'vi' ? 'Quản trị' : 'Admin' }}</NuxtLink>
-        <NuxtLink :to="`${prefix}/account`" class="underline">{{ locale === 'vi' ? 'Tài khoản' : 'Account' }}</NuxtLink>
-      </p>
     </div>
 
     <p v-if="!api.enabled.value" role="status" class="rounded-md bg-amber-50 p-3 text-amber-900 dark:bg-amber-950 dark:text-amber-100">

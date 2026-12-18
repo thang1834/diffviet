@@ -144,10 +144,6 @@ const { copiedKey, onLinePointerDown, onLineClick } = useLineCopy()
     <div>
       <h1 class="text-2xl font-bold">{{ L.title }}</h1>
       <p class="mt-1 max-w-3xl text-sm text-neutral-600 dark:text-neutral-300">{{ L.intro }}</p>
-      <p class="mt-2 flex flex-wrap gap-3 text-sm">
-        <NuxtLink :to="`${prefix}/tools/github-diff`" class="underline">{{ L.githubLink }}</NuxtLink>
-        <NuxtLink :to="`${prefix}/team`" class="underline">Team</NuxtLink>
-      </p>
     </div>
 
     <div class="grid gap-4 lg:grid-cols-3">

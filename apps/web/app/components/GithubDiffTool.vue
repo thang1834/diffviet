@@ -283,9 +283,6 @@ const visibleRows = computed(() => diff.value ? diff.value.rows.slice(0, renderL
       <div>
         <h1 class="text-2xl font-bold">{{ L.title }}</h1>
         <p class="mt-1 max-w-3xl text-sm text-neutral-600 dark:text-neutral-300">{{ L.intro }}</p>
-        <p class="mt-2 text-sm">
-          <NuxtLink :to="`${prefix}/merge`" class="underline">{{ L.mergeLink }}</NuxtLink>
-        </p>
       </div>
       <span class="flex shrink-0 gap-2">
         <IconBtn icon="sample" :label="L.sample" @click="loadSample" />
