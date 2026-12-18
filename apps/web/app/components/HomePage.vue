@@ -66,13 +66,5 @@ useHead({ htmlAttrs: { lang: locale.value } })
       </div>
     </section>
 
-    <section class="max-w-3xl space-y-2">
-      <h2 class="text-2xl font-semibold">{{ pick('Vì sao DiffViet?', 'Why DiffViet?', '为什么选择 DiffViet?') }}</h2>
-      <ul class="list-disc space-y-1 pl-5 text-neutral-700 dark:text-neutral-200">
-        <li>{{ pick('Riêng tư kiểm chứng được: diff chạy trong Web Worker trên máy bạn, không analytics chứa nội dung.', 'Verifiable privacy: diffing runs in a Web Worker on your machine, with no content analytics.', '可验证的隐私:差异计算在您机器上的 Web Worker 中运行,不收集内容分析。') }}</li>
-        <li>{{ pick('Việt hoá thật: bỏ qua dấu tiếng Việt, chuẩn hoá Unicode NFC/NFD, đọc file Windows-1258.', 'Real Vietnamese support: diacritic-insensitive comparison, NFC/NFD normalization, Windows-1258 files.', '真正的越南语支持:忽略声调符号对比、NFC/NFD 规范化、Windows-1258 文件。') }}</li>
-        <li>{{ pick('Merge từng khối, xuất unified patch/HTML, lịch sử và profile lưu cục bộ, dùng offline như PWA.', 'Per-block merge, unified patch/HTML export, local history and profiles, offline PWA.', '逐块合并、导出统一补丁/HTML、本地历史与设置、离线 PWA。') }}</li>
-      </ul>
-    </section>
   </div>
 </template>
