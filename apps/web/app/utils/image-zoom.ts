@@ -88,20 +88,28 @@ export function focusRegionView(input: {
   columnWidth: number
   rotateDeg: number
 }): ZoomState {
-  const { frameWidth, frameHeight, centers, regionBox, columnWidth, rotateDeg } = input
+  const { frameWidth, frameHeight, centers, regionBox, rotateDeg } = input
   const mid = {
     x: centers.reduce((sum, c) => sum + c.x, 0) / centers.length,
     y: centers.reduce((sum, c) => sum + c.y, 0) / centers.length,
   }
-  const fitWidth = centers.length > 1
-    ? (frameWidth * 0.92) / (columnWidth + Math.max(regionBox.width, 1))
-    : (frameWidth * 0.5) / Math.max(regionBox.width, 1)
-  const fitHeight = (frameHeight * 0.55) / Math.max(regionBox.height, 1)
-  const zoom = Math.min(IMAGE_ZOOM_MAX, Math.max(IMAGE_ZOOM_MIN, Math.min(fitWidth, fitHeight)))
-  const p = { x: mid.x - frameWidth / 2, y: mid.y - frameHeight / 2 }
   const rad = (rotateDeg * Math.PI) / 180
   const cos = Math.cos(rad)
   const sin = Math.sin(rad)
+  // Bounding box of all region copies (split: both dashed boxes), rotated,
+  // so the chosen zoom keeps every copy inside the frame.
+  const spreadX = Math.max(...centers.map(c => c.x)) - Math.min(...centers.map(c => c.x))
+  const spreadY = Math.max(...centers.map(c => c.y)) - Math.min(...centers.map(c => c.y))
+  const boxW = spreadX + Math.max(regionBox.width, 1)
+  const boxH = spreadY + Math.max(regionBox.height, 1)
+  const rotatedW = Math.abs(cos) * boxW + Math.abs(sin) * boxH
+  const rotatedH = Math.abs(sin) * boxW + Math.abs(cos) * boxH
+  const fitWidth = centers.length > 1
+    ? (frameWidth * 0.92) / rotatedW
+    : (frameWidth * 0.5) / rotatedW
+  const fitHeight = (frameHeight * (centers.length > 1 ? 0.92 : 0.55)) / rotatedH
+  const zoom = Math.min(IMAGE_ZOOM_MAX, Math.max(IMAGE_ZOOM_MIN, Math.min(fitWidth, fitHeight)))
+  const p = { x: mid.x - frameWidth / 2, y: mid.y - frameHeight / 2 }
   return {
     zoom,
     pan: {

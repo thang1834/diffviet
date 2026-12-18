@@ -181,25 +181,31 @@ function focusRegion(index: number) {
   const frameW = imageFrame.value?.clientWidth || frameSize.value.width
   const frameH = imageFrame.value?.clientHeight || frameSize.value.height
   if (!frameW || !frameH) return
-  // Split view can only centre the midpoint between the two copies, which
-  // caps zoom so both stay in frame and leaves the region tiny at the
-  // frame edges (Walter 18/12). Focus therefore switches to the slider
-  // view — both versions still visible either side of the clip line —
-  // where the region itself can sit dead centre at a readable zoom.
-  if (imageMode.value === 'split') {
-    imageMode.value = 'slider'
-    sliderPos.value = 50
-  }
-  const colW = frameW
+  // Keep the current view mode (Walter 18/12: focus must not jump to the
+  // slider tab). Split view centres the midpoint between the two region
+  // copies on the frame centre, zoomed just enough that both dashed
+  // boxes stay in frame; single-image modes centre the region itself.
+  const split = imageMode.value === 'split'
+  const colW = split ? frameW / 2 : frameW
   const canvasMode = imageMode.value === 'highlight' || imageMode.value === 'subtract'
-  const dims = canvasMode ? imageDims.value : sideDims('left')
-  const leftBox = regionBoxInColumn(colW, frameH, dims.width, dims.height, region, canvasMode ? { x: 0, y: 0 } : sideOffset('left'))
+  const leftDims = canvasMode ? imageDims.value : sideDims('left')
+  const leftBox = regionBoxInColumn(colW, frameH, leftDims.width, leftDims.height, region, canvasMode ? { x: 0, y: 0 } : sideOffset('left'))
   const centers = [{ x: leftBox.left + leftBox.width / 2, y: leftBox.top + leftBox.height / 2 }]
+  let regionBox = { width: leftBox.width, height: leftBox.height }
+  if (split) {
+    const rightDims = sideDims('right')
+    const rightBox = regionBoxInColumn(colW, frameH, rightDims.width, rightDims.height, region, sideOffset('right'))
+    centers.push({ x: colW + rightBox.left + rightBox.width / 2, y: rightBox.top + rightBox.height / 2 })
+    regionBox = {
+      width: Math.max(leftBox.width, rightBox.width),
+      height: Math.max(leftBox.height, rightBox.height),
+    }
+  }
   const view = focusRegionView({
     frameWidth: frameW,
     frameHeight: frameH,
     centers,
-    regionBox: { width: leftBox.width, height: leftBox.height },
+    regionBox,
     columnWidth: colW,
     rotateDeg: imageRotate.value,
   })
