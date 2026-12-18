@@ -8,7 +8,9 @@ import {
   decodeShareFragment,
   encodeShareFragment,
   foldRows,
+  hunkMergeState,
   normalizeForCompare,
+  rowMergeSide,
   stripVietnameseDiacritics,
   validateCustomPatterns,
 } from '../src/index.ts'
@@ -124,6 +126,79 @@ test('merge mixed decisions per hunk', () => {
   assert.equal(result.hunks.length, 2)
   const merged = applyMerge(left, right, result, { 0: 'left', 1: 'right' })
   assert.equal(merged, 'a1\nx\nb2')
+})
+
+test('stats split changed pair from pure removals (a/a/a/a -> aa)', () => {
+  const result = computeDiff('a\na\na\na', 'aa')
+  assert.deepEqual(result.rows.map(row => row.type), ['change', 'remove', 'remove', 'remove'])
+  assert.equal(result.stats.changed, 1)
+  assert.equal(result.stats.removed, 3)
+  assert.equal(result.stats.added, 0)
+  assert.equal(result.stats.hunks, 1)
+  // The changed pair carries both sides; pure removals have no right side.
+  assert.equal(result.rows[0]?.leftText, 'a')
+  assert.equal(result.rows[0]?.rightText, 'aa')
+  assert.equal(result.rows[1]?.rightText, null)
+})
+
+test('merge per row inside one hunk (a/a/a/a -> aa)', () => {
+  const left = 'a\na\na\na'
+  const right = 'aa'
+  const result = computeDiff(left, right)
+  // Default: whole hunk takes the right side.
+  assert.equal(applyMerge(left, right, result, {}), 'aa')
+  assert.equal(hunkMergeState(result, {}, 0), 'right')
+  // Keep the original text of the changed pair only; removals stay dropped.
+  assert.equal(applyMerge(left, right, result, { rows: { 0: 'left' } }), 'a')
+  // Keep two of the removed lines as well, drop the third.
+  const mixed = { rows: { 0: 'left', 1: 'left', 2: 'left', 3: 'right' } } as const
+  assert.equal(applyMerge(left, right, result, mixed), 'a\na\na')
+  assert.equal(hunkMergeState(result, mixed, 0), 'mixed')
+  assert.equal(rowMergeSide(result, mixed, 3), 'right')
+  // Row override wins over the hunk choice.
+  assert.equal(
+    applyMerge(left, right, result, { hunks: { 0: 'left' }, rows: { 0: 'right' } }),
+    'aa\na\na\na',
+  )
+  // Whole hunk left recreates the left text exactly.
+  assert.equal(applyMerge(left, right, result, { hunks: { 0: 'left' } }), left)
+})
+
+test('merge per row: single changed line', () => {
+  const left = 'một\nhai\nba'
+  const right = 'một\nHAI\nba'
+  const result = computeDiff(left, right)
+  assert.equal(result.stats.changed, 1)
+  assert.equal(applyMerge(left, right, result, { rows: { 1: 'left' } }), left)
+  assert.equal(applyMerge(left, right, result, { rows: { 1: 'right' } }), right)
+})
+
+test('merge per row: added/removed lines inside a block', () => {
+  const left = 'đầu\ngiữ\nxoá\ncuối'
+  const right = 'đầu\ngiữ\nthêm 1\nthêm 2\ncuối'
+  const result = computeDiff(left, right)
+  // 'xoá' pairs with 'thêm 1' as a change; 'thêm 2' is a pure addition.
+  assert.deepEqual(
+    result.rows.map(row => row.type),
+    ['equal', 'equal', 'change', 'add', 'equal'],
+  )
+  assert.equal(result.stats.changed, 1)
+  assert.equal(result.stats.added, 1)
+  assert.equal(result.stats.removed, 0)
+  // Take the changed pair from the right but drop the added line.
+  assert.equal(
+    applyMerge(left, right, result, { rows: { 3: 'left' } }),
+    'đầu\ngiữ\nthêm 1\ncuối',
+  )
+  // Keep the original changed line and also take the added line.
+  assert.equal(
+    applyMerge(left, right, result, { rows: { 2: 'left' } }),
+    'đầu\ngiữ\nxoá\nthêm 2\ncuối',
+  )
+  // Pure removal kept per row while the rest follows the right side.
+  const removed = computeDiff('x\ny\nz', 'x\nz')
+  assert.equal(removed.stats.removed, 1)
+  assert.equal(applyMerge('x\ny\nz', 'x\nz', removed, { rows: { 1: 'left' } }), 'x\ny\nz')
 })
 
 test('foldRows folds unchanged runs beyond context', () => {

@@ -340,15 +340,69 @@ export function createUnifiedPatch(
   )
 }
 
+export type MergeSide = 'left' | 'right'
+
+/**
+ * Merge choices for applyMerge. The legacy shape is a plain hunk map
+ * ({ [hunkId]: side }); the object shape adds per-row overrides keyed by
+ * row index in result.rows, which win over the hunk choice. A row with
+ * no choice defaults to 'right' (the modified side).
+ * Per-row meaning: 'change' picks that side's text, 'remove' keeps the
+ * line only on 'left', 'add' keeps the line only on 'right'.
+ */
+export type MergeDecisions =
+  | Record<number, MergeSide>
+  | { hunks?: Record<number, MergeSide>, rows?: Record<number, MergeSide> }
+
+function splitDecisions(decisions: MergeDecisions): {
+  hunks: Record<number, MergeSide>
+  rows: Record<number, MergeSide>
+} {
+  if ('hunks' in decisions || 'rows' in decisions) {
+    const object = decisions as { hunks?: Record<number, MergeSide>, rows?: Record<number, MergeSide> }
+    return { hunks: object.hunks ?? {}, rows: object.rows ?? {} }
+  }
+  return { hunks: decisions as Record<number, MergeSide>, rows: {} }
+}
+
+/** Effective merge side for one row (row override > hunk choice > 'right'). */
+export function rowMergeSide(
+  result: DiffResult,
+  decisions: MergeDecisions,
+  rowIndex: number,
+): MergeSide {
+  const { hunks, rows } = splitDecisions(decisions)
+  const row = result.rows[rowIndex]
+  if (!row || row.type === 'equal') return 'right'
+  return rows[rowIndex] ?? (row.hunkId === null ? 'right' : hunks[row.hunkId] ?? 'right')
+}
+
+/** 'left'/'right' when every changed row in the hunk agrees, else 'mixed'. */
+export function hunkMergeState(
+  result: DiffResult,
+  decisions: MergeDecisions,
+  hunkId: number,
+): MergeSide | 'mixed' {
+  const hunk = result.hunks[hunkId]
+  if (!hunk) return 'right'
+  let state: MergeSide | 'mixed' | null = null
+  for (let index = hunk.rowStart; index < hunk.rowEnd; index++) {
+    const side = rowMergeSide(result, decisions, index)
+    if (state === null) state = side
+    else if (state !== side) return 'mixed'
+  }
+  return state ?? 'right'
+}
+
 export function applyMerge(
   left: string,
   right: string,
   result: DiffResult,
-  decisions: Record<number, 'left' | 'right'>,
+  decisions: MergeDecisions,
 ): string {
   const lines: string[] = []
-  for (const row of result.rows) {
-    const decision = row.hunkId === null ? 'right' : (decisions[row.hunkId] ?? 'right')
+  result.rows.forEach((row, index) => {
+    const decision = rowMergeSide(result, decisions, index)
     if (row.type === 'equal') lines.push(row.leftText ?? '')
     else if (row.type === 'add') {
       if (decision === 'right') lines.push(row.rightText ?? '')
@@ -357,9 +411,10 @@ export function applyMerge(
     } else {
       lines.push((decision === 'left' ? row.leftText : row.rightText) ?? '')
     }
-  }
+  })
   if (lines.length === 0) return ''
-  const allLeft = result.hunks.length > 0 && result.hunks.every(hunk => decisions[hunk.id] === 'left')
+  const allLeft = result.hunks.length > 0
+    && result.rows.every((row, index) => row.type === 'equal' || rowMergeSide(result, decisions, index) === 'left')
   const trailingSource = allLeft ? left : right
   return lines.join('\n') + (trailingSource.endsWith('\n') ? '\n' : '')
 }

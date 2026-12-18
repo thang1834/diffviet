@@ -10,6 +10,12 @@
   --dv-remove-bg: #fee2e2;
   --dv-remove-strong: #fca5a5;
   --dv-remove-text: #7f1d1d;
+  /* Changed pair (same line edited) is amber so it never reads as a
+     pure removal/addition block; segment highlights stay red/green. */
+  --dv-change-bg: #fef3c7;
+  --dv-change-text: #78350f;
+  --dv-empty-bg: #f8fafc;
+  --dv-empty-text: #94a3b8;
   --dv-fold-bg: #f1f5f9;
 }
 .dark {
@@ -19,13 +25,19 @@
   --dv-remove-bg: #450a0a;
   --dv-remove-strong: #991b1b;
   --dv-remove-text: #fecaca;
+  --dv-change-bg: #451a03;
+  --dv-change-text: #fde68a;
+  --dv-empty-bg: #0f172a;
+  --dv-empty-text: #64748b;
   --dv-fold-bg: #1e293b;
 }
 
 .diff-row-add { background: var(--dv-add-bg); color: var(--dv-add-text); }
 .diff-row-remove { background: var(--dv-remove-bg); color: var(--dv-remove-text); }
-.diff-row-change-left { background: var(--dv-remove-bg); color: var(--dv-remove-text); }
-.diff-row-change-right { background: var(--dv-add-bg); color: var(--dv-add-text); }
+.diff-row-change-left, .diff-row-change-right { background: var(--dv-change-bg); color: var(--dv-change-text); }
+.diff-row-empty { background: var(--dv-empty-bg); color: var(--dv-empty-text); }
+.diff-line-copyable { cursor: copy; }
+.diff-line-copied { outline: 2px solid var(--ui-primary); outline-offset: -2px; }
 .diff-seg-changed-add { background: var(--dv-add-strong); border-radius: 2px; }
 .diff-seg-changed-remove { background: var(--dv-remove-strong); border-radius: 2px; }
 .diff-fold { background: var(--dv-fold-bg); }
