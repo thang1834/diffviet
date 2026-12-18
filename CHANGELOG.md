@@ -9,6 +9,16 @@ dụng nên các mục dưới đây ghi thay đổi tài liệu và quyết đ�
 
 ## [Unreleased]
 
+### Changed (đồng bộ layout kết quả, 18/12/2026)
+
+- Phần kết quả mọi khung cùng một chuẩn: khung bo góc, hàng tiêu đề
+  "Kết quả ..." + tên file, nút copy + dropdown tải + phóng to căn
+  phải trên hàng tiêu đề, số dòng, click nội dung copy toàn bộ
+  (kéo bôi đen không copy đè), badge "Đã copy toàn bộ". Áp dụng cho
+  kết quả merge của DiffTool/MergeTool (EditorPane readonly dùng
+  chung), kết quả định dạng (copy/tải chuyển lên hàng tiêu đề) và
+  GitHub diff/share viewer (panel `ResultPanel` dùng chung).
+
 ### Changed (tuỳ chọn so sánh tự lưu theo tài khoản, 18/12/2026)
 
 - Modal Tuỳ chọn so sánh không còn tràn ngang (nhãn trên, select

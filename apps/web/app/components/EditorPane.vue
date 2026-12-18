@@ -14,7 +14,9 @@ const props = withDefaults(defineProps<{
   vi?: boolean
   /** When set (even empty string), show the upload icon file picker. */
   accept?: string
-}>(), { sublabel: '', placeholder: '', rows: 12, readonly: false, vi: true, accept: undefined })
+  /** Readonly result pane: click copies the whole content (drag-select wins). */
+  copyAllOnClick?: boolean
+}>(), { sublabel: '', placeholder: '', rows: 12, readonly: false, vi: true, accept: undefined, copyAllOnClick: false })
 
 const emit = defineEmits<{
   'update:modelValue': [value: string]
@@ -26,6 +28,17 @@ const expanded = ref(false)
 const gutterScroll = ref(0)
 const expandedGutterScroll = ref(0)
 const count = computed(() => lineCount(props.modelValue))
+
+const copiedAll = ref(false)
+let copiedTimer: ReturnType<typeof setTimeout> | null = null
+async function onTextareaClick() {
+  if (!props.copyAllOnClick || !props.modelValue) return
+  if (window.getSelection()?.toString()) return
+  await navigator.clipboard.writeText(props.modelValue).catch(() => {})
+  copiedAll.value = true
+  if (copiedTimer) clearTimeout(copiedTimer)
+  copiedTimer = setTimeout(() => { copiedAll.value = false }, 2000)
+}
 
 function onInput(event: Event) {
   emit('update:modelValue', (event.target as HTMLTextAreaElement).value)
@@ -54,6 +67,7 @@ const iconBtnCls = 'rounded-md p-1.5 text-neutral-500 hover:bg-neutral-100 hover
       <span class="text-sm font-medium">
         {{ label }}
         <span v-if="sublabel" class="text-sm font-normal text-neutral-500">({{ sublabel }})</span>
+        <span v-if="copiedAll" role="status" class="ml-2 rounded bg-teal-600 px-1.5 py-0.5 text-xs font-normal text-white">{{ vi ? 'Đã copy toàn bộ.' : 'Copied all.' }}</span>
       </span>
       <span class="flex items-center gap-1">
         <button
@@ -88,8 +102,10 @@ const iconBtnCls = 'rounded-md p-1.5 text-neutral-500 hover:bg-neutral-100 hover
       <textarea
         :value="modelValue" :rows="rows" wrap="off" spellcheck="false" :readonly="readonly"
         class="min-w-0 flex-1 resize-y bg-transparent p-3 pl-2 font-mono text-sm leading-6 outline-none"
+        :class="copyAllOnClick ? 'cursor-copy' : ''"
         :placeholder="placeholder" :aria-label="label"
-        @input="onInput" @scroll="gutterScroll = ($event.target as HTMLTextAreaElement).scrollTop"
+        :title="copyAllOnClick ? (vi ? 'Click để copy toàn bộ kết quả' : 'Click to copy the whole result') : undefined"
+        @input="onInput" @click="onTextareaClick" @scroll="gutterScroll = ($event.target as HTMLTextAreaElement).scrollTop"
       />
     </div>
 
@@ -123,8 +139,10 @@ const iconBtnCls = 'rounded-md p-1.5 text-neutral-500 hover:bg-neutral-100 hover
         <textarea
           :value="modelValue" wrap="off" spellcheck="false" :readonly="readonly" autofocus
           class="min-w-0 flex-1 resize-none bg-transparent p-3 pl-2 font-mono text-sm leading-6 outline-none"
+          :class="copyAllOnClick ? 'cursor-copy' : ''"
           :placeholder="placeholder" :aria-label="label"
-          @input="onInput" @scroll="expandedGutterScroll = ($event.target as HTMLTextAreaElement).scrollTop"
+          :title="copyAllOnClick ? (vi ? 'Click để copy toàn bộ kết quả' : 'Click to copy the whole result') : undefined"
+          @input="onInput" @click="onTextareaClick" @scroll="expandedGutterScroll = ($event.target as HTMLTextAreaElement).scrollTop"
         />
       </div>
     </div>

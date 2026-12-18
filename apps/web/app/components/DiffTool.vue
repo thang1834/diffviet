@@ -936,21 +936,17 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
         :initial-right-name="rightName"
       />
 
-      <details v-if="result.stats.hunks" class="rounded-lg border border-neutral-200 p-3 dark:border-neutral-800">
-        <summary class="flex cursor-pointer items-center gap-2 font-medium">
-          <span>{{ t('mergedResult') }}</span>
-          <span class="text-sm font-normal text-neutral-500">({{ mergedFileName }})</span>
-          <span class="ml-auto" @click.prevent.stop>
+      <div v-if="result.stats.hunks" class="rounded-lg border border-neutral-200 p-3 dark:border-neutral-800">
+        <EditorPane
+          :model-value="mergedText" :label="t('mergedResult')" :sublabel="mergedFileName" :rows="10" readonly copy-all-on-click
+          :vi="locale === 'vi'"
+        >
+          <template #actions>
+            <IconBtn icon="copy" :label="locale === 'vi' ? 'Copy toàn bộ kết quả' : 'Copy whole result'" @click="copyMerged" />
             <DownloadMenu align="right" :label="t('download')" :options="downloadOptions" @select="onDownloadSelect" />
-          </span>
-        </summary>
-        <textarea
-          :value="mergedText" readonly rows="10"
-          class="mt-2 w-full cursor-copy rounded-md border border-neutral-300 bg-transparent p-3 font-mono text-sm dark:border-neutral-700"
-          :title="locale === 'vi' ? 'Click để copy toàn bộ kết quả' : 'Click to copy the whole result'"
-          @click="copyMerged"
-        />
-      </details>
+          </template>
+        </EditorPane>
+      </div>
     </div>
     <ShortcutModal v-if="showShortcuts" @close="showShortcuts = false" />
   </section>

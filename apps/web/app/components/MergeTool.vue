@@ -165,13 +165,14 @@ const { copiedKey, onLinePointerDown, onLineClick } = useLineCopy()
         </div>
       </div>
 
-      <div class="space-y-2">
-        <EditorPane :model-value="resolvedText" :label="L.result" :rows="14" readonly :vi="locale === 'vi'" />
-        <div class="flex flex-wrap items-center gap-2">
-          <IconBtn icon="copy" :label="L.copy" @click="copyResult" />
-          <IconBtn icon="download" :label="L.download" @click="downloadResult" />
-          <span v-if="notice" role="status" class="text-sm">{{ notice }}</span>
-        </div>
+      <div class="space-y-2 rounded-lg border border-neutral-200 p-3 dark:border-neutral-800">
+        <EditorPane :model-value="resolvedText" :label="L.result" sublabel="merged.txt" :rows="14" readonly copy-all-on-click :vi="locale === 'vi'">
+          <template #actions>
+            <IconBtn icon="copy" :label="L.copy" @click="copyResult" />
+            <DownloadMenu align="right" :label="locale === 'vi' ? 'Tải xuống' : 'Download'" :options="[{ id: 'txt', label: L.download, detail: 'merged.txt', icon: 'file-text' }]" @select="downloadResult" />
+          </template>
+        </EditorPane>
+        <p v-if="notice" role="status" class="text-sm">{{ notice }}</p>
       </div>
     </template>
   </section>

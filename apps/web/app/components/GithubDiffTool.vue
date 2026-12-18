@@ -266,14 +266,8 @@ const visibleRows = computed(() => diff.value ? diff.value.rows.slice(0, renderL
 
     <IconBtn icon="compare" primary :disabled="!contents.left && !contents.right" :label="L.compare" :text="L.compare" @click="compare" />
 
-    <section v-if="diff" class="space-y-3" :class="resultExpanded ? 'fixed inset-0 z-50 overflow-auto bg-white p-4 dark:bg-neutral-950' : ''">
-      <div class="flex items-center justify-between gap-2">
-        <p role="status" class="text-sm font-medium">
-          <span class="text-green-700 dark:text-green-300">+{{ diff.stats.added }} {{ L.added }}</span> ·
-          <span class="text-red-700 dark:text-red-300">−{{ diff.stats.removed }} {{ L.removed }}</span> ·
-          <span class="text-amber-700 dark:text-amber-300">~{{ diff.stats.changed }} {{ L.changed }}</span>
-          <span v-if="copiedKey" role="status" class="ml-2 rounded bg-teal-600 px-1.5 py-0.5 text-xs font-normal text-white">{{ locale === 'vi' ? 'Đã copy dòng.' : 'Line copied.' }}</span>
-        </p>
+    <ResultPanel v-if="diff" :title="locale === 'vi' ? 'Kết quả so sánh' : 'Comparison result'" :class="resultExpanded ? 'fixed inset-0 z-50 overflow-auto bg-white dark:bg-neutral-950' : ''">
+      <template #actions>
         <button
           type="button"
           class="rounded-md p-1.5 text-neutral-500 hover:bg-neutral-100 hover:text-teal-700 dark:hover:bg-neutral-800 dark:hover:text-teal-300"
@@ -283,7 +277,13 @@ const visibleRows = computed(() => diff.value ? diff.value.rows.slice(0, renderL
         >
           <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 3 21 3 21 9" /><polyline points="9 21 3 21 3 15" /><line x1="21" x2="14" y1="3" y2="10" /><line x1="3" x2="10" y1="21" y2="14" /></svg>
         </button>
-      </div>
+      </template>
+      <p role="status" class="text-sm font-medium">
+          <span class="text-green-700 dark:text-green-300">+{{ diff.stats.added }} {{ L.added }}</span> ·
+          <span class="text-red-700 dark:text-red-300">−{{ diff.stats.removed }} {{ L.removed }}</span> ·
+          <span class="text-amber-700 dark:text-amber-300">~{{ diff.stats.changed }} {{ L.changed }}</span>
+          <span v-if="copiedKey" role="status" class="ml-2 rounded bg-teal-600 px-1.5 py-0.5 text-xs font-normal text-white">{{ locale === 'vi' ? 'Đã copy dòng.' : 'Line copied.' }}</span>
+        </p>
       <p v-if="diff.stats.added + diff.stats.removed + diff.stats.changed === 0" class="text-sm">{{ L.noDiff }}</p>
       <div class="overflow-x-auto rounded-lg border border-neutral-200 font-mono text-sm dark:border-neutral-800">
         <div
@@ -309,6 +309,6 @@ const visibleRows = computed(() => diff.value ? diff.value.rows.slice(0, renderL
       <UButton v-if="diff.rows.length > renderLimit" size="sm" variant="soft" @click="renderLimit += 1000">
         {{ L.showMore }} ({{ diff.rows.length - renderLimit }})
       </UButton>
-    </section>
+    </ResultPanel>
   </section>
 </template>

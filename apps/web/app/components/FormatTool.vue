@@ -623,6 +623,15 @@ const downloadOptions = computed(() => {
   return [html, pdf]
 })
 
+const copiedReport = ref(false)
+async function copyReport() {
+  if (!reportData.value) return
+  const report = await import('@diffviet/format-core/report')
+  await navigator.clipboard.writeText(report.reportToPlainLines(reportData.value).join('\n')).catch(() => {})
+  copiedReport.value = true
+  setTimeout(() => { copiedReport.value = false }, 2000)
+}
+
 function onDownloadSelect(id: string) {
   if (id === 'png') exportOverlayPng()
   else if (id === 'pdf') void exportPdfReport()
@@ -767,7 +776,14 @@ function loadSample() {
     <p v-if="errorMessage" role="alert" class="rounded-md bg-red-50 p-3 text-sm text-red-800 dark:bg-red-950 dark:text-red-200">{{ errorMessage }}</p>
     <p v-if="notice" role="status" class="rounded-md bg-amber-50 p-3 text-sm text-amber-900 dark:bg-amber-950 dark:text-amber-100">{{ notice }}</p>
     <div v-if="summary || resultHtml" class="space-y-1">
-      <h3 class="text-lg font-semibold">{{ vi ? 'Kết quả so sánh' : 'Comparison result' }}</h3>
+      <div class="flex flex-wrap items-center gap-2">
+        <h3 class="text-lg font-semibold">{{ vi ? 'Kết quả so sánh' : 'Comparison result' }}</h3>
+        <span v-if="copiedReport" role="status" class="rounded bg-teal-600 px-1.5 py-0.5 text-xs text-white">{{ vi ? 'Đã copy toàn bộ.' : 'Copied all.' }}</span>
+        <span v-if="reportData" class="ml-auto flex items-center gap-1">
+          <IconBtn icon="copy" :label="vi ? 'Copy toàn bộ kết quả' : 'Copy whole result'" @click="copyReport" />
+          <DownloadMenu align="right" :label="vi ? 'Tải xuống' : 'Download'" :options="downloadOptions" @select="onDownloadSelect" />
+        </span>
+      </div>
       <p v-if="summary" class="font-semibold" aria-live="polite">{{ summary }}</p>
     </div>
 
@@ -810,7 +826,7 @@ function loadSample() {
     </div>
 
     <!-- Result tables are built with escaped content only (esc()). -->
-    <div v-if="resultHtml" :class="resultExpanded ? 'fixed inset-0 z-50 overflow-auto bg-white p-4 dark:bg-neutral-950' : ''">
+    <div v-if="resultHtml" :class="resultExpanded ? 'fixed inset-0 z-50 overflow-auto bg-white p-4 dark:bg-neutral-950' : 'rounded-lg border border-neutral-200 p-3 dark:border-neutral-800'">
       <div class="mb-2 flex items-center justify-between gap-2">
         <span v-if="copiedKey" role="status" class="text-sm text-teal-700 dark:text-teal-300">{{ vi ? 'Đã copy dòng.' : 'Line copied.' }}</span>
         <span v-else class="text-xs text-neutral-500">{{ vi ? 'Click vào dòng để copy' : 'Click a row to copy it' }}</span>
@@ -881,8 +897,5 @@ function loadSample() {
       </p>
     </div>
 
-    <div v-if="reportData" class="flex flex-wrap gap-2">
-      <DownloadMenu :label="vi ? 'Tải xuống' : 'Download'" :options="downloadOptions" @select="onDownloadSelect" />
-    </div>
   </section>
 </template>
