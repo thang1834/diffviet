@@ -178,7 +178,8 @@ test('wasm-diff: ops become rows/hunks/stats with word refinement', () => {
     stats: { added: 2, removed: 1, unchanged: 1, hunks: 1 },
   }))
   const result = buildResultFromWasmOps('title\nprice 100', 'title\nprice 120\nextra', {}, output)
-  assert.deepEqual(result.stats, { added: 1, removed: 0, changed: 1, unchanged: 1, hunks: 1 })
+  // Change row and added row are separate merge blocks (same as diff-core).
+  assert.deepEqual(result.stats, { added: 1, removed: 0, changed: 1, unchanged: 1, hunks: 2 })
   const change = result.rows.find(row => row.type === 'change')!
   assert.equal(change.hunkId, 0)
   assert.ok(change.leftSegments.some(seg => seg.changed && seg.text.includes('100')))

@@ -118,9 +118,9 @@ const { copiedKey, onLinePointerDown, onLineClick } = useLineCopy()
     </div>
 
     <div class="flex flex-wrap gap-2">
-      <UButton @click="run">{{ L.run }}</UButton>
-      <UButton variant="soft" @click="loadSample">{{ L.sample }}</UButton>
-      <UButton variant="soft" @click="clearAll">{{ L.clear }}</UButton>
+      <IconBtn icon="merge" primary :label="L.run" :text="L.run" @click="run" />
+      <IconBtn icon="sample" :label="L.sample" @click="loadSample" />
+      <IconBtn icon="trash" danger :label="L.clear" @click="clearAll" />
     </div>
 
     <template v-if="result">
@@ -162,8 +162,8 @@ const { copiedKey, onLinePointerDown, onLineClick } = useLineCopy()
       <div class="space-y-2">
         <EditorPane :model-value="resolvedText" :label="L.result" :rows="14" readonly :vi="locale === 'vi'" />
         <div class="flex flex-wrap items-center gap-2">
-          <UButton size="sm" variant="soft" @click="copyResult">{{ L.copy }}</UButton>
-          <UButton size="sm" variant="soft" @click="downloadResult">{{ L.download }}</UButton>
+          <IconBtn icon="copy" :label="L.copy" @click="copyResult" />
+          <IconBtn icon="download" :label="L.download" @click="downloadResult" />
           <span v-if="notice" role="status" class="text-sm">{{ notice }}</span>
         </div>
       </div>

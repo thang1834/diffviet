@@ -219,7 +219,7 @@ onMounted(() => { load() })
     <form v-else-if="phase === 'need-password'" class="max-w-md space-y-3" @submit.prevent="load(sharePassword)">
       <p>{{ L.passwordPrompt }}</p>
       <input v-model="sharePassword" type="password" autocomplete="off" class="w-full rounded-md border border-neutral-300 bg-transparent px-3 py-2 dark:border-neutral-700">
-      <UButton type="submit">{{ L.open }}</UButton>
+      <IconBtn type="submit" icon="unlock" primary :label="L.open" :text="L.open" />
       <p v-if="error" role="alert" class="rounded-md bg-red-50 p-3 text-sm text-red-800 dark:bg-red-950 dark:text-red-200">{{ error }}</p>
     </form>
 
@@ -289,7 +289,7 @@ onMounted(() => { load() })
           </span>
           <span v-if="comment.authorName" class="font-medium">{{ comment.authorName }}</span>
           <span class="min-w-0 flex-1 whitespace-pre-wrap">{{ comment.decryptError ? L.undecryptable : comment.body }}</span>
-          <UButton size="xs" color="error" variant="ghost" @click="deleteComment(comment.id)">{{ L.delete }}</UButton>
+          <IconBtn icon="trash" danger :label="L.delete" @click="deleteComment(comment.id)" />
         </div>
         <div class="grid gap-3 sm:grid-cols-[auto_auto_1fr]">
           <label class="text-sm">{{ L.side }}
@@ -308,7 +308,7 @@ onMounted(() => { load() })
         <label class="block text-sm">{{ L.body }}
           <textarea v-model="commentBody" rows="3" class="mt-1 w-full rounded-md border border-neutral-300 bg-transparent p-2 dark:border-neutral-700" />
         </label>
-        <UButton size="sm" :loading="busy" :disabled="!commentBody.trim()" @click="sendComment">{{ L.send }}</UButton>
+        <IconBtn icon="send" primary :loading="busy" :disabled="!commentBody.trim()" :label="L.send" @click="sendComment" />
         <p v-if="commentError" role="alert" class="rounded-md bg-red-50 p-3 text-sm text-red-800 dark:bg-red-950 dark:text-red-200">{{ commentError }}</p>
       </section>
     </template>

@@ -663,12 +663,8 @@ function loadSample() {
           <option value="xml">XML</option>
         </select>
       </label>
-      <UButton v-if="mode === 'structured' || mode === 'table'" size="sm" variant="soft" @click="loadSample">
-        {{ vi ? 'Ví dụ mẫu' : 'Load sample' }}
-      </UButton>
-      <UButton size="sm" :loading="running" @click="compare">
-        {{ running ? (vi ? 'Đang so sánh…' : 'Comparing…') : (vi ? 'So sánh' : 'Compare') }}
-      </UButton>
+      <IconBtn v-if="mode === 'structured' || mode === 'table'" icon="sample" :label="vi ? 'Ví dụ mẫu' : 'Load sample'" @click="loadSample" />
+      <IconBtn icon="compare" primary :loading="running" :label="running ? (vi ? 'Đang so sánh…' : 'Comparing…') : (vi ? 'So sánh' : 'Compare')" :text="running ? (vi ? 'Đang so sánh…' : 'Comparing…') : (vi ? 'So sánh' : 'Compare')" @click="compare" />
     </div>
 
     <div class="grid gap-4 lg:grid-cols-2">
@@ -748,7 +744,7 @@ function loadSample() {
         {{ threshold }}
       </label>
       <label class="flex items-center gap-1"><input v-model="alignCenter" type="checkbox"> {{ vi ? 'Căn giữa khi khác kích thước' : 'Center-align different sizes' }}</label>
-      <UButton size="xs" variant="soft" @click="compare">{{ vi ? 'Tính lại' : 'Recompute' }}</UButton>
+      <IconBtn icon="refresh" :label="vi ? 'Tính lại' : 'Recompute'" @click="compare" />
     </div>
 
     <p v-if="errorMessage" role="alert" class="rounded-md bg-red-50 p-3 text-sm text-red-800 dark:bg-red-950 dark:text-red-200">{{ errorMessage }}</p>
@@ -791,7 +787,7 @@ function loadSample() {
           <li v-for="change in exifChanges" :key="change.key">{{ change.key }}: {{ change.left ?? '—' }} → {{ change.right ?? '—' }}</li>
         </ul>
       </div>
-      <UButton size="sm" variant="soft" @click="exportOverlayPng">{{ vi ? 'Tải ảnh diff PNG' : 'Download diff PNG' }}</UButton>
+      <IconBtn icon="image" :label="vi ? 'Tải ảnh diff PNG' : 'Download diff PNG'" @click="exportOverlayPng" />
     </div>
 
     <!-- Result tables are built with escaped content only (esc()). -->
@@ -867,8 +863,8 @@ function loadSample() {
     </div>
 
     <div v-if="reportData" class="flex flex-wrap gap-2">
-      <UButton size="sm" variant="soft" @click="exportHtmlReport">{{ vi ? 'Tải báo cáo HTML' : 'Download HTML report' }}</UButton>
-      <UButton size="sm" variant="soft" @click="exportPdfReport">{{ vi ? 'Tải báo cáo PDF' : 'Download PDF report' }}</UButton>
+      <IconBtn icon="file-code" :label="vi ? 'Tải báo cáo HTML' : 'Download HTML report'" @click="exportHtmlReport" />
+      <IconBtn icon="file-text" :label="vi ? 'Tải báo cáo PDF' : 'Download PDF report'" @click="exportPdfReport" />
     </div>
   </section>
 </template>

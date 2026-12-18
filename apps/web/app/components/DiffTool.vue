@@ -499,17 +499,17 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
 <template>
   <section class="space-y-4" :aria-label="t('compare')">
     <div class="flex flex-wrap items-center gap-2">
-      <UButton size="sm" variant="soft" @click="loadSample">{{ t('sample') }}</UButton>
-      <UButton size="sm" variant="soft" @click="swap">{{ t('swap') }}</UButton>
-      <UButton size="sm" variant="soft" @click="left = ''; right = ''; result = null">{{ t('clear') }}</UButton>
-      <UButton size="sm" :loading="running" @click="runDiff">{{ running ? t('computing') : t('compare') }}</UButton>
-      <UButton v-if="running" size="sm" color="error" variant="soft" @click="cancel">{{ t('cancel') }}</UButton>
+      <IconBtn icon="sample" :label="t('sample')" @click="loadSample" />
+      <IconBtn icon="swap" :label="t('swap')" @click="swap" />
+      <IconBtn icon="trash" danger :label="t('clear')" @click="left = ''; right = ''; result = null" />
+      <IconBtn icon="compare" primary :loading="running" :label="running ? t('computing') : t('compare')" :text="running ? t('computing') : t('compare')" @click="runDiff" />
+      <IconBtn v-if="running" icon="x" danger :label="t('cancel')" @click="cancel" />
       <span class="mx-1 hidden h-6 w-px bg-neutral-300 dark:bg-neutral-700 sm:block" />
-      <UButton size="sm" :variant="viewMode === 'side' ? 'solid' : 'soft'" @click="viewMode = 'side'">{{ t('sideBySide') }}</UButton>
-      <UButton size="sm" :variant="viewMode === 'unified' ? 'solid' : 'soft'" @click="viewMode = 'unified'">{{ t('unified') }}</UButton>
+      <IconBtn icon="columns" :active="viewMode === 'side'" :label="t('sideBySide')" @click="viewMode = 'side'" />
+      <IconBtn icon="rows" :active="viewMode === 'unified'" :label="t('unified')" @click="viewMode = 'unified'" />
       <span class="mx-1 hidden h-6 w-px bg-neutral-300 dark:bg-neutral-700 sm:block" />
-      <UButton size="sm" :variant="editorMode === 'textarea' ? 'solid' : 'soft'" @click="editorMode = 'textarea'">{{ t('editorTextarea') }}</UButton>
-      <UButton size="sm" :variant="editorMode === 'codemirror' ? 'solid' : 'soft'" @click="editorMode = 'codemirror'">{{ t('editorCodeMirror') }}</UButton>
+      <IconBtn icon="type" :active="editorMode === 'textarea'" :label="t('editorTextarea')" @click="editorMode = 'textarea'" />
+      <IconBtn icon="code" :active="editorMode === 'codemirror'" :label="t('editorCodeMirror')" @click="editorMode = 'codemirror'" />
       <label class="text-sm">{{ t('granularity') }}
         <select v-model="granularity" class="ml-1 rounded-md border border-neutral-300 bg-transparent px-2 py-1 dark:border-neutral-700">
           <option value="line">{{ t('line') }}</option>
@@ -558,9 +558,9 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
         </label>
       </div>
       <div class="mt-3 flex flex-wrap gap-2">
-        <UButton size="xs" variant="soft" @click="saveProfile">{{ t('saveProfile') }}</UButton>
-        <UButton size="xs" variant="soft" @click="showHistory = !showHistory">{{ t('history') }} ({{ history.length }})</UButton>
-        <UButton size="xs" variant="soft" @click="showShortcuts = !showShortcuts">{{ t('shortcuts') }} (Ctrl+K)</UButton>
+        <IconBtn icon="save" :label="t('saveProfile')" @click="saveProfile" />
+        <IconBtn icon="history" :active="showHistory" :label="`${t('history')} (${history.length})`" @click="showHistory = !showHistory"><span class="text-xs">{{ history.length }}</span></IconBtn>
+        <IconBtn icon="keyboard" :active="showShortcuts" :label="`${t('shortcuts')} (Ctrl+K)`" @click="showShortcuts = !showShortcuts" />
       </div>
       <div v-if="showShortcuts" class="mt-2 text-sm text-neutral-600 dark:text-neutral-300">
         Ctrl/Cmd+K hiện/ẩn phím tắt · Alt+↓/↑ thay đổi sau/trước · Alt+1/Alt+2 merge trái/phải · Ctrl/Cmd+Enter so sánh · Ctrl/Cmd+Shift+U đổi hai cột/một cột · Esc huỷ
@@ -572,7 +572,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
           <span class="text-neutral-500">{{ new Date(entry.createdAt).toLocaleString(locale === 'vi' ? 'vi-VN' : 'en-US') }}</span>
           <UButton size="xs" color="error" variant="ghost" @click="deleteHistory(entry.id).then(async () => history = await listHistory())">×</UButton>
         </div>
-        <UButton v-if="history.length" size="xs" color="error" variant="soft" @click="clearHistory().then(() => history = [])">{{ t('deleteAll') }}</UButton>
+        <IconBtn v-if="history.length" icon="trash" danger :label="t('deleteAll')" @click="clearHistory().then(() => history = [])" />
       </div>
     </details>
 
@@ -696,8 +696,8 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
         <strong v-if="result.stats.hunks">
           {{ t('changeOf').replace('{current}', String(currentHunk + 1)).replace('{total}', String(result.stats.hunks)) }}
         </strong>
-        <UButton size="sm" variant="soft" :disabled="!result.stats.hunks" @click="goToHunk(-1)">↑ {{ t('prevChange') }}</UButton>
-        <UButton size="sm" variant="soft" :disabled="!result.stats.hunks" @click="goToHunk(1)">↓ {{ t('nextChange') }}</UButton>
+        <IconBtn icon="chevron-up" :disabled="!result.stats.hunks" :label="t('prevChange')" @click="goToHunk(-1)" />
+        <IconBtn icon="chevron-down" :disabled="!result.stats.hunks" :label="t('nextChange')" @click="goToHunk(1)" />
         <span>
           <span class="font-medium text-amber-700 dark:text-amber-300">~{{ result.stats.changed }} {{ t('changed') }}</span> ·
           <span class="font-medium text-red-700 dark:text-red-300">−{{ result.stats.removed }} {{ t('removed') }}</span> ·
@@ -730,8 +730,8 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
                 <span class="font-normal text-neutral-500">({{ hunkSummary(item.row.hunkId) }})</span>
               </span>
               <span class="ml-auto flex flex-wrap gap-2">
-                <UButton size="sm" color="error" :variant="hunkState(item.row.hunkId) === 'left' ? 'solid' : 'soft'" @click="decide(item.row.hunkId, 'left')">← {{ t('acceptLeft') }}</UButton>
-                <UButton size="sm" color="success" :variant="hunkState(item.row.hunkId) === 'right' ? 'solid' : 'soft'" @click="decide(item.row.hunkId, 'right')">{{ t('acceptRight') }} →</UButton>
+                <IconBtn icon="arrow-right" danger :active="hunkState(item.row.hunkId) === 'left'" :label="t('acceptLeft')" @click="decide(item.row.hunkId, 'left')" />
+                <IconBtn icon="arrow-left" :active="hunkState(item.row.hunkId) === 'right'" :label="t('acceptRight')" @click="decide(item.row.hunkId, 'right')" />
               </span>
             </div>
             <div v-if="viewMode === 'side'" class="grid grid-cols-[2.75rem_minmax(0,1fr)_3.75rem_2.75rem_minmax(0,1fr)]">
@@ -829,15 +829,15 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
       </UButton>
 
       <div class="flex flex-wrap gap-2">
-        <UButton size="sm" variant="soft" @click="decideAll('right')">{{ t('acceptAll') }}</UButton>
-        <UButton size="sm" variant="soft" @click="decideAll('left')">{{ t('rejectAll') }}</UButton>
-        <UButton size="sm" variant="soft" :disabled="!undoStack.length" @click="undoMerge">{{ t('undo') }}</UButton>
-        <UButton size="sm" variant="soft" @click="exportPatch(false)">{{ t('copyPatch') }}</UButton>
-        <UButton size="sm" variant="soft" @click="exportPatch(true)">{{ t('downloadPatch') }}</UButton>
-        <UButton size="sm" variant="soft" @click="exportHtml">{{ t('downloadHtml') }}</UButton>
-        <UButton size="sm" variant="soft" @click="download('diffviet-merged.txt', mergedText)">{{ t('downloadText') }}</UButton>
-        <UButton size="sm" @click="shareLink">{{ t('share') }}</UButton>
-        <UButton size="sm" variant="soft" @click="showShareCreate = !showShareCreate">{{ t('shareLink') }}</UButton>
+        <IconBtn icon="arrow-left" :label="t('acceptAll')" @click="decideAll('right')" />
+        <IconBtn icon="arrow-right" danger :label="t('rejectAll')" @click="decideAll('left')" />
+        <IconBtn icon="undo" :disabled="!undoStack.length" :label="t('undo')" @click="undoMerge" />
+        <IconBtn icon="copy" :label="t('copyPatch')" @click="exportPatch(false)" />
+        <IconBtn icon="download" :label="t('downloadPatch')" @click="exportPatch(true)" />
+        <IconBtn icon="file-code" :label="t('downloadHtml')" @click="exportHtml" />
+        <IconBtn icon="file-text" :label="t('downloadText')" @click="download('diffviet-merged.txt', mergedText)" />
+        <IconBtn icon="share" primary :label="t('share')" @click="shareLink" />
+        <IconBtn icon="lock" :active="showShareCreate" :label="t('shareLink')" @click="showShareCreate = !showShareCreate" />
       </div>
       <AiSummaryPanel :result="result" :left-name="leftName" :right-name="rightName" />
       <LazyShareCreateForm

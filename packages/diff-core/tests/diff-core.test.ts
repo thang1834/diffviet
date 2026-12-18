@@ -134,7 +134,8 @@ test('stats split changed pair from pure removals (a/a/a/a -> aa)', () => {
   assert.equal(result.stats.changed, 1)
   assert.equal(result.stats.removed, 3)
   assert.equal(result.stats.added, 0)
-  assert.equal(result.stats.hunks, 1)
+  // Changed pair and pure removals are separate merge blocks.
+  assert.equal(result.stats.hunks, 2)
   // The changed pair carries both sides; pure removals have no right side.
   assert.equal(result.rows[0]?.leftText, 'a')
   assert.equal(result.rows[0]?.rightText, 'aa')
@@ -153,15 +154,18 @@ test('merge per row inside one hunk (a/a/a/a -> aa)', () => {
   // Keep two of the removed lines as well, drop the third.
   const mixed = { rows: { 0: 'left', 1: 'left', 2: 'left', 3: 'right' } } as const
   assert.equal(applyMerge(left, right, result, mixed), 'a\na\na')
-  assert.equal(hunkMergeState(result, mixed, 0), 'mixed')
+  assert.equal(hunkMergeState(result, mixed, 0), 'left')
+  assert.equal(hunkMergeState(result, mixed, 1), 'mixed')
   assert.equal(rowMergeSide(result, mixed, 3), 'right')
   // Row override wins over the hunk choice.
   assert.equal(
     applyMerge(left, right, result, { hunks: { 0: 'left' }, rows: { 0: 'right' } }),
-    'aa\na\na\na',
+    'aa',
   )
-  // Whole hunk left recreates the left text exactly.
-  assert.equal(applyMerge(left, right, result, { hunks: { 0: 'left' } }), left)
+  // Block 0 (changed pair) left alone does not resurrect removed lines:
+  // they are block 1 and stay dropped until that block is kept too.
+  assert.equal(applyMerge(left, right, result, { hunks: { 0: 'left' } }), 'a')
+  assert.equal(applyMerge(left, right, result, { hunks: { 0: 'left', 1: 'left' } }), left)
 })
 
 test('merge per row: single changed line', () => {
@@ -259,4 +263,47 @@ test('moved block still produces sane rows', () => {
   const result = computeDiff('a\nb\nc\nd', 'c\nd\na\nb')
   assert.ok(result.rows.length >= 4)
   assert.equal(applyMerge('a\nb\nc\nd', 'c\nd\na\nb', result, {}), 'c\nd\na\nb')
+})
+
+test('block merge only affects its own block (multi-block regression)', () => {
+  // Three separated change blocks: keeping block 0 original must not
+  // flip blocks 1-2, and vice versa. Mirrors the UI decide() expansion
+  // (set every row of one hunk) used by the block buttons.
+  const left = 'a1\nsame1\na2\nsame2\na3'
+  const right = 'b1\nsame1\nb2\nsame2\nb3'
+  const result = computeDiff(left, right)
+  assert.equal(result.hunks.length, 3)
+  const decideBlock = (decisions: Record<number, 'left' | 'right'>, hunkId: number, side: 'left' | 'right') => {
+    const hunk = result.hunks[hunkId]!
+    const next = { ...decisions }
+    for (let index = hunk.rowStart; index < hunk.rowEnd; index++) next[index] = side
+    return next
+  }
+  let decisions = decideBlock({}, 0, 'left')
+  assert.equal(applyMerge(left, right, result, { rows: decisions }), 'a1\nsame1\nb2\nsame2\nb3')
+  assert.deepEqual([0, 1, 2].map(id => hunkMergeState(result, { rows: decisions }, id)), ['left', 'right', 'right'])
+  decisions = decideBlock(decisions, 1, 'left')
+  assert.equal(applyMerge(left, right, result, { rows: decisions }), 'a1\nsame1\na2\nsame2\nb3')
+  assert.deepEqual([0, 1, 2].map(id => hunkMergeState(result, { rows: decisions }, id)), ['left', 'left', 'right'])
+  // Per-row choice inside one block leaves other blocks untouched.
+  const rowOnly = { rows: { 4: 'left' } } as const
+  assert.equal(applyMerge(left, right, result, rowOnly), 'b1\nsame1\nb2\nsame2\na3')
+})
+
+test('contiguous change + addition are separate blocks (screenshot case)', () => {
+  // One long changed line + one added line, no equal row between: the
+  // block button for the changed line must not flip the added line.
+  const left = 'a'.repeat(200)
+  const right = 'a\na'
+  const result = computeDiff(left, right)
+  assert.deepEqual(result.rows.map(row => row.type), ['change', 'add'])
+  assert.equal(result.hunks.length, 2)
+  // Default: added line is taken from the new side.
+  assert.equal(rowMergeSide(result, {}, 1), 'right')
+  assert.equal(applyMerge(left, right, result, {}), right)
+  // Keep original for the change block only: added line still taken.
+  assert.equal(applyMerge(left, right, result, { hunks: { 0: 'left' } }), `${left}\na`)
+  assert.equal(hunkMergeState(result, { hunks: { 0: 'left' } }, 1), 'right')
+  // Drop the addition block only: changed line still takes the new side.
+  assert.equal(applyMerge(left, right, result, { hunks: { 1: 'left' } }), 'a')
 })

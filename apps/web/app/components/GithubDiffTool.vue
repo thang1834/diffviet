@@ -208,7 +208,7 @@ const visibleRows = computed(() => diff.value ? diff.value.rows.slice(0, renderL
       </label>
       <p class="max-w-3xl text-xs text-neutral-500">{{ L.tokenNote }}</p>
       <div class="flex items-center gap-2">
-        <UButton size="xs" color="error" variant="soft" :disabled="!token" @click="clearToken">{{ L.clearToken }}</UButton>
+        <IconBtn icon="trash" danger :disabled="!token" :label="L.clearToken" @click="clearToken" />
         <span v-if="tokenNotice" role="status" class="text-sm">{{ tokenNotice }}</span>
       </div>
     </section>
@@ -227,9 +227,7 @@ const visibleRows = computed(() => diff.value ? diff.value.rows.slice(0, renderL
               placeholder="https://github.com/owner/repo/blob/main/path/file.txt" :class="inputCls"
             >
           </label>
-          <UButton type="submit" size="sm" :loading="busy === `github-${side}`" :disabled="!githubLinks[side].trim()">
-            {{ L.fetchGithub }}
-          </UButton>
+          <IconBtn type="submit" icon="cloud-download" primary :loading="busy === `github-${side}`" :disabled="!githubLinks[side].trim()" :label="L.fetchGithub" :text="L.fetchGithub" />
         </form>
         <div v-if="changedFiles[side].length" class="space-y-2">
           <label class="block text-sm">{{ L.pickFile }}
@@ -239,20 +237,16 @@ const visibleRows = computed(() => diff.value ? diff.value.rows.slice(0, renderL
               </option>
             </select>
           </label>
-          <UButton size="sm" variant="soft" :loading="busy === `github-${side}`" @click="loadPickedFile(side)">
-            {{ L.loadFile }}
-          </UButton>
+          <IconBtn icon="download" :loading="busy === `github-${side}`" :label="L.loadFile" @click="loadPickedFile(side)" />
         </div>
         <form class="space-y-2" @submit.prevent="fetchPublicUrl(side)">
           <label class="block text-sm">{{ L.publicUrl }}
             <input v-model="publicUrls[side]" type="url" spellcheck="false" placeholder="https://example.com/file.txt" :class="inputCls">
           </label>
-          <UButton
-            type="submit" size="sm" variant="soft" :loading="busy === `url-${side}`"
-            :disabled="!api.enabled.value || !publicUrls[side].trim()"
-          >
-            {{ L.fetchUrl }}
-          </UButton>
+          <IconBtn
+            type="submit" icon="cloud-download" :loading="busy === `url-${side}`"
+            :disabled="!api.enabled.value || !publicUrls[side].trim()" :label="L.fetchUrl" :text="L.fetchUrl"
+          />
         </form>
         <p v-if="sourceInfo[side]" role="status" class="break-all text-sm text-teal-800 dark:text-teal-200">
           {{ L.loaded }}: {{ sourceInfo[side] }}
@@ -264,7 +258,7 @@ const visibleRows = computed(() => diff.value ? diff.value.rows.slice(0, renderL
       </section>
     </div>
 
-    <UButton :disabled="!contents.left && !contents.right" @click="compare">{{ L.compare }}</UButton>
+    <IconBtn icon="compare" primary :disabled="!contents.left && !contents.right" :label="L.compare" :text="L.compare" @click="compare" />
 
     <section v-if="diff" class="space-y-3" :class="resultExpanded ? 'fixed inset-0 z-50 overflow-auto bg-white p-4 dark:bg-neutral-950' : ''">
       <div class="flex items-center justify-between gap-2">

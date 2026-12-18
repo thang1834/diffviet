@@ -6,8 +6,8 @@
 // both engines honour identical options and only the line-matching
 // algorithm differs. Word/char refinement inside change rows is a small
 // token LCS here (jsdiff does it inside diff-core on the fallback path).
-import { normalizeForCompare } from '@diffviet/diff-core'
-import type { DiffHunk, DiffOptions, DiffResult, DiffRow, DiffSegment, Granularity } from '@diffviet/diff-core'
+import { buildHunks, normalizeForCompare } from '@diffviet/diff-core'
+import type { DiffOptions, DiffResult, DiffRow, DiffSegment, Granularity } from '@diffviet/diff-core'
 
 export type DiffAlgorithm = 'myers' | 'patience' | 'histogram'
 export type EngineChoice = 'auto' | 'wasm' | 'jsdiff'
@@ -201,41 +201,7 @@ export function buildResultFromWasmOps(
     for (let k = pairs; k < block.newLen; k++) pushAdd(rightLines[block.newStart + k]!)
   }
 
-  const hunks: DiffHunk[] = []
-  let i = 0
-  while (i < rows.length) {
-    if (rows[i]!.type === 'equal') {
-      i++
-      continue
-    }
-    const rowStart = i
-    let leftCount = 0
-    let rightCount = 0
-    let leftStart: number | null = null
-    let rightStart: number | null = null
-    while (i < rows.length && rows[i]!.type !== 'equal') {
-      const row = rows[i]!
-      row.hunkId = hunks.length
-      if (row.leftLine !== null) {
-        leftStart ??= row.leftLine
-        leftCount++
-      }
-      if (row.rightLine !== null) {
-        rightStart ??= row.rightLine
-        rightCount++
-      }
-      i++
-    }
-    hunks.push({
-      id: hunks.length,
-      leftStart: leftStart ?? (rowStart > 0 ? (rows[rowStart - 1]!.leftLine ?? 0) + 1 : 1),
-      leftCount,
-      rightStart: rightStart ?? (rowStart > 0 ? (rows[rowStart - 1]!.rightLine ?? 0) + 1 : 1),
-      rightCount,
-      rowStart,
-      rowEnd: i,
-    })
-  }
+  const hunks = buildHunks(rows)
 
   const warnings: string[] = []
   if (refineSkipped) {

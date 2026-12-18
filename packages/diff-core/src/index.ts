@@ -160,6 +160,53 @@ function refineSegments(
   return { left, right }
 }
 
+/**
+ * Group changed rows into merge blocks ("khối"). A block is a run of
+ * same-type changed rows (change / remove / add) with no equal row in
+ * between: a changed pair followed by pure additions is TWO blocks, so
+ * the block merge buttons never flip lines of a different kind than the
+ * block the user pressed. Mutates row.hunkId to the owning block id.
+ */
+export function buildHunks(rows: DiffRow[]): DiffHunk[] {
+  const hunks: DiffHunk[] = []
+  let i = 0
+  while (i < rows.length) {
+    if (rows[i]!.type === 'equal') {
+      i++
+      continue
+    }
+    const rowStart = i
+    const blockType = rows[i]!.type
+    let leftCount = 0
+    let rightCount = 0
+    let leftStart: number | null = null
+    let rightStart: number | null = null
+    while (i < rows.length && rows[i]!.type === blockType) {
+      const row = rows[i]!
+      row.hunkId = hunks.length
+      if (row.leftLine !== null) {
+        leftStart ??= row.leftLine
+        leftCount++
+      }
+      if (row.rightLine !== null) {
+        rightStart ??= row.rightLine
+        rightCount++
+      }
+      i++
+    }
+    hunks.push({
+      id: hunks.length,
+      leftStart: leftStart ?? (rowStart > 0 ? (rows[rowStart - 1]!.leftLine ?? 0) + 1 : 1),
+      leftCount,
+      rightStart: rightStart ?? (rowStart > 0 ? (rows[rowStart - 1]!.rightLine ?? 0) + 1 : 1),
+      rightCount,
+      rowStart,
+      rowEnd: i,
+    })
+  }
+  return hunks
+}
+
 export function computeDiff(left: string, right: string, options: DiffOptions = {}): DiffResult {
   const granularity = options.granularity ?? 'word'
   const warnings: string[] = []
@@ -277,41 +324,7 @@ export function computeDiff(left: string, right: string, options: DiffOptions = 
     warnings.push('Một số dòng quá dài hoặc quá nhiều thay đổi: chỉ so theo dòng, không tinh chỉnh từ/ký tự.')
   }
 
-  const hunks: DiffHunk[] = []
-  let i = 0
-  while (i < rows.length) {
-    if (rows[i]!.type === 'equal') {
-      i++
-      continue
-    }
-    const rowStart = i
-    let leftCount = 0
-    let rightCount = 0
-    let leftStart: number | null = null
-    let rightStart: number | null = null
-    while (i < rows.length && rows[i]!.type !== 'equal') {
-      const row = rows[i]!
-      row.hunkId = hunks.length
-      if (row.leftLine !== null) {
-        leftStart ??= row.leftLine
-        leftCount++
-      }
-      if (row.rightLine !== null) {
-        rightStart ??= row.rightLine
-        rightCount++
-      }
-      i++
-    }
-    hunks.push({
-      id: hunks.length,
-      leftStart: leftStart ?? (rowStart > 0 ? (rows[rowStart - 1]!.leftLine ?? 0) + 1 : 1),
-      leftCount,
-      rightStart: rightStart ?? (rowStart > 0 ? (rows[rowStart - 1]!.rightLine ?? 0) + 1 : 1),
-      rightCount,
-      rowStart,
-      rowEnd: i,
-    })
-  }
+  const hunks = buildHunks(rows)
 
   const stats: DiffStats = {
     added: rows.filter(row => row.type === 'add').length,
