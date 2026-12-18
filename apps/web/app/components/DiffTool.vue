@@ -5,12 +5,12 @@ import { shouldCopyOnClick } from '../utils/copy-line'
 import { gutterWidthCh, lineCount } from '../utils/line-numbers'
 import { detectLanguage, highlightLine, LANGUAGES } from '../utils/highlight'
 import type { Language } from '../utils/highlight'
-import { addHistory, clearHistory, deleteHistory, listHistory } from '../utils/idb'
+import { addHistory, clearHistory, deleteHistory, historyContentHash, listHistory } from '../utils/idb'
 import { formatHistoryTime, formatRelativeTime } from '../utils/relative-time'
 import type { HistoryEntry } from '../utils/idb'
 import type { DiffAlgorithm, EngineChoice } from '../utils/wasm-diff'
 import type { DiffDefaults } from '../composables/useAccount'
-import { clampVersionCount, extraVersionIndexes } from '../utils/multi-compare'
+import { alignMultiRows, clampVersionCount, extraVersionIndexes, mergedFromAligned } from '../utils/multi-compare'
 import { detectStructuredKind } from '../utils/structured-compare'
 import { APPEARANCE_DEFAULTS, UndoHistory, appearanceCssVars, transformText } from '../utils/text-tools'
 import type { DiffAppearance, DiffStyleTarget, TextTransform } from '../utils/text-tools'
@@ -61,6 +61,8 @@ const algorithm = ref<DiffAlgorithm>('patience')
 const versionCount = ref(2)
 const extraVersions = reactive([3, 4, 5].map(n => ({ text: '', name: `version-${n}.txt` })))
 const extraResults = ref<(DiffResult | null)[]>([null, null, null])
+const multiPicks = ref<Record<string, number>>({})
+const multiCurrent = ref(0)
 const visibleExtras = computed(() => extraVersionIndexes(versionCount.value))
 // Structural compare (Walter 18/12): JSON/YAML/XML canonicalized before
 // diff (sorted keys) so key order/formatting is not a change. Default on
@@ -306,6 +308,8 @@ async function runDiff() {
       }
     }
     extraResults.value = extras
+    multiPicks.value = {}
+    multiCurrent.value = 0
     scheduleHistorySave()
   } catch (error) {
     if (error instanceof Error && error.message === 'cancelled') return
@@ -347,7 +351,7 @@ watch([left, right, () => extraVersions.map(v => v.text)], (_new, oldValues) => 
 
 function scheduleHistorySave() {
   if (!left.value || !right.value) return
-  const hash = `${left.value.length}:${right.value.length}:${left.value.slice(0, 64)}:${right.value.slice(0, 64)}`
+  const hash = historyContentHash(left.value, right.value)
   if (hash === lastHistoryHash) return
   if (historyTimer) clearTimeout(historyTimer)
   historyTimer = setTimeout(async () => {
@@ -381,8 +385,50 @@ const displayItems = computed<FoldItem[]>(() => {
 
 const visibleItems = computed(() => displayItems.value.slice(0, renderLimit.value))
 
+const isMulti = computed(() => versionCount.value > 2)
+const alignedRows = computed(() => {
+  if (!isMulti.value || !result.value) return []
+  const pairs = [result.value, ...visibleExtras.value.map(i => extraResults.value[i - 2])]
+  if (pairs.some(pair => !pair)) return []
+  return alignMultiRows(pairs.map(pair => pair!.rows))
+})
+const multiGroups = computed(() => {
+  const groups: { start: number, end: number }[] = []
+  alignedRows.value.forEach((row, index) => {
+    if (!row.changed) return
+    const last = groups[groups.length - 1]
+    if (last && last.end === index) last.end = index + 1
+    else groups.push({ start: index, end: index + 1 })
+  })
+  return groups
+})
+const multiStats = computed(() => {
+  if (!result.value) return []
+  const pairs = [result.value, ...visibleExtras.value.map(i => extraResults.value[i - 2])]
+  return pairs.map(pair => pair ? {
+    changed: pair.stats.changed, removed: pair.stats.removed, added: pair.stats.added,
+  } : null)
+})
+function multiPick(rowKey: string, version: number) {
+  pushUndo()
+  multiPicks.value = { ...multiPicks.value, [rowKey]: version }
+}
+function multiPickGroup(group: { start: number, end: number }, version: number) {
+  pushUndo()
+  const next = { ...multiPicks.value }
+  for (let i = group.start; i < group.end; i++) next[alignedRows.value[i]!.key] = version
+  multiPicks.value = next
+}
+function goToMultiGroup(delta: number) {
+  if (!multiGroups.value.length) return
+  multiCurrent.value = (multiCurrent.value + delta + multiGroups.value.length) % multiGroups.value.length
+  const group = multiGroups.value[multiCurrent.value]!
+  document.getElementById(`dv-multi-${group.start}`)?.scrollIntoView({ block: 'center', behavior: 'smooth' })
+}
+
 const mergedText = computed(() => {
   if (!result.value) return ''
+  if (isMulti.value && alignedRows.value.length) return mergedFromAligned(alignedRows.value, multiPicks.value)
   const pair = canonicalPair.value ?? { left: left.value, right: right.value }
   return applyMerge(pair.left, pair.right, result.value, { rows: rowDecisions.value })
 })
@@ -762,6 +808,9 @@ watch(
 
 async function restoreHistory(entry: HistoryEntry) {
   pushHistory()
+  // Restoring must not save a new history version of the same content.
+  lastHistoryHash = historyContentHash(entry.left, entry.right)
+  if (historyTimer) clearTimeout(historyTimer)
   left.value = entry.left
   right.value = entry.right
   leftName.value = entry.leftName
@@ -1183,7 +1232,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
     <p v-if="notice" role="status" class="rounded-md bg-teal-50 p-3 text-sm text-teal-900 dark:bg-teal-950 dark:text-teal-100">{{ notice }}</p>
 
     <div v-if="result" class="space-y-3">
-      <div v-if="mainStats" class="flex flex-wrap items-center gap-2" aria-live="polite">
+      <div v-if="mainStats && !isMulti" class="flex flex-wrap items-center gap-2" aria-live="polite">
         <span class="group relative inline-flex items-center gap-2">
           <button type="button" class="rounded-full bg-red-100 px-2.5 py-1 text-sm font-medium text-red-800 hover:bg-red-200 focus:outline-none focus:ring-2 focus:ring-red-400 dark:bg-red-950 dark:text-red-200" :aria-label="locale === 'vi' ? 'Chi tiết dòng xoá' : 'Removed lines detail'">
             − {{ mainStats.removedLines }} {{ locale === 'vi' ? 'dòng xoá' : 'removed' }}
@@ -1219,7 +1268,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
       <p v-for="warning in result.warnings" :key="warning" class="text-sm text-amber-700 dark:text-amber-300">{{ warning }}</p>
       <p v-if="!result.stats.hunks" class="rounded-md bg-green-50 p-3 text-green-900 dark:bg-green-950 dark:text-green-100">{{ t('noDiff') }}</p>
 
-      <div class="overflow-auto rounded-lg border border-neutral-200 font-mono text-[13px] leading-6 dark:border-neutral-800" style="max-height: 70vh">
+      <div v-if="!isMulti" class="overflow-auto rounded-lg border border-neutral-200 font-mono text-[13px] leading-6 dark:border-neutral-800" style="max-height: 70vh">
         <template v-for="item in visibleItems" :key="item.kind === 'row' ? `r${item.index}` : `f${item.rowStart}`">
           <button
             v-if="item.kind === 'fold'"
@@ -1325,9 +1374,78 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
           </template>
         </template>
       </div>
-      <UButton v-if="displayItems.length > renderLimit" size="sm" variant="soft" @click="renderLimit += 1500">
+      <UButton v-if="!isMulti && displayItems.length > renderLimit" size="sm" variant="soft" @click="renderLimit += 1500">
         {{ t('showMore') }} ({{ displayItems.length - renderLimit }})
       </UButton>
+
+
+      <div v-if="isMulti && alignedRows.length" class="space-y-2">
+        <div class="flex flex-wrap items-center gap-2 text-sm">
+          <strong v-if="multiGroups.length">{{ t('changeOf').replace('{current}', String(multiCurrent + 1)).replace('{total}', String(multiGroups.length)) }}</strong>
+          <IconBtn icon="first-change" :disabled="!multiGroups.length" :label="locale === 'vi' ? 'Thay đổi đầu tiên' : 'First change'" @click="multiCurrent = -1; goToMultiGroup(1)" />
+          <IconBtn icon="chevron-up" :disabled="!multiGroups.length" :label="t('prevChange')" @click="goToMultiGroup(-1)" />
+          <IconBtn icon="chevron-down" :disabled="!multiGroups.length" :label="t('nextChange')" @click="goToMultiGroup(1)" />
+          <span v-if="copiedKey" role="status" class="rounded bg-teal-600 px-1.5 py-0.5 text-xs text-white">{{ t('copiedLine') }}</span>
+        </div>
+        <div class="overflow-auto rounded-lg border border-neutral-200 font-mono text-[13px] leading-6 dark:border-neutral-800" style="max-height: 70vh">
+          <table class="w-full border-collapse" :style="{ minWidth: `${versionCount * 16}rem` }">
+            <thead class="sticky top-0 z-10 bg-neutral-50 font-sans dark:bg-neutral-900">
+              <tr>
+                <th v-for="v in versionCount" :key="v" class="border-b border-r border-neutral-200 px-3 py-2 text-left align-top last:border-r-0 dark:border-neutral-800">
+                  <span class="font-semibold">{{ v === 1 ? t('original') : v === 2 ? t('modified') : versionLabel(v) }}</span>
+                  <span v-if="v > 1 && multiStats[v - 2]" class="mt-1 flex flex-wrap gap-1 text-xs font-normal">
+                    <span v-if="multiStats[v - 2]!.changed" class="rounded-full bg-amber-100 px-2 py-0.5 text-amber-800 dark:bg-amber-950 dark:text-amber-200">~ {{ multiStats[v - 2]!.changed }} {{ t('changed') }}</span>
+                    <span v-if="multiStats[v - 2]!.removed" class="rounded-full bg-red-100 px-2 py-0.5 text-red-800 dark:bg-red-950 dark:text-red-200">− {{ multiStats[v - 2]!.removed }} {{ locale === 'vi' ? 'dòng xoá' : 'removed' }}</span>
+                    <span v-if="multiStats[v - 2]!.added" class="rounded-full bg-green-100 px-2 py-0.5 text-green-800 dark:bg-green-950 dark:text-green-200">+ {{ multiStats[v - 2]!.added }} {{ locale === 'vi' ? 'dòng thêm' : 'added' }}</span>
+                    <span v-if="!multiStats[v - 2]!.changed && !multiStats[v - 2]!.removed && !multiStats[v - 2]!.added" class="text-neutral-500">{{ t('noDiff') }}</span>
+                  </span>
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              <template v-for="(row, rowIndex) in alignedRows.slice(0, 1500)" :key="row.key">
+                <tr v-if="multiGroups.some(g => g.start === rowIndex)" :id="`dv-multi-${rowIndex}`" class="bg-neutral-50 font-sans text-xs dark:bg-neutral-900">
+                  <td :colspan="versionCount" class="border-y border-neutral-200 px-3 py-1 dark:border-neutral-800">
+                    <span class="font-medium">{{ t('changeOf').replace('{current}', String(multiGroups.findIndex(g => g.start === rowIndex) + 1)).replace('{total}', String(multiGroups.length)) }}</span>
+                    <span class="ml-2 inline-flex flex-wrap gap-1">
+                      <button
+                        v-for="v in versionCount" :key="v" type="button"
+                        class="rounded border border-neutral-300 px-2 py-0.5 hover:border-teal-500 hover:text-teal-700 dark:border-neutral-700 dark:hover:text-teal-300"
+                        @click="multiPickGroup(multiGroups.find(g => g.start === rowIndex)!, v - 1)"
+                      >{{ locale === 'vi' ? 'Lấy' : 'Take' }} {{ v === 1 ? t('original') : v === 2 ? t('modified') : versionLabel(v) }}</button>
+                    </span>
+                  </td>
+                </tr>
+                <tr>
+                  <td
+                    v-for="(cell, v) in row.cells" :key="v"
+                    class="relative border-r border-neutral-100 px-2 py-0.5 align-top last:border-r-0 dark:border-neutral-900"
+                    :class="[
+                      cell.state === 'change' && v === 0 ? 'diff-row-change-left' : cell.state === 'change' ? 'diff-row-change-right' : cell.state === 'add' ? 'diff-row-add' : cell.state === 'remove' || cell.state === 'empty' ? 'diff-row-empty' : '',
+                      cell.text !== null ? 'diff-line-copyable' : '',
+                      row.changed ? 'pr-9' : '',
+                      copiedKey === `${rowIndex}-${v}` ? 'diff-line-copied' : '',
+                      wrapLines ? 'whitespace-pre-wrap break-all' : 'whitespace-pre',
+                    ]"
+                    :title="cell.text !== null ? t('copyLineTitle') : undefined"
+                    @pointerdown="onLinePointerDown" @click="onLineClick($event, rowIndex, v === 0 ? 'left' : 'right', cell.text)"
+                  >
+                    <span class="mr-2 select-none text-neutral-400">{{ cell.line ?? '' }}</span><template v-for="(segment, si) in cell.segments" :key="si"><span v-if="segment.changed" :class="v === 0 ? 'diff-seg-changed-remove' : 'diff-seg-changed-add'">{{ segment.text }}</span><template v-else>{{ segment.text }}</template></template><span v-if="cell.state === 'remove'" class="select-none font-sans text-xs italic text-neutral-500">{{ locale === 'vi' ? '∅ đã xoá dòng này' : '∅ line removed' }}</span><span v-else-if="cell.text === null" class="select-none font-sans text-xs italic text-neutral-500">∅</span>
+                    <button
+                      v-if="row.changed" type="button"
+                      class="absolute right-1 top-0.5 flex h-5 w-6 items-center justify-center rounded border font-sans text-xs leading-none"
+                      :class="(multiPicks[row.key] ?? 1) === v ? 'border-teal-600 bg-teal-600 font-medium text-white' : 'border-neutral-300 bg-white/70 text-neutral-600 hover:border-teal-500 dark:border-neutral-700 dark:bg-neutral-900/70 dark:text-neutral-300'"
+                      :title="locale === 'vi' ? 'Lấy dòng này vào kết quả merge' : 'Take this line into the merged result'"
+                      :aria-pressed="(multiPicks[row.key] ?? 1) === v"
+                      @click.stop="multiPick(row.key, v)"
+                    >✓</button>
+                  </td>
+                </tr>
+              </template>
+            </tbody>
+          </table>
+        </div>
+      </div>
 
       <AiSummaryPanel :result="result" :left-name="leftName" :right-name="rightName" />
       <LazyShareCreateForm
@@ -1355,42 +1473,6 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
         </EditorPane>
       </div>
     </div>
-    <ResultPanel
-      v-for="index in visibleExtras" :key="`extra-result-${index}`"
-      v-show="extraResults[index - 2]"
-      :title="`${t('original')} ↔ ${versionLabel(index + 1)}`"
-      :sublabel="displayFileName(extraVersions[index - 2]!.name)"
-    >
-      <template v-if="extraResults[index - 2]">
-        <p role="status" class="flex flex-wrap items-center gap-2 text-sm">
-          <span class="rounded-full bg-red-100 px-2.5 py-1 font-medium text-red-800 dark:bg-red-950 dark:text-red-200">− {{ extraResults[index - 2]!.stats.removed + extraResults[index - 2]!.stats.changed }} {{ locale === 'vi' ? 'dòng xoá' : 'removed' }}</span>
-          <span v-if="extraResults[index - 2]!.stats.changed" class="rounded-full bg-amber-100 px-2.5 py-1 font-medium text-amber-800 dark:bg-amber-950 dark:text-amber-200">~ {{ extraResults[index - 2]!.stats.changed }} {{ t('changed') }}</span>
-          <span class="rounded-full bg-green-100 px-2.5 py-1 font-medium text-green-800 dark:bg-green-950 dark:text-green-200">+ {{ extraResults[index - 2]!.stats.added + extraResults[index - 2]!.stats.changed }} {{ locale === 'vi' ? 'dòng thêm' : 'added' }}</span>
-          <span class="text-neutral-500">{{ extraResults[index - 2]!.stats.hunks }} {{ t('hunks') }}</span>
-          <span v-if="copiedKey" role="status" class="rounded bg-teal-600 px-1.5 py-0.5 text-xs text-white">{{ t('copiedLine') }}</span>
-        </p>
-        <p v-if="!extraResults[index - 2]!.stats.hunks" class="rounded-md bg-green-50 p-3 text-green-900 dark:bg-green-950 dark:text-green-100">{{ t('noDiff') }}</p>
-        <div v-else class="overflow-auto rounded-lg border border-neutral-200 font-mono text-[13px] leading-6 dark:border-neutral-800" style="max-height: 60vh">
-          <div
-            v-for="(row, rowIndex) in extraResults[index - 2]!.rows.slice(0, 1500)" :key="rowIndex"
-            class="grid grid-cols-[2.75rem_minmax(0,1fr)_2.75rem_minmax(0,1fr)]"
-          >
-            <span class="select-none px-1 text-right text-neutral-500">{{ rowSign(row, 'left') }} {{ row.leftLine ?? '' }}</span>
-            <span
-              class="px-2" :class="[row.type === 'remove' ? 'diff-row-remove' : row.type === 'change' ? 'diff-row-change-left' : row.leftText === null ? 'diff-row-empty' : '', row.leftText !== null ? 'diff-line-copyable' : '', wrapLines ? 'whitespace-pre-wrap break-all' : 'whitespace-pre']"
-              :title="row.leftText !== null ? t('copyLineTitle') : undefined"
-              @pointerdown="onLinePointerDown" @click="onLineClick($event, rowIndex, 'left', row.leftText)"
-            ><template v-for="(segment, si) in row.leftSegments" :key="si"><span v-if="segment.changed" class="diff-seg-changed-remove">{{ segment.text }}</span><template v-else>{{ segment.text }}</template></template><span v-if="row.leftText === null" class="select-none font-sans text-xs italic">{{ t('noLineInOriginal') }}</span></span>
-            <span class="select-none px-1 text-right text-neutral-500">{{ rowSign(row, 'right') }} {{ row.rightLine ?? '' }}</span>
-            <span
-              class="px-2" :class="[row.type === 'add' ? 'diff-row-add' : row.type === 'change' ? 'diff-row-change-right' : row.rightText === null ? 'diff-row-empty' : '', row.rightText !== null ? 'diff-line-copyable' : '', wrapLines ? 'whitespace-pre-wrap break-all' : 'whitespace-pre']"
-              :title="row.rightText !== null ? t('copyLineTitle') : undefined"
-              @pointerdown="onLinePointerDown" @click="onLineClick($event, rowIndex, 'right', row.rightText)"
-            ><template v-for="(segment, si) in row.rightSegments" :key="si"><span v-if="segment.changed" class="diff-seg-changed-add">{{ segment.text }}</span><template v-else>{{ segment.text }}</template></template><span v-if="row.rightText === null" class="select-none font-sans text-xs italic">{{ t('noLineInModified') }}</span></span>
-          </div>
-        </div>
-      </template>
-    </ResultPanel>
     <ShortcutModal v-if="showShortcuts" @close="showShortcuts = false" />
   </section>
 </template>

@@ -39,8 +39,23 @@ export async function listHistory(): Promise<HistoryEntry[]> {
   return entries.sort((a, b) => b.createdAt - a.createdAt)
 }
 
+export function historyContentHash(left: string, right: string): string {
+  return `${left.length}:${right.length}:${left.slice(0, 64)}:${right.slice(0, 64)}`
+}
+
+/** True when the newest entry already holds exactly this content. */
+export function isDuplicateOfLatest(
+  entries: Pick<HistoryEntry, 'left' | 'right'>[],
+  entry: Pick<HistoryEntry, 'left' | 'right'>,
+): boolean {
+  const latest = entries[0]
+  return !!latest && latest.left === entry.left && latest.right === entry.right
+}
+
 export async function addHistory(entry: Omit<HistoryEntry, 'id' | 'createdAt'>): Promise<void> {
   if (entry.left.length + entry.right.length > MAX_ENTRY_CHARS) return
+  // Restoring/viewing an entry must not create a duplicate version.
+  if (isDuplicateOfLatest(await listHistory(), entry)) return
   const full: HistoryEntry = { ...entry, id: crypto.randomUUID(), createdAt: Date.now() }
   await tx('readwrite', store => store.put(full))
   const entries = await listHistory()

@@ -23,16 +23,23 @@ interface SideState {
   encoding: string
   lineEndings: string
   folderFiles: { path: string, bytes: Uint8Array }[]
+  previewUrl: string
 }
 
 const emptySide = (): SideState => ({
-  name: '', bytes: null, text: '', kind: '', label: '', encoding: '', lineEndings: '', folderFiles: [],
+  name: '', bytes: null, text: '', kind: '', label: '', encoding: '', lineEndings: '', folderFiles: [], previewUrl: '',
 })
 
 const mode = ref<Mode>(props.initialMode)
 // Multi-version compare (Walter 18/12): 2-4 versions, each extra version
 // diffs against the first. Extra side state survives config changes.
 const versionCount = ref(2)
+const showOptions = ref(false)
+function onOptionsKeydown(event: KeyboardEvent) {
+  if (event.key === 'Escape' && showOptions.value) { event.preventDefault(); showOptions.value = false }
+}
+onMounted(() => window.addEventListener('keydown', onOptionsKeydown))
+onBeforeUnmount(() => window.removeEventListener('keydown', onOptionsKeydown))
 const extraSides = reactive<SideState[]>([emptySide(), emptySide()])
 const extraResults = ref<{ version: number, summary: string, html: string }[]>([])
 const visiblePanes = computed(() => [
@@ -135,18 +142,25 @@ async function renderPdfVector() {
 }
 watch(pdfVectorPage, renderPdfVector)
 
-const MODES: { id: Mode, vi: string, en: string }[] = [
-  { id: 'table', vi: 'CSV / Excel / ODS', en: 'CSV / Excel / ODS' },
-  { id: 'document', vi: 'PDF / Word / PowerPoint', en: 'PDF / Word / PowerPoint' },
-  { id: 'image', vi: 'Ảnh', en: 'Images' },
-  { id: 'archive', vi: 'Thư mục / ZIP', en: 'Folder / ZIP' },
-]
-
 const ACCEPT: Record<Mode, string> = {
   table: '.csv,.tsv,.xlsx,.xlsm,.xls,.ods',
   document: '.pdf,.docx,.pptx',
   image: 'image/*',
   archive: '.zip',
+}
+
+const DROPZONE: Record<Mode, { vi: string, en: string, formats: string, icon: string }> = {
+  table: { vi: 'Kéo file Excel vào đây', en: 'Drop a spreadsheet here', formats: 'xlsx, xls, csv, tsv, ods', icon: '<rect width="18" height="18" x="3" y="3" rx="2"/><path d="M3 9h18"/><path d="M3 15h18"/><path d="M9 3v18"/><path d="M15 3v18"/>' },
+  document: { vi: 'Kéo tài liệu vào đây', en: 'Drop a document here', formats: 'pdf, docx, pptx', icon: '<path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M10 9H8"/><path d="M16 13H8"/><path d="M16 17H8"/>' },
+  image: { vi: 'Kéo ảnh vào đây', en: 'Drop an image here', formats: 'jpg, png, webp, gif, bmp', icon: '<rect width="18" height="18" x="3" y="3" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"/>' },
+  archive: { vi: 'Kéo thư mục hoặc file ZIP vào đây', en: 'Drop a folder or ZIP file here', formats: 'zip', icon: '<path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/>' },
+}
+
+function clearPane(state: SideState) {
+  if (state.previewUrl) URL.revokeObjectURL(state.previewUrl)
+  Object.assign(state, emptySide())
+  resultHtml.value = ''
+  summary.value = ''
 }
 
 function esc(text: unknown): string {
@@ -174,6 +188,8 @@ async function loadFile(file: File, state: SideState) {
     errorMessage.value = vi.value ? assessment.messageVi : assessment.messageEn
     return
   }
+  if (state.previewUrl) URL.revokeObjectURL(state.previewUrl)
+  state.previewUrl = detected.kind === 'image' ? URL.createObjectURL(file) : ''
   state.name = file.name
   state.bytes = bytes
   state.kind = detected.kind
@@ -747,20 +763,9 @@ async function loadSample() {
 
 <template>
   <section class="space-y-4" :aria-label="vi ? 'So sánh định dạng' : 'Format comparison'">
-    <div class="flex flex-wrap gap-2" role="tablist">
+    <div class="flex flex-wrap gap-2">
       <IconBtn icon="sample" :label="vi ? 'Ví dụ mẫu' : 'Load sample'" @click="loadSample" />
-      <UButton
-        v-for="item in MODES" :key="item.id" size="sm"
-        :variant="mode === item.id ? 'solid' : 'soft'"
-        @click="mode = item.id; resultHtml = ''; summary = ''"
-      >
-        {{ vi ? item.vi : item.en }}
-      </UButton>
-      <label class="text-sm">{{ vi ? 'Số bản so sánh' : 'Versions to compare' }}
-        <select v-model.number="versionCount" class="ml-1 rounded-md border border-neutral-300 bg-transparent px-2 py-1 dark:border-neutral-700">
-          <option v-for="n in [2, 3, 4]" :key="n" :value="n">{{ n }}</option>
-        </select>
-      </label>
+      <IconBtn icon="settings" :active="showOptions" :label="vi ? 'Tuỳ chọn so sánh' : 'Comparison options'" @click="showOptions = true" />
       <IconBtn icon="compare" primary :loading="running" :label="running ? (vi ? 'Đang so sánh…' : 'Comparing…') : (vi ? 'So sánh' : 'Compare')" :text="running ? (vi ? 'Đang so sánh…' : 'Comparing…') : (vi ? 'So sánh' : 'Compare')" @click="compare" />
     </div>
 
@@ -771,6 +776,42 @@ async function loadSample() {
         :class="dragSide === pane.key ? 'border-teal-500' : 'border-neutral-200 dark:border-neutral-800'"
         @dragover.prevent="dragSide = pane.key" @dragleave="dragSide = null" @drop="onDrop($event, pane)"
       >
+        <div
+          v-if="!pane.state.name"
+          class="flex flex-col items-center gap-2 rounded-lg border-2 border-dashed px-4 py-8 text-center"
+          :class="dragSide === pane.key ? 'border-teal-500 bg-teal-50 dark:bg-teal-950' : 'border-neutral-300 dark:border-neutral-700'"
+        >
+          <svg xmlns="http://www.w3.org/2000/svg" width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="text-neutral-400" v-html="DROPZONE[mode].icon" />
+          <p class="font-medium">{{ vi ? DROPZONE[mode].vi : DROPZONE[mode].en }}</p>
+          <p class="text-sm text-neutral-500">{{ DROPZONE[mode].formats }}</p>
+          <span class="flex flex-wrap justify-center gap-2">
+            <label v-if="mode === 'archive'" class="cursor-pointer rounded-md bg-teal-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-teal-700">
+              {{ vi ? 'Chọn thư mục' : 'Choose folder' }}
+              <input type="file" class="sr-only" webkitdirectory @change="onPickFolder($event, pane)">
+            </label>
+            <label class="cursor-pointer rounded-md bg-teal-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-teal-700">
+              {{ mode === 'archive' ? (vi ? 'Chọn file ZIP' : 'Choose ZIP file') : (vi ? 'Chọn file' : 'Choose file') }}
+              <input type="file" class="sr-only" :accept="ACCEPT[mode]" @change="onPick($event, pane)">
+            </label>
+          </span>
+        </div>
+        <div v-else-if="mode !== 'table'" class="space-y-2">
+          <img v-if="pane.state.previewUrl" :src="pane.state.previewUrl" :alt="pane.state.name" class="mx-auto max-h-48 max-w-full rounded-md object-contain">
+          <p class="break-all text-center text-sm">{{ pane.state.name }}<span v-if="pane.state.label" class="text-neutral-500"> · {{ pane.state.label }}</span></p>
+          <span class="flex flex-wrap justify-center gap-2">
+            <label v-if="mode === 'archive'" class="cursor-pointer rounded-md border border-neutral-300 px-3 py-1.5 text-sm hover:bg-neutral-100 dark:border-neutral-700 dark:hover:bg-neutral-800">
+              {{ vi ? 'Đổi thư mục' : 'Change folder' }}
+              <input type="file" class="sr-only" webkitdirectory @change="onPickFolder($event, pane)">
+            </label>
+            <label class="cursor-pointer rounded-md border border-neutral-300 px-3 py-1.5 text-sm hover:bg-neutral-100 dark:border-neutral-700 dark:hover:bg-neutral-800">
+              {{ vi ? 'Đổi file' : 'Change file' }}
+              <input type="file" class="sr-only" :accept="ACCEPT[mode]" @change="onPick($event, pane)">
+            </label>
+            <button type="button" class="rounded-md border border-neutral-300 px-3 py-1.5 text-sm text-red-600 hover:bg-red-50 dark:border-neutral-700 dark:hover:bg-red-950" @click="clearPane(pane.state)">
+              {{ vi ? 'Xoá' : 'Remove' }}
+            </button>
+          </span>
+        </div>
         <EditorPane
           v-if="mode === 'table'"
           v-model="pane.state.text" :rows="10" :vi="vi" :accept="ACCEPT[mode]"
@@ -779,6 +820,11 @@ async function loadSample() {
           :placeholder="vi ? 'Dán nội dung hoặc kéo-thả file vào đây…' : 'Paste content or drop a file here…'"
           @pick="onPick($event, pane)" @input="workbookCache = null"
         />
+        <div v-if="mode === 'table' && pane.state.name" class="mt-2 text-right">
+          <button type="button" class="rounded-md border border-neutral-300 px-3 py-1.5 text-sm text-red-600 hover:bg-red-50 dark:border-neutral-700 dark:hover:bg-red-950" @click="clearPane(pane.state); workbookCache = null">
+            {{ vi ? 'Xoá file' : 'Remove file' }}
+          </button>
+        </div>
         <template v-else>
           <div class="mb-2 flex flex-wrap items-center justify-between gap-2">
             <span class="font-medium">
@@ -808,20 +854,7 @@ async function loadSample() {
             </span>
           </div>
         </template>
-        <p v-if="mode !== 'table'" class="py-8 text-center text-sm text-neutral-500">
-          {{ pane.state.name || (vi ? 'Kéo-thả file vào đây hoặc bấm icon upload' : 'Drop a file here or click the upload icon') }}
-        </p>
       </div>
-    </div>
-
-    <div v-if="mode === 'table' && tableHeaders.length" class="flex flex-wrap items-center gap-3 text-sm">
-      <label>{{ vi ? 'Khoá hàng' : 'Row key' }}
-        <select v-model="keyColumn" class="ml-1 rounded-md border border-neutral-300 bg-transparent px-2 py-1 dark:border-neutral-700">
-          <option value="">{{ vi ? '(theo vị trí hàng)' : '(by row position)' }}</option>
-          <option v-for="header in tableHeaders" :key="header" :value="header">{{ header }}</option>
-        </select>
-      </label>
-      <span v-if="sheetNames.length > 1">{{ vi ? 'Sheet' : 'Sheets' }}: {{ sheetNames.join(' · ') }}</span>
     </div>
 
     <div v-if="mode === 'image'" class="flex flex-wrap items-center gap-3 text-sm">
@@ -836,11 +869,6 @@ async function loadSample() {
       <label v-if="imageMode === 'fade'">{{ vi ? 'Độ mờ' : 'Fade' }}
         <input v-model.number="fadePos" type="range" min="0" max="100">
       </label>
-      <label>{{ vi ? 'Ngưỡng lệch %' : 'Threshold %' }}
-        <input v-model.number="threshold" type="range" min="0" max="50" class="align-middle">
-        {{ threshold }}
-      </label>
-      <label class="flex items-center gap-1"><input v-model="alignCenter" type="checkbox"> {{ vi ? 'Căn giữa khi khác kích thước' : 'Center-align different sizes' }}</label>
       <IconBtn icon="refresh" :label="vi ? 'Tính lại' : 'Recompute'" @click="compare" />
     </div>
 
@@ -976,5 +1004,42 @@ async function loadSample() {
       <!-- Result tables are built with escaped content only (esc()). -->
       <div v-if="extra.html" class="overflow-auto" @pointerdown="onLinePointerDown" @click="onResultClick" v-html="extra.html" />
     </ResultPanel>
+    <Teleport to="body">
+      <div
+        v-if="showOptions"
+        class="fixed inset-0 z-[60] flex items-start justify-center bg-neutral-950/40 p-4 backdrop-blur-sm"
+        @click.self="showOptions = false"
+      >
+        <div
+          role="dialog" aria-modal="true" :aria-label="vi ? 'Tuỳ chọn so sánh' : 'Comparison options'"
+          class="mt-[8vh] max-h-[84vh] w-full min-w-0 max-w-lg overflow-x-hidden overflow-y-auto rounded-xl bg-white shadow-2xl ring-1 ring-neutral-200 dark:bg-neutral-900 dark:ring-neutral-700"
+        >
+          <div class="flex items-center justify-between gap-3 border-b border-neutral-200 px-4 py-3 dark:border-neutral-700">
+            <h2 class="font-semibold">{{ vi ? 'Tuỳ chọn so sánh' : 'Comparison options' }}</h2>
+            <IconBtn icon="x" :label="vi ? 'Đóng' : 'Close'" @click="showOptions = false" />
+          </div>
+          <div class="grid gap-3 p-4 sm:grid-cols-2">
+            <label class="block min-w-0 text-sm">{{ vi ? 'Số bản so sánh' : 'Versions to compare' }}
+              <select v-model.number="versionCount" class="mt-1 block w-full min-w-0 rounded-md border border-neutral-300 bg-transparent px-2 py-1 dark:border-neutral-700">
+                <option v-for="n in [2, 3, 4]" :key="n" :value="n">{{ n }}</option>
+              </select>
+            </label>
+            <label v-if="mode === 'table' && tableHeaders.length" class="block min-w-0 text-sm">{{ vi ? 'Khoá hàng' : 'Row key' }}
+              <select v-model="keyColumn" class="mt-1 block w-full min-w-0 rounded-md border border-neutral-300 bg-transparent px-2 py-1 dark:border-neutral-700">
+                <option value="">{{ vi ? '(theo vị trí hàng)' : '(by row position)' }}</option>
+                <option v-for="header in tableHeaders" :key="header" :value="header">{{ header }}</option>
+              </select>
+            </label>
+            <p v-if="mode === 'table' && sheetNames.length > 1" class="text-sm sm:col-span-2">Sheet: {{ sheetNames.join(' · ') }}</p>
+            <template v-if="mode === 'image'">
+              <label class="block min-w-0 text-sm">{{ vi ? 'Ngưỡng lệch %' : 'Threshold %' }}: {{ threshold }}
+                <input v-model.number="threshold" type="range" min="0" max="50" class="mt-1 block w-full">
+              </label>
+              <label class="flex items-center gap-2 text-sm"><input v-model="alignCenter" type="checkbox"> {{ vi ? 'Căn giữa khi khác kích thước' : 'Center-align different sizes' }}</label>
+            </template>
+          </div>
+        </div>
+      </div>
+    </Teleport>
   </section>
 </template>
