@@ -9,6 +9,23 @@ dụng nên các mục dưới đây ghi thay đổi tài liệu và quyết đ�
 
 ## [Unreleased]
 
+### Changed (UI ảnh, tự so sánh khung file, 4–5 bản cuộn ngang, 18/12/2026)
+
+- Khung Ảnh làm lại: thanh chế độ Hai ảnh / Mờ dần / Nhấp nháy / Trượt /
+  Tô sáng vùng khác / Trừ ảnh, zoom đồng bộ (thanh trượt, lăn chuột quanh
+  con trỏ, kéo pan, xoay 90°), panel "Danh sách thay đổi" gom vùng pixel
+  khác nhau kèm ảnh cắt gốc/mới và nút tới từng vùng. Khi có kết quả,
+  phần kết quả đẩy lên trên ô nạp file và khung xem ảnh cao 72vh.
+- Cả 4 khung file (Ảnh/Tài liệu/Excel/Thư mục): bỏ nút So sánh — nạp đủ
+  2 file là tự so sánh, đổi file/sửa tuỳ chọn tự chạy lại; bỏ dòng tên
+  file và các nhãn trùng; nút đổi/xoá file chỉ hiện khi hover/focus vào
+  ô đã nạp.
+- So sánh 4–5 bản: giữ độ rộng khung như 3 bản, cột giữ bề rộng tối
+  thiểu và cuộn ngang, cột Bản gốc dính trái, chữ ngắt theo từ không cắt
+  giữa số.
+- Bỏ nút copy patch (tải patch vẫn trong menu tải xuống) và nhãn
+  "Thay đổi x/y" trên hàng badge/bảng kết quả.
+
 ### Changed (header tab, dropzone khung file, bảng nhiều bản, 18/12/2026)
 
 - Header thành tab Text / Ảnh / Tài liệu / Excel / Thư mục, tab đang mở
