@@ -8,6 +8,7 @@ import type { Language } from '../utils/highlight'
 import { addHistory, clearHistory, deleteHistory, listHistory } from '../utils/idb'
 import type { HistoryEntry } from '../utils/idb'
 import type { DiffAlgorithm, EngineChoice } from '../utils/wasm-diff'
+import type { DiffDefaults } from '../composables/useAccount'
 
 const props = withDefaults(defineProps<{
   presetLanguage?: Language
@@ -24,6 +25,7 @@ const props = withDefaults(defineProps<{
 })
 
 const { t, locale } = useLocale()
+const acct = useAccount()
 const { running, compute, cancel } = useDiffWorker()
 
 const left = ref(props.initialLeft)
@@ -410,8 +412,16 @@ async function shareLink() {
   await copyText(url, url.length > 8000 ? `${t('shareCopied')} ${t('shareTooLong')}` : t('shareCopied'))
 }
 
-function saveProfile() {
-  localStorage.setItem('diffviet-profile', JSON.stringify({
+// Comparison options persistence (Walter 18/12): signed-in users get
+// their options auto-saved (debounced) to the account's diffDefaults on
+// the server; guests always start from the built-in defaults — nothing
+// is kept in localStorage. On the static Pages build there is no API,
+// so ensureLoaded() reports 'disabled' and defaults apply silently.
+let defaultsReady = false
+let defaultsSaveTimer: ReturnType<typeof setTimeout> | null = null
+
+function currentDefaults(): DiffDefaults {
+  return {
     viewMode: viewMode.value,
     granularity: granularity.value,
     ignoreWhitespace: ignoreWhitespace.value,
@@ -425,30 +435,60 @@ function saveProfile() {
     contextLines: contextLines.value,
     engine: engine.value,
     algorithm: algorithm.value,
-  }))
-  notice.value = t('profileSaved')
+  }
 }
 
-function loadProfile() {
-  try {
-    const raw = localStorage.getItem('diffviet-profile')
-    if (!raw) return
-    const profile = JSON.parse(raw)
-    viewMode.value = profile.viewMode ?? viewMode.value
-    granularity.value = profile.granularity ?? granularity.value
-    ignoreWhitespace.value = profile.ignoreWhitespace ?? ignoreWhitespace.value
-    ignoreCase.value = !!profile.ignoreCase
-    ignoreBlank.value = !!profile.ignoreBlank
-    ignoreDiacritics.value = !!profile.ignoreDiacritics
-    customPatternsText.value = profile.customPatternsText ?? ''
-    foldEnabled.value = profile.foldEnabled !== false
-    wrapLines.value = profile.wrapLines !== false
-    language.value = profile.language ?? language.value
-    contextLines.value = profile.contextLines ?? 3
-    if (['auto', 'wasm', 'jsdiff'].includes(profile.engine)) engine.value = profile.engine
-    if (['myers', 'patience', 'histogram'].includes(profile.algorithm)) algorithm.value = profile.algorithm
-  } catch { /* corrupted profile is ignored */ }
+function applyDefaults(defaults: DiffDefaults) {
+  if (defaults.viewMode === 'side' || defaults.viewMode === 'unified') viewMode.value = defaults.viewMode
+  if (defaults.granularity) granularity.value = defaults.granularity
+  if (defaults.ignoreWhitespace) ignoreWhitespace.value = defaults.ignoreWhitespace
+  ignoreCase.value = !!defaults.ignoreCase
+  ignoreBlank.value = !!defaults.ignoreBlank
+  ignoreDiacritics.value = !!defaults.ignoreDiacritics
+  customPatternsText.value = defaults.customPatternsText ?? ''
+  foldEnabled.value = defaults.foldEnabled !== false
+  wrapLines.value = defaults.wrapLines !== false
+  if (defaults.language && (LANGUAGES as readonly string[]).includes(defaults.language)) {
+    language.value = defaults.language as Language
+  }
+  if (typeof defaults.contextLines === 'number') contextLines.value = defaults.contextLines
+  if (defaults.engine) engine.value = defaults.engine
+  if (defaults.algorithm) algorithm.value = defaults.algorithm
 }
+
+async function saveDefaults() {
+  const profile = acct.state.value.profile
+  if (acct.state.value.status !== 'authed' || !profile) return
+  const settings = { ...(profile.settings ?? {}), diffDefaults: currentDefaults() }
+  try {
+    await acct.updateSettings(settings, profile.settingsVersion ?? 0)
+  } catch {
+    // One retry after a refresh covers a settingsVersion conflict from
+    // another tab/device; only a real failure is surfaced.
+    try {
+      const fresh = await acct.refreshProfile()
+      if (!fresh) throw new Error('signed out')
+      await acct.updateSettings(
+        { ...(fresh.settings ?? {}), diffDefaults: currentDefaults() },
+        fresh.settingsVersion ?? 0,
+      )
+    } catch {
+      errorMessage.value = locale.value === 'vi'
+        ? 'Không lưu được tuỳ chọn vào tài khoản. Kiểm tra kết nối rồi thử lại.'
+        : 'Could not save your options to your account. Check your connection and try again.'
+    }
+  }
+}
+
+watch(
+  [viewMode, granularity, ignoreWhitespace, ignoreCase, ignoreBlank, ignoreDiacritics,
+    customPatternsText, foldEnabled, wrapLines, language, contextLines, engine, algorithm],
+  () => {
+    if (!defaultsReady || acct.state.value.status !== 'authed') return
+    if (defaultsSaveTimer) clearTimeout(defaultsSaveTimer)
+    defaultsSaveTimer = setTimeout(saveDefaults, 800)
+  },
+)
 
 async function restoreHistory(entry: HistoryEntry) {
   left.value = entry.left
@@ -499,7 +539,12 @@ const SAMPLE_RIGHT = `Hợp đồng dịch vụ
 Điều 5: Bảo mật thông tin hai bên.`
 
 onMounted(async () => {
-  loadProfile()
+  // Drop the legacy guest profile so stale local options never apply.
+  try { localStorage.removeItem('diffviet-profile') } catch { /* private mode */ }
+  await acct.ensureLoaded()
+  if (acct.state.value.status === 'authed') {
+    applyDefaults(acct.state.value.profile?.settings?.diffDefaults ?? {})
+  }
   if (left.value || right.value) scheduleDiff()
   window.addEventListener('keydown', onKeydown)
   history.value = await listHistory().catch(() => [])
@@ -520,6 +565,7 @@ onMounted(async () => {
       errorMessage.value = locale.value === 'vi' ? 'Link chia sẻ không đọc được hoặc đã hỏng.' : 'This share link could not be read.'
     }
   }
+  defaultsReady = true
 })
 
 onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
@@ -569,7 +615,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
         <div
           role="dialog" aria-modal="true"
           :aria-label="locale === 'vi' ? 'Tuỳ chọn so sánh' : 'Comparison options'"
-          class="mt-[8vh] max-h-[84vh] w-full max-w-2xl overflow-y-auto rounded-xl bg-white shadow-2xl ring-1 ring-neutral-200 dark:bg-neutral-900 dark:ring-neutral-700"
+          class="mt-[8vh] max-h-[84vh] w-full min-w-0 max-w-2xl overflow-x-hidden overflow-y-auto rounded-xl bg-white shadow-2xl ring-1 ring-neutral-200 dark:bg-neutral-900 dark:ring-neutral-700"
         >
           <div class="flex items-center justify-between gap-3 border-b border-neutral-200 px-4 py-3 dark:border-neutral-700">
             <h2 class="font-semibold">{{ locale === 'vi' ? 'Tuỳ chọn so sánh' : 'Comparison options' }}</h2>
@@ -584,51 +630,48 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
             </button>
           </div>
           <div class="px-4 pb-4">
-      <div class="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-      <label class="text-sm">{{ t('granularity') }}
-        <select v-model="granularity" class="ml-1 rounded-md border border-neutral-300 bg-transparent px-2 py-1 dark:border-neutral-700">
+      <div class="mt-3 grid min-w-0 gap-3 sm:grid-cols-2">
+      <label class="block min-w-0 text-sm">{{ t('granularity') }}
+        <select v-model="granularity" class="mt-1 block w-full min-w-0 rounded-md border border-neutral-300 bg-transparent px-2 py-1 dark:border-neutral-700">
           <option value="line">{{ t('line') }}</option>
           <option value="word">{{ t('word') }}</option>
           <option value="char">{{ t('char') }}</option>
         </select>
       </label>
-      <label class="text-sm">{{ t('language') }}
-        <select v-model="language" class="ml-1 rounded-md border border-neutral-300 bg-transparent px-2 py-1 dark:border-neutral-700">
+      <label class="block min-w-0 text-sm">{{ t('language') }}
+        <select v-model="language" class="mt-1 block w-full min-w-0 rounded-md border border-neutral-300 bg-transparent px-2 py-1 dark:border-neutral-700">
           <option v-for="lang in LANGUAGES" :key="lang" :value="lang">{{ lang === 'auto' ? t('auto') : lang === 'plain' ? t('plain') : lang }}</option>
         </select>
       </label>
-      <label class="text-sm">{{ t('engine') }}
-        <select v-model="engine" class="ml-1 rounded-md border border-neutral-300 bg-transparent px-2 py-1 dark:border-neutral-700">
+      <label class="block min-w-0 text-sm">{{ t('engine') }}
+        <select v-model="engine" class="mt-1 block w-full min-w-0 rounded-md border border-neutral-300 bg-transparent px-2 py-1 dark:border-neutral-700">
           <option value="auto">{{ t('engineAuto') }}</option>
           <option value="wasm">{{ t('engineWasm') }}</option>
           <option value="jsdiff">{{ t('engineJs') }}</option>
         </select>
       </label>
-      <label v-if="engine !== 'jsdiff'" class="text-sm">{{ t('algorithm') }}
-        <select v-model="algorithm" class="ml-1 rounded-md border border-neutral-300 bg-transparent px-2 py-1 dark:border-neutral-700">
+      <label v-if="engine !== 'jsdiff'" class="block min-w-0 text-sm">{{ t('algorithm') }}
+        <select v-model="algorithm" class="mt-1 block w-full min-w-0 rounded-md border border-neutral-300 bg-transparent px-2 py-1 dark:border-neutral-700">
           <option value="histogram">Histogram</option>
           <option value="patience">Patience</option>
           <option value="myers">Myers</option>
         </select>
       </label>
-        <label class="text-sm">{{ t('ignoreWhitespace') }}
-          <select v-model="ignoreWhitespace" class="ml-1 rounded-md border border-neutral-300 bg-transparent px-2 py-1 dark:border-neutral-700">
+        <label class="block min-w-0 text-sm">{{ t('ignoreWhitespace') }}
+          <select v-model="ignoreWhitespace" class="mt-1 block w-full min-w-0 rounded-md border border-neutral-300 bg-transparent px-2 py-1 dark:border-neutral-700">
             <option value="none">{{ t('wsNone') }}</option>
             <option value="trim">{{ t('wsTrim') }}</option>
             <option value="all">{{ t('wsAll') }}</option>
           </select>
         </label>
-        <label class="flex items-center gap-2 text-sm"><input v-model="ignoreCase" type="checkbox"> {{ t('ignoreCase') }}</label>
-        <label class="flex items-center gap-2 text-sm"><input v-model="ignoreBlank" type="checkbox"> {{ t('ignoreBlank') }}</label>
-        <label class="flex items-center gap-2 text-sm"><input v-model="ignoreDiacritics" type="checkbox"> {{ t('ignoreDiacritics') }}</label>
-        <label class="flex items-center gap-2 text-sm"><input v-model="foldEnabled" type="checkbox"> {{ t('fold') }}</label>
-        <label class="flex items-center gap-2 text-sm"><input v-model="wrapLines" type="checkbox"> {{ t('wrap') }}</label>
-        <label class="text-sm sm:col-span-2 lg:col-span-3">{{ t('customIgnore') }}
+        <label class="flex min-w-0 items-center gap-2 text-sm"><input v-model="ignoreCase" type="checkbox"> {{ t('ignoreCase') }}</label>
+        <label class="flex min-w-0 items-center gap-2 text-sm"><input v-model="ignoreBlank" type="checkbox"> {{ t('ignoreBlank') }}</label>
+        <label class="flex min-w-0 items-center gap-2 text-sm"><input v-model="ignoreDiacritics" type="checkbox"> {{ t('ignoreDiacritics') }}</label>
+        <label class="flex min-w-0 items-center gap-2 text-sm"><input v-model="foldEnabled" type="checkbox"> {{ t('fold') }}</label>
+        <label class="flex min-w-0 items-center gap-2 text-sm"><input v-model="wrapLines" type="checkbox"> {{ t('wrap') }}</label>
+        <label class="block min-w-0 text-sm sm:col-span-2">{{ t('customIgnore') }}
           <textarea v-model="customPatternsText" rows="2" class="mt-1 w-full rounded-md border border-neutral-300 bg-transparent p-2 font-mono text-xs dark:border-neutral-700" placeholder="\d{4}-\d{2}-\d{2}T[\d:]+&#10;build-\d+" />
         </label>
-      </div>
-      <div class="mt-3 flex flex-wrap gap-2">
-        <IconBtn icon="save" :label="t('saveProfile')" @click="saveProfile" />
       </div>
           </div>
         </div>

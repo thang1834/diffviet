@@ -226,7 +226,13 @@ const defaults = reactive<Required<DiffDefaults>>({
   ignoreCase: false,
   ignoreBlank: false,
   ignoreDiacritics: false,
+  foldEnabled: true,
   wrapLines: true,
+  customPatternsText: '',
+  language: 'auto',
+  contextLines: 3,
+  engine: 'auto',
+  algorithm: 'patience',
 })
 
 function syncProfileForm() {
@@ -254,12 +260,7 @@ function saveSettings() {
       diffDefaults: { ...defaults },
     }
     await acct.updateSettings(settings, profile?.settingsVersion ?? 0)
-    // Apply on this device through the existing local profile DiffTool reads.
-    try {
-      const raw = localStorage.getItem('diffviet-profile')
-      const local = raw ? JSON.parse(raw) : {}
-      localStorage.setItem('diffviet-profile', JSON.stringify({ ...local, ...defaults }))
-    } catch { /* local apply is best-effort */ }
+    // DiffTool loads diffDefaults from the account on mount; guests get defaults.
     return L.value.settingsSaved
   })
 }

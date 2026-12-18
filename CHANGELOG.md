@@ -9,6 +9,15 @@ dụng nên các mục dưới đây ghi thay đổi tài liệu và quyết đ�
 
 ## [Unreleased]
 
+### Changed (tuỳ chọn so sánh tự lưu theo tài khoản, 18/12/2026)
+
+- Modal Tuỳ chọn so sánh không còn tràn ngang (nhãn trên, select
+  w-full, grid 2 cột, `min-w-0`). Bỏ nút lưu profile: đã đăng nhập
+  thì tuỳ chọn tự lưu (debounce) vào `diffDefaults` phía server qua
+  `PATCH /profile/settings` và nạp lại khi mở công cụ; khách (kể cả
+  bản GitHub Pages không backend) luôn dùng mặc định, không còn lưu
+  `diffviet-profile` trong localStorage.
+
 ### Added (SEO cho bản GitHub Pages, 18/12/2026)
 
 - `apps/web/public/robots.txt` + `sitemap.xml` (66 URL công khai

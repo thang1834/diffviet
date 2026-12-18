@@ -18,7 +18,13 @@ export interface DiffDefaults {
   ignoreCase?: boolean
   ignoreBlank?: boolean
   ignoreDiacritics?: boolean
+  foldEnabled?: boolean
   wrapLines?: boolean
+  customPatternsText?: string
+  language?: string
+  contextLines?: number
+  engine?: 'auto' | 'wasm' | 'jsdiff'
+  algorithm?: 'myers' | 'patience' | 'histogram'
 }
 
 export interface AccountSettings {
