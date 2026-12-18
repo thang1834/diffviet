@@ -975,6 +975,9 @@ async function loadSample() {
             @wheel.prevent="onImageWheel"
             @pointerdown="onPanStart" @pointermove="onPanMove" @pointerup="panStart = null"
           >
+            <button v-if="!changePanelOpen" type="button" class="absolute right-2 top-2 z-10 rounded-full bg-white/80 p-1 text-neutral-500 shadow hover:text-teal-700 dark:bg-neutral-900/80 dark:hover:text-teal-300" :title="`${vi ? 'Danh sách thay đổi' : 'Change list'} (${imageRegions.length})`" :aria-label="`${vi ? 'Danh sách thay đổi' : 'Change list'} (${imageRegions.length})`" @pointerdown.stop @click="changePanelOpen = true">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m11 17-5-5 5-5"/><path d="m18 17-5-5 5-5"/></svg>
+            </button>
             <div class="flex h-full" :style="{ transform: `translate(${imagePan.x}px, ${imagePan.y}px) scale(${imageZoom}) rotate(${imageRotate}deg)`, transformOrigin: 'center center' }">
               <div class="relative min-w-0 flex-1">
                 <img :src="imageMode === 'highlight' ? overlayUrl : imageMode === 'subtract' ? subtractUrl : leftImageUrl" :alt="vi ? 'Ảnh gốc' : 'Original image'" class="block h-full w-full object-contain" draggable="false">
@@ -1053,9 +1056,6 @@ async function loadSample() {
             </li>
           </ol>
         </aside>
-        <button v-else type="button" class="shrink-0 p-1 text-neutral-500 hover:text-teal-700 dark:hover:text-teal-300" :title="`${vi ? 'Danh sách thay đổi' : 'Change list'} (${imageRegions.length})`" :aria-label="`${vi ? 'Danh sách thay đổi' : 'Change list'} (${imageRegions.length})`" @click="changePanelOpen = true">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m11 17-5-5 5-5"/><path d="m18 17-5-5 5-5"/></svg>
-        </button>
       </div>
     </div>
 
