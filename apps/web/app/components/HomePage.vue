@@ -26,15 +26,9 @@ useHead({ htmlAttrs: { lang: locale.value } })
 </script>
 
 <template>
-  <div class="space-y-8">
+  <div>
     <DiffTool />
 
-    <section class="space-y-4">
-      <h2 class="text-2xl font-semibold">
-        {{ pick('So sánh theo định dạng: JSON, Excel, PDF, Word, ảnh, thư mục', 'Compare by format: JSON, Excel, PDF, Word, images, folders', '按格式对比:JSON、Excel、PDF、Word、图片、文件夹') }}
-      </h2>
-      <FormatTool />
-    </section>
 
 
 
