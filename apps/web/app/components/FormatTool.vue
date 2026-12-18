@@ -859,7 +859,7 @@ async function loadSample() {
         </div>
         <div v-else-if="mode !== 'table'" class="space-y-2">
           <img v-if="pane.state.previewUrl" :src="pane.state.previewUrl" :alt="pane.state.name" class="mx-auto max-h-48 max-w-full rounded-md object-contain">
-          <p class="break-all text-center text-sm">{{ pane.state.name }}<span v-if="pane.state.label" class="text-neutral-500"> · {{ pane.state.label }}</span></p>
+          <p class="truncate text-center text-sm" :title="pane.state.name">{{ pane.state.name }}<span v-if="pane.state.label" class="text-neutral-500"> · {{ pane.state.label }}</span></p>
           <span class="flex flex-wrap justify-center gap-2">
             <label v-if="mode === 'archive'" class="cursor-pointer rounded-md border border-neutral-300 px-3 py-1.5 text-sm hover:bg-neutral-100 dark:border-neutral-700 dark:hover:bg-neutral-800">
               {{ vi ? 'Đổi thư mục' : 'Change folder' }}
@@ -887,35 +887,6 @@ async function loadSample() {
             {{ vi ? 'Xoá file' : 'Remove file' }}
           </button>
         </div>
-        <template v-else>
-          <div class="mb-2 flex flex-wrap items-center justify-between gap-2">
-            <span class="font-medium">
-              {{ paneLabel(pane.index) }}
-              <span v-if="pane.state.name" class="text-sm font-normal text-neutral-500">
-                ({{ pane.state.name }}<template v-if="pane.state.label"> · {{ pane.state.label }}</template><template v-if="pane.state.encoding"> · {{ pane.state.encoding }} · {{ pane.state.lineEndings }}</template>)
-              </span>
-            </span>
-            <span class="flex items-center gap-1">
-              <label
-                v-if="mode === 'archive'"
-                class="cursor-pointer rounded-md p-1.5 text-neutral-500 hover:bg-neutral-100 hover:text-teal-700 dark:hover:bg-neutral-800 dark:hover:text-teal-300"
-                :title="vi ? 'Chọn thư mục' : 'Choose folder'" :aria-label="vi ? 'Chọn thư mục' : 'Choose folder'"
-              >
-                <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z" /></svg>
-                <span class="sr-only">{{ vi ? 'Chọn thư mục' : 'Choose folder' }}</span>
-                <input type="file" class="sr-only" webkitdirectory @change="onPickFolder($event, pane)">
-              </label>
-              <label
-                class="cursor-pointer rounded-md p-1.5 text-neutral-500 hover:bg-neutral-100 hover:text-teal-700 dark:hover:bg-neutral-800 dark:hover:text-teal-300"
-                :title="vi ? 'Mở file' : 'Open file'" :aria-label="vi ? 'Mở file' : 'Open file'"
-              >
-                <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" /><polyline points="17 8 12 3 7 8" /><line x1="12" x2="12" y1="3" y2="15" /></svg>
-                <span class="sr-only">{{ vi ? 'Mở file' : 'Open file' }}</span>
-                <input type="file" class="sr-only" :accept="ACCEPT[mode]" @change="onPick($event, pane)">
-              </label>
-            </span>
-          </div>
-        </template>
       </div>
     </div>
 
@@ -958,21 +929,6 @@ async function loadSample() {
       </label>
       <div class="flex items-start gap-3">
         <div class="min-w-0 flex-1 space-y-2">
-          <div class="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
-            <span class="inline-flex min-w-0 items-center gap-2">
-              <span class="max-w-56 truncate font-medium" :title="sides.left.name">{{ sides.left.name || (vi ? 'Ảnh gốc' : 'Original') }}</span>
-              <label class="cursor-pointer text-teal-700 hover:underline dark:text-teal-300">{{ vi ? 'Mở file' : 'Open file' }}
-                <input type="file" class="sr-only" :accept="ACCEPT.image" @change="onPick($event, visiblePanes[0]!)">
-              </label>
-            </span>
-            <span class="ml-auto inline-flex min-w-0 items-center gap-2">
-              <span class="max-w-56 truncate font-medium" :title="sides.right.name">{{ sides.right.name || (vi ? 'Ảnh mới' : 'Modified') }}</span>
-              <label class="cursor-pointer text-teal-700 hover:underline dark:text-teal-300">{{ vi ? 'Mở file' : 'Open file' }}
-                <input type="file" class="sr-only" :accept="ACCEPT.image" @change="onPick($event, visiblePanes[1]!)">
-              </label>
-            </span>
-          </div>
-          <p class="text-sm text-neutral-500">{{ imageStats }}</p>
           <div
             class="relative select-none overflow-hidden rounded-lg border border-neutral-200 bg-neutral-50 dark:border-neutral-800 dark:bg-neutral-900"
             :class="imageZoom > 1 ? 'cursor-grab active:cursor-grabbing' : 'cursor-zoom-in'"
