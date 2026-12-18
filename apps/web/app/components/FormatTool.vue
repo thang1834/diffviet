@@ -300,7 +300,7 @@ async function compareStructured() {
     <td class="font-mono">${esc(change.right === undefined ? '' : JSON.stringify(change.right))}</td></tr>`).join('')
   resultHtml.value = result.changes.length
     ? `<table class="w-full text-sm"><thead><tr><th></th><th class="text-left">Path</th><th class="text-left">${vi.value ? 'Bản gốc' : 'Original'}</th><th class="text-left">${vi.value ? 'Bản mới' : 'Modified'}</th></tr></thead><tbody>${rows}</tbody></table>
-       <details class="mt-3"><summary class="cursor-pointer text-sm font-medium">${vi.value ? 'Bản chuẩn hoá (sắp xếp key)' : 'Canonical form (sorted keys)'}</summary>
+       <details class="mt-3" open><summary class="cursor-pointer text-sm font-medium">${vi.value ? 'Bản chuẩn hoá (sắp xếp key)' : 'Canonical form (sorted keys)'}</summary>
        <div class="grid gap-3 lg:grid-cols-2 mt-2"><pre class="overflow-auto rounded border p-3 text-xs">${esc(result.leftCanonical)}</pre><pre class="overflow-auto rounded border p-3 text-xs">${esc(result.rightCanonical)}</pre></div></details>`
     : `<p class="rounded-md bg-green-50 p-3 text-green-900 dark:bg-green-950 dark:text-green-100">${vi.value ? 'Không có khác biệt cấu trúc (thứ tự key không tính).' : 'No structural differences (key order ignored).'}</p>`
   setReport(`DiffViet ${structuredKind.value.toUpperCase()}`, summaryText, [{
@@ -766,7 +766,10 @@ function loadSample() {
 
     <p v-if="errorMessage" role="alert" class="rounded-md bg-red-50 p-3 text-sm text-red-800 dark:bg-red-950 dark:text-red-200">{{ errorMessage }}</p>
     <p v-if="notice" role="status" class="rounded-md bg-amber-50 p-3 text-sm text-amber-900 dark:bg-amber-950 dark:text-amber-100">{{ notice }}</p>
-    <p v-if="summary" class="font-semibold" aria-live="polite">{{ summary }}</p>
+    <div v-if="summary || resultHtml" class="space-y-1">
+      <h3 class="text-lg font-semibold">{{ vi ? 'Kết quả so sánh' : 'Comparison result' }}</h3>
+      <p v-if="summary" class="font-semibold" aria-live="polite">{{ summary }}</p>
+    </div>
 
     <div v-if="mode === 'image' && leftImageUrl" class="space-y-3">
       <p class="text-sm">{{ imageStats }}</p>
