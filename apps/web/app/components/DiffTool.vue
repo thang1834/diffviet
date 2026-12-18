@@ -1154,7 +1154,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
             :id="`dv-${side}`"
             :ref="(element: unknown) => setTextareaRef(side, element)"
             :value="side === 'left' ? left : right"
-            rows="26"
+            rows="12"
             wrap="off"
             spellcheck="false"
             class="min-w-0 flex-1 resize-y bg-transparent p-3 pl-2 font-mono text-sm leading-6 outline-none"
@@ -1172,7 +1172,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
       >
         <EditorPane
           v-model="extraVersions[index - 2]!.text" :label="versionLabel(index + 1)"
-          :sublabel="displayFileName(extraVersions[index - 2]!.name)" accept="" :rows="26"
+          :sublabel="displayFileName(extraVersions[index - 2]!.name)" accept="" :rows="12"
           :vi="locale === 'vi'" :placeholder="t('pasteHere')" @pick="onPick($event, index)"
         >
           <template #actions>
