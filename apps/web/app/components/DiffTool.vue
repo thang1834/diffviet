@@ -541,6 +541,11 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
       <span class="mx-1 hidden h-6 w-px bg-neutral-300 dark:bg-neutral-700 sm:block" />
       <IconBtn icon="type" :active="editorMode === 'textarea'" :label="t('editorTextarea')" @click="editorMode = 'textarea'" />
       <IconBtn icon="code" :active="editorMode === 'codemirror'" :label="t('editorCodeMirror')" @click="editorMode = 'codemirror'" />
+    </div>
+
+    <details :open="optionsOpen" class="rounded-lg border border-neutral-200 p-3 dark:border-neutral-800" @toggle="optionsOpen = ($event.target as HTMLDetailsElement).open">
+      <summary class="cursor-pointer text-sm font-medium">{{ locale === 'vi' ? 'Tuỳ chọn so sánh' : 'Comparison options' }}</summary>
+      <div class="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
       <label class="text-sm">{{ t('granularity') }}
         <select v-model="granularity" class="ml-1 rounded-md border border-neutral-300 bg-transparent px-2 py-1 dark:border-neutral-700">
           <option value="line">{{ t('line') }}</option>
@@ -567,11 +572,6 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
           <option value="myers">Myers</option>
         </select>
       </label>
-    </div>
-
-    <details :open="optionsOpen" class="rounded-lg border border-neutral-200 p-3 dark:border-neutral-800" @toggle="optionsOpen = ($event.target as HTMLDetailsElement).open">
-      <summary class="cursor-pointer text-sm font-medium">{{ locale === 'vi' ? 'Tuỳ chọn so sánh' : 'Comparison options' }}</summary>
-      <div class="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         <label class="text-sm">{{ t('ignoreWhitespace') }}
           <select v-model="ignoreWhitespace" class="ml-1 rounded-md border border-neutral-300 bg-transparent px-2 py-1 dark:border-neutral-700">
             <option value="none">{{ t('wsNone') }}</option>
