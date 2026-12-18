@@ -1,7 +1,5 @@
 <script setup lang="ts">
-import { TOOL_PAGES } from '../utils/tools'
-
-const { locale, prefix, t } = useLocale()
+const { locale } = useLocale()
 // Main home strings in all three locales (#73); tool cards fall back to
 // English copy under /zh until tools.ts gains zh fields.
 const pick = (vi: string, en: string, zh: string) =>
@@ -38,39 +36,7 @@ useHead({ htmlAttrs: { lang: locale.value } })
       <FormatTool />
     </section>
 
-    <section class="space-y-3">
-      <h2 class="text-2xl font-semibold">{{ pick('Merge 3 chiều, GitHub/URL và team', '3-way merge, GitHub/URL and teams', '三方合并、GitHub/URL 与团队') }}</h2>
-      <div class="flex flex-wrap gap-3 text-sm">
-        <NuxtLink :to="`${prefix}/merge`" class="rounded-lg border border-neutral-200 px-4 py-3 font-medium hover:border-teal-500 dark:border-neutral-800">
-          {{ locale === 'vi' ? 'Merge base/ours/theirs' : 'Merge base/ours/theirs' }}
-        </NuxtLink>
-        <NuxtLink :to="`${prefix}/tools/github-diff`" class="rounded-lg border border-neutral-200 px-4 py-3 font-medium hover:border-teal-500 dark:border-neutral-800">
-          {{ pick('Diff từ GitHub / URL', 'Diff from GitHub / URL', 'GitHub / URL 差异') }}
-        </NuxtLink>
-        <NuxtLink :to="`${prefix}/team`" class="rounded-lg border border-neutral-200 px-4 py-3 font-medium hover:border-teal-500 dark:border-neutral-800">
-          Team · API key · Webhook
-        </NuxtLink>
-        <NuxtLink :to="`${prefix}/admin`" class="rounded-lg border border-neutral-200 px-4 py-3 font-medium hover:border-teal-500 dark:border-neutral-800">
-          {{ pick('Quản trị', 'Admin', '管理') }}
-        </NuxtLink>
-      </div>
-    </section>
 
-    <section>
-      <h2 class="text-2xl font-semibold">{{ t('tools') }}</h2>
-      <div class="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-        <NuxtLink
-          v-for="tool in TOOL_PAGES" :key="tool.slug"
-          :to="`${prefix}/tools/${tool.slug}`"
-          class="rounded-lg border border-neutral-200 p-4 hover:border-teal-500 dark:border-neutral-800"
-        >
-          <h3 class="font-semibold">{{ locale === 'vi' ? tool.titleVi : tool.titleEn }}</h3>
-          <p class="mt-1 text-sm text-neutral-600 dark:text-neutral-300">
-            {{ locale === 'vi' ? tool.introVi : tool.introEn }}
-          </p>
-        </NuxtLink>
-      </div>
-    </section>
 
   </div>
 </template>
