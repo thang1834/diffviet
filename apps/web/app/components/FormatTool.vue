@@ -74,6 +74,9 @@ function onResultClick(event: MouseEvent) {
 }
 const reportData = ref<any>(null)
 const summary = ref('')
+// With a result on screen the result moves above the input panes
+// (Walter 18/12); panes stay below for hover change/remove.
+const hasResult = computed(() => Boolean(summary.value || resultHtml.value || extraResults.value.length))
 
 // Table options/results
 const keyColumn = ref<string>('')
@@ -853,8 +856,8 @@ async function loadSample() {
 </script>
 
 <template>
-  <section class="space-y-4" :aria-label="vi ? 'So sánh định dạng' : 'Format comparison'">
-    <div class="flex flex-wrap gap-2">
+  <section class="flex flex-col gap-4" :aria-label="vi ? 'So sánh định dạng' : 'Format comparison'">
+    <div class="order-0 flex flex-wrap gap-2">
       <IconBtn icon="sample" :label="vi ? 'Ví dụ mẫu' : 'Load sample'" @click="loadSample" />
       <IconBtn icon="settings" :active="showOptions" :label="vi ? 'Tuỳ chọn so sánh' : 'Comparison options'" @click="showOptions = true" />
       <span v-if="running" role="status" class="flex items-center gap-2 text-sm text-neutral-500">
@@ -863,7 +866,7 @@ async function loadSample() {
       </span>
     </div>
 
-    <div class="grid gap-4" :class="panesGridCls">
+    <div class="grid gap-4" :class="[panesGridCls, hasResult ? 'order-9' : 'order-1']">
       <div
         v-for="pane in visiblePanes" :key="pane.key"
         class="group relative rounded-lg border-2 p-3"
@@ -926,9 +929,9 @@ async function loadSample() {
     </div>
 
 
-    <p v-if="errorMessage" role="alert" class="rounded-md bg-red-50 p-3 text-sm text-red-800 dark:bg-red-950 dark:text-red-200">{{ errorMessage }}</p>
-    <p v-if="notice" role="status" class="rounded-md bg-amber-50 p-3 text-sm text-amber-900 dark:bg-amber-950 dark:text-amber-100">{{ notice }}</p>
-    <div v-if="summary || resultHtml" class="space-y-1">
+    <p v-if="errorMessage" role="alert" class="order-2 rounded-md bg-red-50 p-3 text-sm text-red-800 dark:bg-red-950 dark:text-red-200">{{ errorMessage }}</p>
+    <p v-if="notice" role="status" class="order-2 rounded-md bg-amber-50 p-3 text-sm text-amber-900 dark:bg-amber-950 dark:text-amber-100">{{ notice }}</p>
+    <div v-if="summary || resultHtml" class="order-3 space-y-1">
       <div class="flex flex-wrap items-center gap-2">
         <h3 class="text-lg font-semibold">{{ vi ? 'Kết quả so sánh' : 'Comparison result' }}</h3>
         <span v-if="copiedReport" role="status" class="rounded bg-teal-600 px-1.5 py-0.5 text-xs text-white">{{ vi ? 'Đã copy toàn bộ.' : 'Copied all.' }}</span>
@@ -940,7 +943,7 @@ async function loadSample() {
       <p v-if="summary" class="font-semibold" aria-live="polite">{{ summary }}</p>
     </div>
 
-    <div v-if="mode === 'image' && leftImageUrl" class="space-y-3">
+    <div v-if="mode === 'image' && leftImageUrl" class="order-4 space-y-3">
       <div class="flex flex-wrap gap-1 rounded-lg bg-neutral-100 p-1 text-sm dark:bg-neutral-900" role="tablist" :aria-label="vi ? 'Chế độ xem ảnh' : 'Image view mode'">
         <button
           v-for="item in ([
@@ -965,18 +968,18 @@ async function loadSample() {
       <div class="flex items-start gap-3">
         <div class="min-w-0 flex-1 space-y-2">
           <div
-            class="relative select-none overflow-hidden rounded-lg border border-neutral-200 bg-neutral-50 dark:border-neutral-800 dark:bg-neutral-900"
+            class="relative h-[72vh] select-none overflow-hidden rounded-lg border border-neutral-200 bg-neutral-50 dark:border-neutral-800 dark:bg-neutral-900"
             :class="imageZoom > 1 ? 'cursor-grab active:cursor-grabbing' : 'cursor-zoom-in'"
             :title="vi ? 'Lăn chuột để thu phóng, kéo để di chuyển' : 'Scroll to zoom, drag to pan'"
             @wheel.prevent="onImageWheel"
             @pointerdown="onPanStart" @pointermove="onPanMove" @pointerup="panStart = null"
           >
-            <div class="flex" :style="{ transform: `translate(${imagePan.x}px, ${imagePan.y}px) scale(${imageZoom}) rotate(${imageRotate}deg)`, transformOrigin: 'center center' }">
+            <div class="flex h-full" :style="{ transform: `translate(${imagePan.x}px, ${imagePan.y}px) scale(${imageZoom}) rotate(${imageRotate}deg)`, transformOrigin: 'center center' }">
               <div class="relative min-w-0 flex-1">
-                <img :src="imageMode === 'highlight' ? overlayUrl : imageMode === 'subtract' ? subtractUrl : leftImageUrl" :alt="vi ? 'Ảnh gốc' : 'Original image'" class="block w-full" draggable="false">
-                <img v-if="imageMode === 'slider'" :src="rightImageUrl" alt="" class="absolute inset-0 h-full w-full object-cover" :style="{ clipPath: `inset(0 0 0 ${sliderPos}%)` }" draggable="false">
-                <img v-else-if="imageMode === 'fade'" :src="rightImageUrl" alt="" class="absolute inset-0 h-full w-full object-cover" :style="{ opacity: fadePos / 100 }" draggable="false">
-                <img v-else-if="imageMode === 'blink' && blinkOn" :src="rightImageUrl" alt="" class="absolute inset-0 h-full w-full object-cover" draggable="false">
+                <img :src="imageMode === 'highlight' ? overlayUrl : imageMode === 'subtract' ? subtractUrl : leftImageUrl" :alt="vi ? 'Ảnh gốc' : 'Original image'" class="block h-full w-full object-contain" draggable="false">
+                <img v-if="imageMode === 'slider'" :src="rightImageUrl" alt="" class="absolute inset-0 h-full w-full object-contain" :style="{ clipPath: `inset(0 0 0 ${sliderPos}%)` }" draggable="false">
+                <img v-else-if="imageMode === 'fade'" :src="rightImageUrl" alt="" class="absolute inset-0 h-full w-full object-contain" :style="{ opacity: fadePos / 100 }" draggable="false">
+                <img v-else-if="imageMode === 'blink' && blinkOn" :src="rightImageUrl" alt="" class="absolute inset-0 h-full w-full object-contain" draggable="false">
                 <span
                   v-if="selectedRegion >= 0 && imageRegions[selectedRegion] && imageDims.width"
                   class="pointer-events-none absolute border-2 border-dashed border-orange-500"
@@ -989,7 +992,7 @@ async function loadSample() {
                 />
               </div>
               <div v-if="imageMode === 'split'" class="relative min-w-0 flex-1 border-l border-neutral-200 dark:border-neutral-800">
-                <img :src="rightImageUrl" :alt="vi ? 'Ảnh mới' : 'Modified image'" class="block w-full" draggable="false">
+                <img :src="rightImageUrl" :alt="vi ? 'Ảnh mới' : 'Modified image'" class="block h-full w-full object-contain" draggable="false">
                 <span
                   v-if="selectedRegion >= 0 && imageRegions[selectedRegion] && imageDims.width"
                   class="pointer-events-none absolute border-2 border-dashed border-orange-500"
@@ -1032,7 +1035,7 @@ async function loadSample() {
             <button type="button" class="px-1 text-neutral-500" :aria-label="vi ? 'Thu gọn panel' : 'Collapse panel'" @click="changePanelOpen = false">»</button>
           </div>
           <p v-if="!imageRegions.length" class="p-3 text-sm text-neutral-500">{{ vi ? 'Không có vùng khác biệt.' : 'No differing regions.' }}</p>
-          <ol class="max-h-[70vh] space-y-2 overflow-y-auto p-2">
+          <ol class="max-h-[calc(72vh-2.75rem)] space-y-2 overflow-y-auto p-2">
             <li
               v-for="(region, i) in imageRegions" :key="i"
               class="rounded-md border p-2"
@@ -1058,7 +1061,7 @@ async function loadSample() {
     </div>
 
     <!-- Result tables are built with escaped content only (esc()). -->
-    <div v-if="resultHtml" :class="resultExpanded ? 'fixed inset-0 z-50 overflow-auto bg-white p-4 dark:bg-neutral-950' : 'rounded-lg border border-neutral-200 p-3 dark:border-neutral-800'">
+    <div v-if="resultHtml" class="order-5" :class="resultExpanded ? 'fixed inset-0 z-50 overflow-auto bg-white p-4 dark:bg-neutral-950' : 'rounded-lg border border-neutral-200 p-3 dark:border-neutral-800'">
       <div class="mb-2 flex items-center justify-between gap-2">
         <span v-if="copiedKey" role="status" class="text-sm text-teal-700 dark:text-teal-300">{{ vi ? 'Đã copy dòng.' : 'Line copied.' }}</span>
         <span v-else class="text-xs text-neutral-500">{{ vi ? 'Click vào dòng để copy' : 'Click a row to copy it' }}</span>
@@ -1072,10 +1075,10 @@ async function loadSample() {
           <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 3 21 3 21 9" /><polyline points="9 21 3 21 3 15" /><line x1="21" x2="14" y1="3" y2="10" /><line x1="3" x2="10" y1="21" y2="14" /></svg>
         </button>
       </div>
-      <div class="overflow-auto" :title="vi ? 'Click vào dòng để copy' : 'Click a row to copy it'" @pointerdown="onLinePointerDown" @click="onResultClick" v-html="resultHtml" />
+      <div class="max-h-[72vh] overflow-auto" :title="vi ? 'Click vào dòng để copy' : 'Click a row to copy it'" @pointerdown="onLinePointerDown" @click="onResultClick" v-html="resultHtml" />
     </div>
 
-    <div v-if="mode === 'document' && pdfImageInfo" class="space-y-3">
+    <div v-if="mode === 'document' && pdfImageInfo" class="order-6 space-y-3">
       <p class="text-sm text-neutral-600 dark:text-neutral-300">{{ pdfImageInfo }}</p>
       <div v-if="pdfLeftUrl && pdfRightUrl">
         <label class="text-sm">{{ vi ? 'Slider ảnh trang PDF' : 'PDF page image slider' }}
@@ -1092,7 +1095,7 @@ async function loadSample() {
       </div>
     </div>
 
-    <div v-if="mode === 'document' && pdfVector" class="space-y-3">
+    <div v-if="mode === 'document' && pdfVector" class="order-7 space-y-3">
       <h3 class="font-semibold">{{ vi ? 'Lớp vector PDF theo trang' : 'PDF vector layer by page' }}</h3>
       <div class="flex flex-wrap items-center gap-2 text-sm">
         <span>{{ vi ? 'Trang' : 'Page' }}:</span>
@@ -1130,7 +1133,7 @@ async function loadSample() {
     </div>
 
     <ResultPanel
-      v-for="extra in extraResults" :key="`extra-result-${extra.version}`"
+      v-for="extra in extraResults" :key="`extra-result-${extra.version}`" class="order-8"
       :title="`${vi ? 'Bản gốc' : 'Original'} ↔ ${paneLabel(extra.version - 1)}`"
     >
       <p v-if="extra.summary" class="font-semibold" aria-live="polite">{{ extra.summary }}</p>
