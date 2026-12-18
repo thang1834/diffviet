@@ -727,7 +727,6 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
           {{ result.stats.hunks }} {{ t('hunks') }}
         </span>
       </div>
-      <p v-if="result.stats.hunks" class="text-xs text-neutral-500">{{ t('diffLegend') }}</p>
       <p v-for="warning in result.warnings" :key="warning" class="text-sm text-amber-700 dark:text-amber-300">{{ warning }}</p>
       <p v-if="!result.stats.hunks" class="rounded-md bg-green-50 p-3 text-green-900 dark:bg-green-950 dark:text-green-100">{{ t('noDiff') }}</p>
 
@@ -756,90 +755,81 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
                 <IconBtn icon="arrow-left" :active="hunkState(item.row.hunkId) === 'right'" :label="t('acceptRight')" @click="decide(item.row.hunkId, 'right')" />
               </span>
             </div>
-            <div v-if="viewMode === 'side'" class="grid grid-cols-[2.75rem_minmax(0,1fr)_3.75rem_2.75rem_minmax(0,1fr)]">
+            <div v-if="viewMode === 'side'" class="grid grid-cols-[2.75rem_minmax(0,1fr)_2.75rem_minmax(0,1fr)]">
               <span class="select-none px-1 text-right text-neutral-500">{{ rowSign(item.row, 'left') }} {{ item.row.leftLine ?? '' }}</span>
               <span
-                class="px-2" :class="[item.row.type === 'remove' ? 'diff-row-remove' : item.row.type === 'change' ? 'diff-row-change-left' : item.row.leftText === null ? 'diff-row-empty' : '', item.row.leftText !== null ? 'diff-line-copyable' : '', copiedKey === `${item.index}-left` ? 'diff-line-copied' : '', wrapLines ? 'whitespace-pre-wrap break-all' : 'whitespace-pre']"
+                class="relative px-2" :class="[item.row.type === 'remove' ? 'diff-row-remove' : item.row.type === 'change' ? 'diff-row-change-left' : item.row.leftText === null ? 'diff-row-empty' : '', item.row.leftText !== null ? 'diff-line-copyable' : '', item.row.type !== 'equal' ? 'pr-9' : '', copiedKey === `${item.index}-left` ? 'diff-line-copied' : '', wrapLines ? 'whitespace-pre-wrap break-all' : 'whitespace-pre']"
                 :title="item.row.leftText !== null ? t('copyLineTitle') : undefined"
                 @pointerdown="onLinePointerDown" @click="onLineClick($event, item.index, 'left', item.row.leftText)"
-              ><template v-for="(segment, si) in item.row.leftSegments" :key="si"><span v-if="segment.changed" class="diff-seg-changed-remove">{{ segment.text }}</span><template v-else><span v-for="(token, ti) in highlightLine(segment.text, effectiveLanguage)" :key="ti" :class="`tok-${token.kind}`">{{ token.text }}</span></template></template><span v-if="item.row.leftText === null" class="select-none font-sans text-xs italic">{{ t('noLineInOriginal') }}</span><span v-if="copiedKey === `${item.index}-left`" class="ml-2 rounded bg-teal-600 px-1 font-sans text-[11px] text-white">{{ t('copiedLine') }}</span></span>
-              <span v-if="item.row.type !== 'equal'" class="flex items-start justify-center gap-1 px-1 py-0.5 font-sans">
-                <button
-                  type="button" class="flex h-5 w-6 items-center justify-center rounded border text-sm leading-none"
-                  :class="effectiveRowSide(item.index) === 'left' ? 'border-red-600 bg-red-600 font-medium text-white' : 'border-neutral-300 text-neutral-600 hover:border-red-400 dark:border-neutral-700 dark:text-neutral-300'"
+              ><template v-for="(segment, si) in item.row.leftSegments" :key="si"><span v-if="segment.changed" class="diff-seg-changed-remove">{{ segment.text }}</span><template v-else><span v-for="(token, ti) in highlightLine(segment.text, effectiveLanguage)" :key="ti" :class="`tok-${token.kind}`">{{ token.text }}</span></template></template><span v-if="item.row.leftText === null" class="select-none font-sans text-xs italic">{{ t('noLineInOriginal') }}</span><span v-if="copiedKey === `${item.index}-left`" class="ml-2 rounded bg-teal-600 px-1 font-sans text-[11px] text-white">{{ t('copiedLine') }}</span><button
+                  v-if="item.row.type !== 'equal'" type="button"
+                  class="absolute right-1 top-0.5 flex h-5 w-6 items-center justify-center rounded border font-sans text-sm leading-none"
+                  :class="effectiveRowSide(item.index) === 'left' ? 'border-red-600 bg-red-600 font-medium text-white' : 'border-neutral-300 bg-white/70 text-neutral-600 hover:border-red-400 dark:border-neutral-700 dark:bg-neutral-900/70 dark:text-neutral-300'"
                   :title="t('mergeRowLeftTitle')" :aria-pressed="effectiveRowSide(item.index) === 'left'"
                   @click.stop="decideRow(item.index, 'left')"
-                >→</button>
-                <button
-                  type="button" class="flex h-5 w-6 items-center justify-center rounded border text-sm leading-none"
-                  :class="effectiveRowSide(item.index) === 'right' ? 'border-green-600 bg-green-600 font-medium text-white' : 'border-neutral-300 text-neutral-600 hover:border-green-500 dark:border-neutral-700 dark:text-neutral-300'"
-                  :title="t('mergeRowRightTitle')" :aria-pressed="effectiveRowSide(item.index) === 'right'"
-                  @click.stop="decideRow(item.index, 'right')"
-                >←</button>
-              </span>
-              <span v-else />
+                >→</button></span>
               <span class="select-none px-1 text-right text-neutral-500">{{ rowSign(item.row, 'right') }} {{ item.row.rightLine ?? '' }}</span>
               <span
-                class="px-2" :class="[item.row.type === 'add' ? 'diff-row-add' : item.row.type === 'change' ? 'diff-row-change-right' : item.row.rightText === null ? 'diff-row-empty' : '', item.row.rightText !== null ? 'diff-line-copyable' : '', copiedKey === `${item.index}-right` ? 'diff-line-copied' : '', wrapLines ? 'whitespace-pre-wrap break-all' : 'whitespace-pre']"
+                class="relative px-2" :class="[item.row.type === 'add' ? 'diff-row-add' : item.row.type === 'change' ? 'diff-row-change-right' : item.row.rightText === null ? 'diff-row-empty' : '', item.row.rightText !== null ? 'diff-line-copyable' : '', item.row.type !== 'equal' ? 'pl-9' : '', copiedKey === `${item.index}-right` ? 'diff-line-copied' : '', wrapLines ? 'whitespace-pre-wrap break-all' : 'whitespace-pre']"
                 :title="item.row.rightText !== null ? t('copyLineTitle') : undefined"
                 @pointerdown="onLinePointerDown" @click="onLineClick($event, item.index, 'right', item.row.rightText)"
-              ><template v-for="(segment, si) in item.row.rightSegments" :key="si"><span v-if="segment.changed" class="diff-seg-changed-add">{{ segment.text }}</span><template v-else><span v-for="(token, ti) in highlightLine(segment.text, effectiveLanguage)" :key="ti" :class="`tok-${token.kind}`">{{ token.text }}</span></template></template><span v-if="item.row.rightText === null" class="select-none font-sans text-xs italic">{{ t('noLineInModified') }}</span><span v-if="copiedKey === `${item.index}-right`" class="ml-2 rounded bg-teal-600 px-1 font-sans text-[11px] text-white">{{ t('copiedLine') }}</span></span>
+              ><template v-for="(segment, si) in item.row.rightSegments" :key="si"><span v-if="segment.changed" class="diff-seg-changed-add">{{ segment.text }}</span><template v-else><span v-for="(token, ti) in highlightLine(segment.text, effectiveLanguage)" :key="ti" :class="`tok-${token.kind}`">{{ token.text }}</span></template></template><span v-if="item.row.rightText === null" class="select-none font-sans text-xs italic">{{ t('noLineInModified') }}</span><span v-if="copiedKey === `${item.index}-right`" class="ml-2 rounded bg-teal-600 px-1 font-sans text-[11px] text-white">{{ t('copiedLine') }}</span><button
+                  v-if="item.row.type !== 'equal'" type="button"
+                  class="absolute left-1 top-0.5 flex h-5 w-6 items-center justify-center rounded border font-sans text-sm leading-none"
+                  :class="effectiveRowSide(item.index) === 'right' ? 'border-green-600 bg-green-600 font-medium text-white' : 'border-neutral-300 bg-white/70 text-neutral-600 hover:border-green-500 dark:border-neutral-700 dark:bg-neutral-900/70 dark:text-neutral-300'"
+                  :title="t('mergeRowRightTitle')" :aria-pressed="effectiveRowSide(item.index) === 'right'"
+                  @click.stop="decideRow(item.index, 'right')"
+                >←</button></span>
             </div>
             <template v-else>
-              <div v-if="item.row.type === 'equal'" class="grid grid-cols-[2.75rem_minmax(0,1fr)_3.75rem]">
+              <div v-if="item.row.type === 'equal'" class="grid grid-cols-[2.75rem_minmax(0,1fr)]">
                 <span class="select-none px-1 text-right text-neutral-500">{{ item.row.leftLine }}</span>
                 <span
                   class="diff-line-copyable px-2" :class="[copiedKey === `${item.index}-left` ? 'diff-line-copied' : '', wrapLines ? 'whitespace-pre-wrap break-all' : 'whitespace-pre']"
                   :title="t('copyLineTitle')"
                   @pointerdown="onLinePointerDown" @click="onLineClick($event, item.index, 'left', item.row.leftText)"
                 > {{ item.row.leftText }}<span v-if="copiedKey === `${item.index}-left`" class="ml-2 rounded bg-teal-600 px-1 font-sans text-[11px] text-white">{{ t('copiedLine') }}</span></span>
-                <span />
               </div>
               <template v-else>
-                <div v-if="item.row.leftText !== null" class="grid grid-cols-[2.75rem_minmax(0,1fr)_3.75rem]" :class="item.row.type === 'change' ? 'diff-row-change-left' : 'diff-row-remove'">
+                <div v-if="item.row.leftText !== null" class="grid grid-cols-[2.75rem_minmax(0,1fr)]" :class="item.row.type === 'change' ? 'diff-row-change-left' : 'diff-row-remove'">
                   <span class="select-none px-1 text-right">{{ item.row.type === 'change' ? '~' : '−' }} {{ item.row.leftLine }}</span>
                   <span
-                    class="diff-line-copyable px-2" :class="[copiedKey === `${item.index}-left` ? 'diff-line-copied' : '', wrapLines ? 'whitespace-pre-wrap break-all' : 'whitespace-pre']"
+                    class="diff-line-copyable relative px-2 pr-16" :class="[copiedKey === `${item.index}-left` ? 'diff-line-copied' : '', wrapLines ? 'whitespace-pre-wrap break-all' : 'whitespace-pre']"
                     :title="t('copyLineTitle')"
                     @pointerdown="onLinePointerDown" @click="onLineClick($event, item.index, 'left', item.row.leftText)"
-                  ><template v-for="(segment, si) in item.row.leftSegments" :key="si"><span :class="segment.changed ? 'diff-seg-changed-remove' : ''">{{ segment.text }}</span></template><span v-if="copiedKey === `${item.index}-left`" class="ml-2 rounded bg-teal-600 px-1 font-sans text-[11px] text-white">{{ t('copiedLine') }}</span></span>
-                  <span class="flex items-start justify-center gap-1 px-1 py-0.5 font-sans">
-                <button
-                  type="button" class="flex h-5 w-6 items-center justify-center rounded border text-sm leading-none"
-                  :class="effectiveRowSide(item.index) === 'left' ? 'border-red-600 bg-red-600 font-medium text-white' : 'border-neutral-300 text-neutral-600 hover:border-red-400 dark:border-neutral-700 dark:text-neutral-300'"
+                  ><template v-for="(segment, si) in item.row.leftSegments" :key="si"><span :class="segment.changed ? 'diff-seg-changed-remove' : ''">{{ segment.text }}</span></template><span v-if="copiedKey === `${item.index}-left`" class="ml-2 rounded bg-teal-600 px-1 font-sans text-[11px] text-white">{{ t('copiedLine') }}</span><button
+                  type="button"
+                  class="absolute right-1 top-0.5 flex h-5 w-6 items-center justify-center rounded border font-sans text-sm leading-none"
+                  :class="effectiveRowSide(item.index) === 'left' ? 'border-red-600 bg-red-600 font-medium text-white' : 'border-neutral-300 bg-white/70 text-neutral-600 hover:border-red-400 dark:border-neutral-700 dark:bg-neutral-900/70 dark:text-neutral-300'"
                   :title="t('mergeRowLeftTitle')" :aria-pressed="effectiveRowSide(item.index) === 'left'"
                   @click.stop="decideRow(item.index, 'left')"
-                >→</button>
-                <button
-                  type="button" class="flex h-5 w-6 items-center justify-center rounded border text-sm leading-none"
-                  :class="effectiveRowSide(item.index) === 'right' ? 'border-green-600 bg-green-600 font-medium text-white' : 'border-neutral-300 text-neutral-600 hover:border-green-500 dark:border-neutral-700 dark:text-neutral-300'"
+                >→</button><button
+                  v-if="item.row.type === 'remove'" type="button"
+                  class="absolute right-8 top-0.5 flex h-5 w-6 items-center justify-center rounded border font-sans text-sm leading-none"
+                  :class="effectiveRowSide(item.index) === 'right' ? 'border-green-600 bg-green-600 font-medium text-white' : 'border-neutral-300 bg-white/70 text-neutral-600 hover:border-green-500 dark:border-neutral-700 dark:bg-neutral-900/70 dark:text-neutral-300'"
                   :title="t('mergeRowRightTitle')" :aria-pressed="effectiveRowSide(item.index) === 'right'"
                   @click.stop="decideRow(item.index, 'right')"
-                >←</button>
-                  </span>
+                >←</button></span>
                 </div>
-                <div v-if="item.row.rightText !== null" class="grid grid-cols-[2.75rem_minmax(0,1fr)_3.75rem]" :class="item.row.type === 'change' ? 'diff-row-change-right' : 'diff-row-add'">
+                <div v-if="item.row.rightText !== null" class="grid grid-cols-[2.75rem_minmax(0,1fr)]" :class="item.row.type === 'change' ? 'diff-row-change-right' : 'diff-row-add'">
                   <span class="select-none px-1 text-right">{{ item.row.type === 'change' ? '~' : '+' }} {{ item.row.rightLine }}</span>
                   <span
-                    class="diff-line-copyable px-2" :class="[copiedKey === `${item.index}-right` ? 'diff-line-copied' : '', wrapLines ? 'whitespace-pre-wrap break-all' : 'whitespace-pre']"
+                    class="diff-line-copyable relative px-2 pr-16" :class="[copiedKey === `${item.index}-right` ? 'diff-line-copied' : '', wrapLines ? 'whitespace-pre-wrap break-all' : 'whitespace-pre']"
                     :title="t('copyLineTitle')"
                     @pointerdown="onLinePointerDown" @click="onLineClick($event, item.index, 'right', item.row.rightText)"
-                  ><template v-for="(segment, si) in item.row.rightSegments" :key="si"><span :class="segment.changed ? 'diff-seg-changed-add' : ''">{{ segment.text }}</span></template><span v-if="copiedKey === `${item.index}-right`" class="ml-2 rounded bg-teal-600 px-1 font-sans text-[11px] text-white">{{ t('copiedLine') }}</span></span>
-                  <span v-if="item.row.type === 'change'" />
-                  <span v-else class="flex items-start justify-center gap-1 px-1 py-0.5 font-sans">
-                <button
-                  type="button" class="flex h-5 w-6 items-center justify-center rounded border text-sm leading-none"
-                  :class="effectiveRowSide(item.index) === 'left' ? 'border-red-600 bg-red-600 font-medium text-white' : 'border-neutral-300 text-neutral-600 hover:border-red-400 dark:border-neutral-700 dark:text-neutral-300'"
-                  :title="t('mergeRowLeftTitle')" :aria-pressed="effectiveRowSide(item.index) === 'left'"
-                  @click.stop="decideRow(item.index, 'left')"
-                >→</button>
-                <button
-                  type="button" class="flex h-5 w-6 items-center justify-center rounded border text-sm leading-none"
-                  :class="effectiveRowSide(item.index) === 'right' ? 'border-green-600 bg-green-600 font-medium text-white' : 'border-neutral-300 text-neutral-600 hover:border-green-500 dark:border-neutral-700 dark:text-neutral-300'"
+                  ><template v-for="(segment, si) in item.row.rightSegments" :key="si"><span :class="segment.changed ? 'diff-seg-changed-add' : ''">{{ segment.text }}</span></template><span v-if="copiedKey === `${item.index}-right`" class="ml-2 rounded bg-teal-600 px-1 font-sans text-[11px] text-white">{{ t('copiedLine') }}</span><button
+                  type="button"
+                  class="absolute right-1 top-0.5 flex h-5 w-6 items-center justify-center rounded border font-sans text-sm leading-none"
+                  :class="effectiveRowSide(item.index) === 'right' ? 'border-green-600 bg-green-600 font-medium text-white' : 'border-neutral-300 bg-white/70 text-neutral-600 hover:border-green-500 dark:border-neutral-700 dark:bg-neutral-900/70 dark:text-neutral-300'"
                   :title="t('mergeRowRightTitle')" :aria-pressed="effectiveRowSide(item.index) === 'right'"
                   @click.stop="decideRow(item.index, 'right')"
-                >←</button>
-                  </span>
+                >←</button><button
+                  v-if="item.row.type === 'add'" type="button"
+                  class="absolute right-8 top-0.5 flex h-5 w-6 items-center justify-center rounded border font-sans text-sm leading-none"
+                  :class="effectiveRowSide(item.index) === 'left' ? 'border-red-600 bg-red-600 font-medium text-white' : 'border-neutral-300 bg-white/70 text-neutral-600 hover:border-red-400 dark:border-neutral-700 dark:bg-neutral-900/70 dark:text-neutral-300'"
+                  :title="t('mergeRowLeftTitle')" :aria-pressed="effectiveRowSide(item.index) === 'left'"
+                  @click.stop="decideRow(item.index, 'left')"
+                >→</button></span>
                 </div>
               </template>
             </template>
