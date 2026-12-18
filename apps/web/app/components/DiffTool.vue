@@ -6,6 +6,7 @@ import { gutterWidthCh, lineCount } from '../utils/line-numbers'
 import { detectLanguage, highlightLine, LANGUAGES } from '../utils/highlight'
 import type { Language } from '../utils/highlight'
 import { addHistory, clearHistory, deleteHistory, listHistory } from '../utils/idb'
+import { formatHistoryTime, formatRelativeTime } from '../utils/relative-time'
 import type { HistoryEntry } from '../utils/idb'
 import type { DiffAlgorithm, EngineChoice } from '../utils/wasm-diff'
 import type { DiffDefaults } from '../composables/useAccount'
@@ -900,14 +901,32 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
               <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
             </button>
           </div>
-          <div class="space-y-2 px-4 py-4">
+          <div class="px-4 py-4">
             <p v-if="!history.length" class="text-sm">{{ t('historyEmpty') }}</p>
-            <div v-for="entry in history" :key="entry.id" class="flex items-center gap-2 text-sm">
-              <button class="min-w-0 flex-1 truncate text-left underline" @click="restoreHistory(entry)">{{ entry.title }}</button>
-              <span class="shrink-0 text-neutral-500">{{ new Date(entry.createdAt).toLocaleString(locale === 'vi' ? 'vi-VN' : 'en-US') }}</span>
-              <UButton size="xs" color="error" variant="ghost" :aria-label="locale === 'vi' ? 'Xoá mục này' : 'Delete this entry'" @click="deleteHistory(entry.id).then(async () => history = await listHistory())">×</UButton>
+            <ol v-else class="relative space-y-1">
+              <span class="absolute bottom-3 left-[5px] top-3 w-px bg-neutral-200 dark:bg-neutral-700" aria-hidden="true" />
+              <li v-for="(entry, index) in history" :key="entry.id" class="relative pl-6">
+                <span
+                  class="absolute left-0 top-3.5 h-[11px] w-[11px] rounded-full ring-2 ring-white dark:ring-neutral-900"
+                  :class="index === 0 ? 'bg-teal-600 dark:bg-teal-400' : 'bg-neutral-300 dark:bg-neutral-600'"
+                  aria-hidden="true"
+                />
+                <div
+                  class="group flex items-start gap-2 rounded-lg px-3 py-2"
+                  :class="index === 0 ? 'bg-teal-50 dark:bg-teal-950/60' : 'hover:bg-neutral-50 dark:hover:bg-neutral-800/60'"
+                >
+                  <button type="button" class="min-w-0 flex-1 text-left" @click="restoreHistory(entry)">
+                    <span class="block text-sm font-medium">{{ formatHistoryTime(entry.createdAt, locale) }}</span>
+                    <span class="block truncate text-sm text-neutral-600 dark:text-neutral-300">{{ entry.title }}</span>
+                    <span class="block text-xs text-neutral-500 dark:text-neutral-400">{{ formatRelativeTime(entry.createdAt, Date.now(), locale) }}</span>
+                  </button>
+                  <UButton size="xs" color="error" variant="ghost" class="shrink-0 opacity-0 transition-opacity focus:opacity-100 group-hover:opacity-100" :aria-label="locale === 'vi' ? 'Xoá mục này' : 'Delete this entry'" @click="deleteHistory(entry.id).then(async () => history = await listHistory())">×</UButton>
+                </div>
+              </li>
+            </ol>
+            <div v-if="history.length" class="mt-3 flex justify-end">
+              <IconBtn icon="trash" danger :label="t('deleteAll')" @click="clearHistory().then(() => history = [])" />
             </div>
-            <IconBtn v-if="history.length" icon="trash" danger :label="t('deleteAll')" @click="clearHistory().then(() => history = [])" />
           </div>
         </div>
       </div>
