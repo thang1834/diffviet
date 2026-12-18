@@ -1,0 +1,26 @@
+name: Tạo issue công cụ IT
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - ".github/triggers/tao-issue-cong-cu.txt"
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  tao-issue-cong-cu:
+    name: Tạo issue công cụ IT 19/12/2026 (idempotent)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Tạo và đóng issue công cụ IT
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: python scripts/create_it_tools_issues.py

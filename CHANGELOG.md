@@ -9,6 +9,21 @@ dụng nên các mục dưới đây ghi thay đổi tài liệu và quyết đ�
 
 ## [Unreleased]
 
+### Added (86 công cụ IT tham khảo IT-Tools, 19/12/2026)
+
+- Trang danh mục `/cong-cu` + tìm kiếm không dấu, header thêm mục Công cụ,
+  mỗi công cụ route riêng `/cong-cu/<slug>` SEO, chạy 100% client-side.
+- Toàn bộ 86 công cụ của CorentinTh/it-tools (upstream GPL-3.0; DiffViet
+  clean-room tự viết tiếng Việt, không sao chép code/giao diện/nội dung):
+  mã hoá/băm/JWT/OTP/RSA/BIP39/bcrypt, chuyển đổi JSON/YAML/TOML/XML/CSV,
+  màu/ngày giờ/cơ số, mạng IPv4/IPv6/MAC/IBAN/phone, QR/WiFi QR, regex,
+  crontab, Docker, meta tag, camera recorder, PDF signature...; text-diff
+  và json-diff dùng khung diff sẵn có.
+- Catalog/plan tại `docs/01-product/it-tools-catalog.md`; issue từng nhóm
+  qua `scripts/create_it_tools_issues.py` + workflow `tao-issue-cong-cu.yml`.
+- CSP mở thêm cdn.jsdelivr.net cho thư viện lazy (bcrypt/QR/BIP39/OCR) và
+  camera/micro (self) cho camera recorder.
+
 ### Added (UI Tài liệu + Excel kiểu khung Ảnh, sample hợp đồng/sổ đăng ký, 18/12/2026)
 
 - Khung Tài liệu: thanh chế độ Văn bản giàu định dạng / Văn bản thường /
