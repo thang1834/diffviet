@@ -67,6 +67,7 @@ const history = ref<HistoryEntry[]>([])
 const showShareCreate = ref(false)
 const showHistory = ref(false)
 const showShortcuts = ref(false)
+const optionsOpen = ref(false)
 const dragSide = ref<'left' | 'right' | null>(null)
 // Line-number gutter scroll offsets, kept in sync with each textarea.
 const gutterScroll = ref<Record<'left' | 'right', number>>({ left: 0, right: 0 })
@@ -441,6 +442,11 @@ function onKeydown(event: KeyboardEvent) {
   else if (event.altKey && event.key === 'ArrowUp') { event.preventDefault(); goToHunk(-1) }
   else if (event.altKey && event.key === '1' && result.value?.hunks[currentHunk.value]) decide(result.value.hunks[currentHunk.value]!.id, 'left')
   else if (event.altKey && event.key === '2' && result.value?.hunks[currentHunk.value]) decide(result.value.hunks[currentHunk.value]!.id, 'right')
+  else if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
+    event.preventDefault()
+    optionsOpen.value = true
+    showShortcuts.value = !showShortcuts.value
+  }
   else if ((event.ctrlKey || event.metaKey) && event.key === 'Enter') { event.preventDefault(); runDiff() }
   else if ((event.ctrlKey || event.metaKey) && event.shiftKey && event.key.toLowerCase() === 'u') {
     event.preventDefault()
@@ -530,7 +536,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
       </label>
     </div>
 
-    <details class="rounded-lg border border-neutral-200 p-3 dark:border-neutral-800">
+    <details :open="optionsOpen" class="rounded-lg border border-neutral-200 p-3 dark:border-neutral-800" @toggle="optionsOpen = ($event.target as HTMLDetailsElement).open">
       <summary class="cursor-pointer text-sm font-medium">{{ locale === 'vi' ? 'Tuỳ chọn so sánh' : 'Comparison options' }}</summary>
       <div class="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         <label class="text-sm">{{ t('ignoreWhitespace') }}
@@ -552,10 +558,10 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
       <div class="mt-3 flex flex-wrap gap-2">
         <UButton size="xs" variant="soft" @click="saveProfile">{{ t('saveProfile') }}</UButton>
         <UButton size="xs" variant="soft" @click="showHistory = !showHistory">{{ t('history') }} ({{ history.length }})</UButton>
-        <UButton size="xs" variant="soft" @click="showShortcuts = !showShortcuts">{{ t('shortcuts') }}</UButton>
+        <UButton size="xs" variant="soft" @click="showShortcuts = !showShortcuts">{{ t('shortcuts') }} (Ctrl+K)</UButton>
       </div>
       <div v-if="showShortcuts" class="mt-2 text-sm text-neutral-600 dark:text-neutral-300">
-        Alt+↓/↑ · Alt+1/Alt+2 · Ctrl/Cmd+Enter · Ctrl/Cmd+Shift+U · Esc
+        Ctrl/Cmd+K hiện/ẩn phím tắt · Alt+↓/↑ thay đổi sau/trước · Alt+1/Alt+2 merge trái/phải · Ctrl/Cmd+Enter so sánh · Ctrl/Cmd+Shift+U đổi hai cột/một cột · Esc huỷ
       </div>
       <div v-if="showHistory" class="mt-3 space-y-2">
         <p v-if="!history.length" class="text-sm">{{ t('historyEmpty') }}</p>
