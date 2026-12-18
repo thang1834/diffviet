@@ -69,6 +69,7 @@ const showHistory = ref(false)
 const showShortcuts = ref(false)
 const optionsOpen = ref(false)
 const dragSide = ref<'left' | 'right' | null>(null)
+const expandedSide = ref<'left' | 'right' | null>(null)
 // Line-number gutter scroll offsets, kept in sync with each textarea.
 const gutterScroll = ref<Record<'left' | 'right', number>>({ left: 0, right: 0 })
 const textareaRefs: Partial<Record<'left' | 'right', HTMLTextAreaElement>> = {}
@@ -452,6 +453,7 @@ function onKeydown(event: KeyboardEvent) {
     event.preventDefault()
     viewMode.value = viewMode.value === 'side' ? 'unified' : 'side'
   }
+  else if (event.key === 'Escape' && expandedSide.value) expandedSide.value = null
   else if (event.key === 'Escape' && running.value) cancel()
 }
 
@@ -586,11 +588,16 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
             {{ side === 'left' ? t('original') : t('modified') }}
             <span class="text-sm font-normal text-neutral-500">({{ side === 'left' ? leftName : rightName }})</span>
           </span>
+          <span class="flex items-center gap-1">
+          <button type="button" class="rounded-md p-1.5 text-neutral-500 hover:bg-neutral-100 hover:text-teal-700 dark:hover:bg-neutral-800 dark:hover:text-teal-300" :title="locale === 'vi' ? 'Phóng to để xem' : 'Expand to view'" :aria-label="locale === 'vi' ? 'Phóng to để xem' : 'Expand to view'" @click="expandedSide = side">
+            <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" x2="14" y1="3" y2="10"/><line x1="3" x2="10" y1="21" y2="14"/></svg>
+          </button>
           <label class="cursor-pointer rounded-md p-1.5 text-neutral-500 hover:bg-neutral-100 hover:text-teal-700 dark:hover:bg-neutral-800 dark:hover:text-teal-300" :title="t('openFile')" :aria-label="t('openFile')">
             <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" x2="12" y1="3" y2="15"/></svg>
             <span class="sr-only">{{ t('openFile') }}</span>
             <input type="file" class="sr-only" @change="onPick($event, side)">
           </label>
+          </span>
         </div>
       </div>
       <LazyCodeMirrorMerge
@@ -614,11 +621,16 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
             {{ side === 'left' ? t('original') : t('modified') }}
             <span class="text-sm font-normal text-neutral-500">({{ side === 'left' ? leftName : rightName }})</span>
           </label>
+          <span class="flex items-center gap-1">
+          <button type="button" class="rounded-md p-1.5 text-neutral-500 hover:bg-neutral-100 hover:text-teal-700 dark:hover:bg-neutral-800 dark:hover:text-teal-300" :title="locale === 'vi' ? 'Phóng to để xem' : 'Expand to view'" :aria-label="locale === 'vi' ? 'Phóng to để xem' : 'Expand to view'" @click="expandedSide = side">
+            <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" x2="14" y1="3" y2="10"/><line x1="3" x2="10" y1="21" y2="14"/></svg>
+          </button>
           <label class="cursor-pointer rounded-md p-1.5 text-neutral-500 hover:bg-neutral-100 hover:text-teal-700 dark:hover:bg-neutral-800 dark:hover:text-teal-300" :title="t('openFile')" :aria-label="t('openFile')">
             <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" x2="12" y1="3" y2="15"/></svg>
             <span class="sr-only">{{ t('openFile') }}</span>
             <input type="file" class="sr-only" @change="onPick($event, side)">
           </label>
+          </span>
         </div>
         <div class="flex overflow-hidden rounded-md border border-neutral-300 dark:border-neutral-700">
           <div
@@ -643,6 +655,36 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
             @scroll="syncGutter(side)"
           />
         </div>
+      </div>
+    </div>
+
+
+    <div v-if="expandedSide" class="fixed inset-0 z-50 flex flex-col bg-white p-4 dark:bg-neutral-950" role="dialog" aria-modal="true" :aria-label="expandedSide === 'left' ? t('original') : t('modified')">
+      <div class="mb-3 flex items-center justify-between gap-2">
+        <span class="font-medium">
+          {{ expandedSide === 'left' ? t('original') : t('modified') }}
+          <span class="text-sm font-normal text-neutral-500">({{ expandedSide === 'left' ? leftName : rightName }})</span>
+        </span>
+        <button type="button" class="rounded-md p-1.5 text-neutral-500 hover:bg-neutral-100 hover:text-teal-700 dark:hover:bg-neutral-800 dark:hover:text-teal-300" :title="locale === 'vi' ? 'Thu nhỏ (Esc)' : 'Close (Esc)'" :aria-label="locale === 'vi' ? 'Thu nhỏ' : 'Close'" @click="expandedSide = null">
+          <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="4 14 10 14 10 20"/><polyline points="20 10 14 10 14 4"/><line x1="14" x2="21" y1="10" y2="3"/><line x1="3" x2="10" y1="21" y2="14"/></svg>
+        </button>
+      </div>
+      <div class="flex min-h-0 flex-1 overflow-hidden rounded-md border border-neutral-300 dark:border-neutral-700">
+        <div aria-hidden="true" class="shrink-0 select-none overflow-hidden py-3 pl-2 text-right font-mono text-sm leading-6 text-neutral-400 dark:text-neutral-500" :style="{ width: `${gutterWidthCh(expandedSide === 'left' ? leftLineCount : rightLineCount)}ch` }">
+          <div :style="{ transform: `translateY(${-gutterScroll[expandedSide]}px)` }">
+            <div v-for="n in (expandedSide === 'left' ? leftLineCount : rightLineCount)" :key="n" class="pr-3 leading-6">{{ n }}</div>
+          </div>
+        </div>
+        <textarea
+          :value="expandedSide === 'left' ? left : right"
+          wrap="off"
+          spellcheck="false"
+          autofocus
+          class="min-w-0 flex-1 resize-none bg-transparent p-3 pl-2 font-mono text-sm leading-6 outline-none"
+          :placeholder="t('pasteHere')"
+          @input="expandedSide === 'left' ? left = ($event.target as HTMLTextAreaElement).value : right = ($event.target as HTMLTextAreaElement).value"
+          @scroll="gutterScroll[expandedSide!] = ($event.target as HTMLTextAreaElement).scrollTop"
+        />
       </div>
     </div>
 
