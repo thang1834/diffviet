@@ -29,12 +29,31 @@ const emptySide = (): SideState => ({
 })
 
 const mode = ref<Mode>(props.initialMode)
+// Multi-version compare (Walter 18/12): 2-4 versions, each extra version
+// diffs against the first. Extra side state survives config changes.
+const versionCount = ref(2)
+const extraSides = reactive<SideState[]>([emptySide(), emptySide()])
+const extraResults = ref<{ version: number, summary: string, html: string }[]>([])
+const visiblePanes = computed(() => [
+  { key: 'left', index: 0, state: sides.left },
+  { key: 'right', index: 1, state: sides.right },
+  ...extraSides.slice(0, Math.max(0, versionCount.value - 2))
+    .map((state, i) => ({ key: `extra-${i + 2}`, index: i + 2, state })),
+])
+function paneLabel(index: number): string {
+  if (index === 0) return vi.value ? 'Bản gốc' : 'Original'
+  if (index === 1) return vi.value ? 'Bản mới' : 'Modified'
+  return vi.value ? `Bản ${index + 1}` : `Version ${index + 1}`
+}
+const panesGridCls = computed(() => ({
+  2: 'lg:grid-cols-2', 3: 'lg:grid-cols-3', 4: 'lg:grid-cols-2 xl:grid-cols-4',
+}[versionCount.value] ?? 'lg:grid-cols-2'))
 const structuredKind = ref(props.initialKind === 'yaml' || props.initialKind === 'xml' ? props.initialKind : 'json')
 const sides = reactive<Record<Side, SideState>>({ left: emptySide(), right: emptySide() })
 const errorMessage = ref('')
 const notice = ref('')
 const running = ref(false)
-const dragSide = ref<Side | null>(null)
+const dragSide = ref<string | null>(null)
 const resultHtml = ref('')
 const resultExpanded = ref(false)
 const { copiedKey, onLinePointerDown, onLineClick } = useLineCopy()
@@ -147,7 +166,7 @@ function modeForKind(kind: string): Mode | null {
   return null
 }
 
-async function loadFile(file: File, side: Side) {
+async function loadFile(file: File, state: SideState) {
   errorMessage.value = ''
   const bytes = new Uint8Array(await file.arrayBuffer())
   const detect = await import('@diffviet/format-core/detect')
@@ -158,7 +177,6 @@ async function loadFile(file: File, side: Side) {
     errorMessage.value = vi.value ? assessment.messageVi : assessment.messageEn
     return
   }
-  const state = sides[side]
   state.name = file.name
   state.bytes = bytes
   state.kind = detected.kind
@@ -185,38 +203,38 @@ async function loadFile(file: File, side: Side) {
   if (assessment.messageVi) notice.value = vi.value ? assessment.messageVi : assessment.messageEn
 }
 
-async function loadFolder(files: FileList, side: Side) {
+async function loadFolder(files: FileList, state: SideState) {
   const loaded: { path: string, bytes: Uint8Array }[] = []
   for (const file of [...files].slice(0, 2000)) {
     const path = (file as any).webkitRelativePath || file.name
     // Strip the shared root folder name so both sides align.
     loaded.push({ path: path.split('/').slice(1).join('/') || file.name, bytes: new Uint8Array(await file.arrayBuffer()) })
   }
-  sides[side].folderFiles = loaded
-  sides[side].name = `${loaded.length} file`
-  sides[side].kind = 'archive'
-  sides[side].label = vi.value ? 'Thư mục' : 'Folder'
-  sides[side].bytes = null
+  state.folderFiles = loaded
+  state.name = `${loaded.length} file`
+  state.kind = 'archive'
+  state.label = vi.value ? 'Thư mục' : 'Folder'
+  state.bytes = null
   mode.value = 'archive'
 }
 
-function onDrop(event: DragEvent, side: Side) {
+function onDrop(event: DragEvent, pane: { key: string, state: SideState }) {
   event.preventDefault()
   dragSide.value = null
   const file = event.dataTransfer?.files?.[0]
-  if (file) loadFile(file, side)
+  if (file) loadFile(file, pane.state)
 }
 
-function onPick(event: Event, side: Side) {
+function onPick(event: Event, pane: { state: SideState }) {
   const input = event.target as HTMLInputElement
   const file = input.files?.[0]
-  if (file) loadFile(file, side)
+  if (file) loadFile(file, pane.state)
   input.value = ''
 }
 
-function onPickFolder(event: Event, side: Side) {
+function onPickFolder(event: Event, pane: { state: SideState }) {
   const input = event.target as HTMLInputElement
-  if (input.files?.length) loadFolder(input.files, side)
+  if (input.files?.length) loadFolder(input.files, pane.state)
   input.value = ''
 }
 
@@ -552,16 +570,51 @@ async function compareArchive() {
   }])
 }
 
+async function runComparePair() {
+  if (mode.value === 'structured') await compareStructured()
+  else if (mode.value === 'table') await compareTable()
+  else if (mode.value === 'document') await compareDocument()
+  else if (mode.value === 'image') await compareImage()
+  else await compareArchive()
+}
+
 async function compare() {
   errorMessage.value = ''
   notice.value = ''
   running.value = true
   try {
-    if (mode.value === 'structured') await compareStructured()
-    else if (mode.value === 'table') await compareTable()
-    else if (mode.value === 'document') await compareDocument()
-    else if (mode.value === 'image') await compareImage()
-    else await compareArchive()
+    // Extra versions first (right side swapped in), main pair last so
+    // image/PDF visual state and the report end on the classic pair.
+    const extras: { version: number, summary: string, html: string }[] = []
+    const mainRight = sides.right
+    for (const pane of visiblePanes.value.slice(2)) {
+      const state = pane.state
+      if (!state.bytes && !state.text && !state.folderFiles.length) continue
+      sides.right = state
+      workbookCache.value = null
+      try {
+        await runComparePair()
+        let html = resultHtml.value
+        if (!html && reportData.value?.sections) {
+          html = reportData.value.sections.map((section: any) =>
+            `<h3 class="mt-4 font-semibold">${esc(section.heading)}</h3>`
+            + (section.lines?.length
+              ? `<table class="w-full text-sm"><tbody>${section.lines.map((line: any) =>
+                `<tr class="${changeClass(line.type)}"><td>${changeSign(line.type)}</td><td>${esc(line.text)}</td></tr>`).join('')}</tbody></table>`
+              : '')).join('')
+        }
+        extras.push({ version: pane.index + 1, summary: summary.value, html })
+      } catch (error) {
+        extras.push({
+          version: pane.index + 1, summary: '',
+          html: `<p class="rounded-md bg-red-50 p-3 text-sm text-red-800 dark:bg-red-950 dark:text-red-200">${esc(error instanceof Error ? error.message : String(error))}</p>`,
+        })
+      }
+    }
+    sides.right = mainRight
+    workbookCache.value = null
+    extraResults.value = extras
+    await runComparePair()
   } catch (error) {
     errorMessage.value = error instanceof Error ? error.message : String(error)
   } finally {
@@ -707,11 +760,11 @@ async function loadSample() {
     sides.right.name = 'sample-right.csv'
     workbookCache.value = null
   } else if (mode.value === 'document') {
-    await loadFile(new File([samplePdf(['Bao cao thang 11', 'Doanh thu 120 trieu.', 'Chi phi 45 trieu.']) as BlobPart], 'sample-left.pdf', { type: 'application/pdf' }), 'left')
-    await loadFile(new File([samplePdf(['Bao cao thang 12', 'Doanh thu 138 trieu.', 'Chi phi 45 trieu.', 'Ghi chu: da ra soat.']) as BlobPart], 'sample-right.pdf', { type: 'application/pdf' }), 'right')
+    await loadFile(new File([samplePdf(['Bao cao thang 11', 'Doanh thu 120 trieu.', 'Chi phi 45 trieu.']) as BlobPart], 'sample-left.pdf', { type: 'application/pdf' }), sides.left)
+    await loadFile(new File([samplePdf(['Bao cao thang 12', 'Doanh thu 138 trieu.', 'Chi phi 45 trieu.', 'Ghi chu: da ra soat.']) as BlobPart], 'sample-right.pdf', { type: 'application/pdf' }), sides.right)
   } else if (mode.value === 'image') {
-    await loadFile(new File([await samplePng('left') as BlobPart], 'sample-left.png', { type: 'image/png' }), 'left')
-    await loadFile(new File([await samplePng('right') as BlobPart], 'sample-right.png', { type: 'image/png' }), 'right')
+    await loadFile(new File([await samplePng('left') as BlobPart], 'sample-left.png', { type: 'image/png' }), sides.left)
+    await loadFile(new File([await samplePng('right') as BlobPart], 'sample-right.png', { type: 'image/png' }), sides.right)
   } else {
     const enc = new TextEncoder()
     const sampleTree = (files: Record<string, string>) =>
@@ -748,30 +801,35 @@ async function loadSample() {
           <option value="xml">XML</option>
         </select>
       </label>
+      <label class="text-sm">{{ vi ? 'Số bản so sánh' : 'Versions to compare' }}
+        <select v-model.number="versionCount" class="ml-1 rounded-md border border-neutral-300 bg-transparent px-2 py-1 dark:border-neutral-700">
+          <option v-for="n in [2, 3, 4]" :key="n" :value="n">{{ n }}</option>
+        </select>
+      </label>
       <IconBtn icon="compare" primary :loading="running" :label="running ? (vi ? 'Đang so sánh…' : 'Comparing…') : (vi ? 'So sánh' : 'Compare')" :text="running ? (vi ? 'Đang so sánh…' : 'Comparing…') : (vi ? 'So sánh' : 'Compare')" @click="compare" />
     </div>
 
-    <div class="grid gap-4 lg:grid-cols-2">
+    <div class="grid gap-4" :class="panesGridCls">
       <div
-        v-for="side in (['left', 'right'] as const)" :key="side"
+        v-for="pane in visiblePanes" :key="pane.key"
         class="rounded-lg border-2 p-3"
-        :class="dragSide === side ? 'border-teal-500' : 'border-neutral-200 dark:border-neutral-800'"
-        @dragover.prevent="dragSide = side" @dragleave="dragSide = null" @drop="onDrop($event, side)"
+        :class="dragSide === pane.key ? 'border-teal-500' : 'border-neutral-200 dark:border-neutral-800'"
+        @dragover.prevent="dragSide = pane.key" @dragleave="dragSide = null" @drop="onDrop($event, pane)"
       >
         <EditorPane
           v-if="mode === 'structured' || mode === 'table'"
-          v-model="sides[side].text" :rows="10" :vi="vi" :accept="ACCEPT[mode]"
-          :label="side === 'left' ? (vi ? 'Bản gốc' : 'Original') : (vi ? 'Bản mới' : 'Modified')"
-          :sublabel="sides[side].name ? `${sides[side].name}${sides[side].label ? ` · ${sides[side].label}` : ''}${sides[side].encoding ? ` · ${sides[side].encoding} · ${sides[side].lineEndings}` : ''}` : ''"
+          v-model="pane.state.text" :rows="10" :vi="vi" :accept="ACCEPT[mode]"
+          :label="paneLabel(pane.index)"
+          :sublabel="pane.state.name ? `${pane.state.name}${pane.state.label ? ` · ${pane.state.label}` : ''}${pane.state.encoding ? ` · ${pane.state.encoding} · ${pane.state.lineEndings}` : ''}` : ''"
           :placeholder="vi ? 'Dán nội dung hoặc kéo-thả file vào đây…' : 'Paste content or drop a file here…'"
-          @pick="onPick($event, side)" @input="workbookCache = null"
+          @pick="onPick($event, pane)" @input="workbookCache = null"
         />
         <template v-else>
           <div class="mb-2 flex flex-wrap items-center justify-between gap-2">
             <span class="font-medium">
-              {{ side === 'left' ? (vi ? 'Bản gốc' : 'Original') : (vi ? 'Bản mới' : 'Modified') }}
-              <span v-if="sides[side].name" class="text-sm font-normal text-neutral-500">
-                ({{ sides[side].name }}<template v-if="sides[side].label"> · {{ sides[side].label }}</template><template v-if="sides[side].encoding"> · {{ sides[side].encoding }} · {{ sides[side].lineEndings }}</template>)
+              {{ paneLabel(pane.index) }}
+              <span v-if="pane.state.name" class="text-sm font-normal text-neutral-500">
+                ({{ pane.state.name }}<template v-if="pane.state.label"> · {{ pane.state.label }}</template><template v-if="pane.state.encoding"> · {{ pane.state.encoding }} · {{ pane.state.lineEndings }}</template>)
               </span>
             </span>
             <span class="flex items-center gap-1">
@@ -782,7 +840,7 @@ async function loadSample() {
               >
                 <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z" /></svg>
                 <span class="sr-only">{{ vi ? 'Chọn thư mục' : 'Choose folder' }}</span>
-                <input type="file" class="sr-only" webkitdirectory @change="onPickFolder($event, side)">
+                <input type="file" class="sr-only" webkitdirectory @change="onPickFolder($event, pane)">
               </label>
               <label
                 class="cursor-pointer rounded-md p-1.5 text-neutral-500 hover:bg-neutral-100 hover:text-teal-700 dark:hover:bg-neutral-800 dark:hover:text-teal-300"
@@ -790,13 +848,13 @@ async function loadSample() {
               >
                 <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" /><polyline points="17 8 12 3 7 8" /><line x1="12" x2="12" y1="3" y2="15" /></svg>
                 <span class="sr-only">{{ vi ? 'Mở file' : 'Open file' }}</span>
-                <input type="file" class="sr-only" :accept="ACCEPT[mode]" @change="onPick($event, side)">
+                <input type="file" class="sr-only" :accept="ACCEPT[mode]" @change="onPick($event, pane)">
               </label>
             </span>
           </div>
         </template>
         <p v-if="mode !== 'structured' && mode !== 'table'" class="py-8 text-center text-sm text-neutral-500">
-          {{ sides[side].name || (vi ? 'Kéo-thả file vào đây hoặc bấm icon upload' : 'Drop a file here or click the upload icon') }}
+          {{ pane.state.name || (vi ? 'Kéo-thả file vào đây hoặc bấm icon upload' : 'Drop a file here or click the upload icon') }}
         </p>
       </div>
     </div>
@@ -955,5 +1013,13 @@ async function loadSample() {
       </p>
     </div>
 
+    <ResultPanel
+      v-for="extra in extraResults" :key="`extra-result-${extra.version}`"
+      :title="`${vi ? 'Bản gốc' : 'Original'} ↔ ${paneLabel(extra.version - 1)}`"
+    >
+      <p v-if="extra.summary" class="font-semibold" aria-live="polite">{{ extra.summary }}</p>
+      <!-- Result tables are built with escaped content only (esc()). -->
+      <div v-if="extra.html" class="overflow-auto" @pointerdown="onLinePointerDown" @click="onResultClick" v-html="extra.html" />
+    </ResultPanel>
   </section>
 </template>

@@ -1,7 +1,7 @@
 // SEO slice for the GitHub Pages build: canonical/OG URL helpers plus
 // the static robots.txt/sitemap.xml shipped from apps/web/public.
 // The sitemap must list exactly the public, indexable routes (home,
-// tool landings, merge, GitHub diff, info and desktop pages) in all
+// tool landings, GitHub diff, info and desktop pages) in all
 // three locales — account/admin/team/share routes stay out.
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
@@ -24,7 +24,7 @@ test('seo: canonical urls are absolute with trailing slash under /diffviet/', ()
   assert.equal(canonicalUrl(undefined, '/tools/json'), 'https://thang1834.github.io/diffviet/tools/json/')
   assert.equal(canonicalUrl(undefined, '/en/tools/json/'), 'https://thang1834.github.io/diffviet/en/tools/json/')
   assert.equal(canonicalUrl(undefined, '/zh'), 'https://thang1834.github.io/diffviet/zh/')
-  assert.equal(canonicalUrl(undefined, '/merge?x=1#frag'), 'https://thang1834.github.io/diffviet/merge/')
+  assert.equal(canonicalUrl(undefined, '/terms?x=1#frag'), 'https://thang1834.github.io/diffviet/terms/')
   assert.equal(ogImageUrl(undefined), 'https://thang1834.github.io/diffviet/icons/icon-512.png')
 })
 
@@ -32,7 +32,7 @@ test('seo: account/admin/team/share routes are noindex in every locale', () => {
   for (const path of ['/account', '/en/admin', '/zh/team', '/share/new', '/en/share-target', '/s/abc', '/zh/s/abc']) {
     assert.equal(isNoindexPath(path), true, path)
   }
-  for (const path of ['/', '/en', '/tools/json', '/zh/tools/text', '/merge', '/desktop/sync']) {
+  for (const path of ['/', '/en', '/tools/json', '/zh/tools/text', '/terms', '/desktop/sync']) {
     assert.equal(isNoindexPath(path), false, path)
   }
 })
@@ -43,7 +43,6 @@ test('seo: sitemap lists exactly the public routes in vi/en/zh', () => {
   const publicPaths = [
     '',
     ...TOOL_PAGES.map(tool => `/tools/${tool.slug}`),
-    '/merge',
     '/tools/github-diff',
     '/terms',
     '/desktop/sync',

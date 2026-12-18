@@ -9,6 +9,7 @@ import { addHistory, clearHistory, deleteHistory, listHistory } from '../utils/i
 import type { HistoryEntry } from '../utils/idb'
 import type { DiffAlgorithm, EngineChoice } from '../utils/wasm-diff'
 import type { DiffDefaults } from '../composables/useAccount'
+import { clampVersionCount, extraVersionIndexes } from '../utils/multi-compare'
 
 const props = withDefaults(defineProps<{
   presetLanguage?: Language
@@ -56,6 +57,18 @@ const language = ref<Language>(props.presetLanguage)
 const contextLines = ref(3)
 const engine = ref<EngineChoice>('auto')
 const algorithm = ref<DiffAlgorithm>('patience')
+// Multi-version compare (Walter 18/12): config 2-5 versions; each extra
+// version diffs against the original. Content survives config changes.
+const versionCount = ref(2)
+const extraVersions = reactive([3, 4, 5].map(n => ({ text: '', name: `version-${n}.txt` })))
+const extraResults = ref<(DiffResult | null)[]>([null, null, null])
+const visibleExtras = computed(() => extraVersionIndexes(versionCount.value))
+function versionLabel(n: number): string {
+  return n === 1 ? t('original') : n === 2 ? t('modified') : t('versionN').replace('{n}', String(n))
+}
+const panesGridCls = computed(() => ({
+  2: 'lg:grid-cols-2', 3: 'lg:grid-cols-3', 4: 'lg:grid-cols-2 xl:grid-cols-4', 5: 'lg:grid-cols-3 xl:grid-cols-5',
+}[versionCount.value] ?? 'lg:grid-cols-2'))
 
 // Per-row merge choices keyed by row index; a hunk button simply sets
 // every changed row in that hunk, so block and line merge stay in sync.
@@ -72,7 +85,7 @@ const showShareCreate = ref(false)
 const showHistory = ref(false)
 const showShortcuts = ref(false)
 const showOptions = ref(false)
-const dragSide = ref<'left' | 'right' | null>(null)
+const dragSide = ref<'left' | 'right' | number | null>(null)
 const expandedSide = ref<'left' | 'right' | null>(null)
 // Line-number gutter scroll offsets, kept in sync with each textarea.
 const gutterScroll = ref<Record<'left' | 'right', number>>({ left: 0, right: 0 })
@@ -110,8 +123,9 @@ let lastHistoryHash = ''
 
 async function runDiff() {
   errorMessage.value = ''
-  if (!left.value && !right.value) {
+  if (!left.value && !right.value && !visibleExtras.value.some(i => extraVersions[i - 2]!.text)) {
     result.value = null
+    extraResults.value = [null, null, null]
     return
   }
   try {
@@ -133,6 +147,15 @@ async function runDiff() {
     currentHunk.value = 0
     expandedFolds.value = new Set()
     renderLimit.value = 1500
+    // Extra versions: same engine/options, each against the original.
+    const extras: (DiffResult | null)[] = [null, null, null]
+    for (const index of visibleExtras.value) {
+      const extra = extraVersions[index - 2]!
+      if (left.value || extra.text) {
+        extras[index - 2] = (await compute(left.value, extra.text, options.value, engine.value, algorithm.value)).result
+      }
+    }
+    extraResults.value = extras
     scheduleHistorySave()
   } catch (error) {
     if (error instanceof Error && error.message === 'cancelled') return
@@ -145,7 +168,7 @@ function scheduleDiff() {
   debounceTimer = setTimeout(runDiff, 350)
 }
 
-watch([left, right, options, engine, algorithm], scheduleDiff, { deep: true })
+watch([left, right, () => extraVersions.map(v => v.text), versionCount, options, engine, algorithm], scheduleDiff, { deep: true })
 
 function scheduleHistorySave() {
   if (!left.value || !right.value) return
@@ -294,7 +317,7 @@ function goToHunk(delta: number) {
   document.getElementById(`dv-hunk-${hunk.id}`)?.scrollIntoView({ block: 'center', behavior: 'smooth' })
 }
 
-async function readFile(file: File, side: 'left' | 'right') {
+async function readFile(file: File, side: 'left' | 'right' | number) {
   const buffer = await file.arrayBuffer()
   const bytes = new Uint8Array(buffer)
   // Format files belong to the format tool below; say so instead of
@@ -325,20 +348,23 @@ async function readFile(file: File, side: 'left' | 'right') {
   if (side === 'left') {
     left.value = decoded.text
     leftName.value = label
-  } else {
+  } else if (side === 'right') {
     right.value = decoded.text
     rightName.value = label
+  } else {
+    extraVersions[side - 2]!.text = decoded.text
+    extraVersions[side - 2]!.name = label
   }
 }
 
-function onDrop(event: DragEvent, side: 'left' | 'right') {
+function onDrop(event: DragEvent, side: 'left' | 'right' | number) {
   event.preventDefault()
   dragSide.value = null
   const file = event.dataTransfer?.files?.[0]
   if (file) readFile(file, side)
 }
 
-function onPick(event: Event, side: 'left' | 'right') {
+function onPick(event: Event, side: 'left' | 'right' | number) {
   const input = event.target as HTMLInputElement
   const file = input.files?.[0]
   if (file) readFile(file, side)
@@ -348,6 +374,9 @@ function onPick(event: Event, side: 'left' | 'right') {
 function loadSample() {
   left.value = props.sampleLeft || SAMPLE_LEFT
   right.value = props.sampleRight || SAMPLE_RIGHT
+  extraVersions[0]!.text = SAMPLE_LEFT.replace('12 tháng', '18 tháng').replace('10.000.000', '11.000.000')
+  extraVersions[1]!.text = SAMPLE_RIGHT.replace('24 tháng', '36 tháng')
+  extraVersions[2]!.text = `${SAMPLE_RIGHT}\nĐiều 6: Chấm dứt hợp đồng báo trước 30 ngày.`
 }
 
 function swap() {
@@ -435,6 +464,7 @@ function currentDefaults(): DiffDefaults {
     contextLines: contextLines.value,
     engine: engine.value,
     algorithm: algorithm.value,
+    versionCount: versionCount.value,
   }
 }
 
@@ -454,6 +484,7 @@ function applyDefaults(defaults: DiffDefaults) {
   if (typeof defaults.contextLines === 'number') contextLines.value = defaults.contextLines
   if (defaults.engine) engine.value = defaults.engine
   if (defaults.algorithm) algorithm.value = defaults.algorithm
+  versionCount.value = clampVersionCount(defaults.versionCount, 2, 5)
 }
 
 async function saveDefaults() {
@@ -482,7 +513,7 @@ async function saveDefaults() {
 
 watch(
   [viewMode, granularity, ignoreWhitespace, ignoreCase, ignoreBlank, ignoreDiacritics,
-    customPatternsText, foldEnabled, wrapLines, language, contextLines, engine, algorithm],
+    customPatternsText, foldEnabled, wrapLines, language, contextLines, engine, algorithm, versionCount],
   () => {
     if (!defaultsReady || acct.state.value.status !== 'authed') return
     if (defaultsSaveTimer) clearTimeout(defaultsSaveTimer)
@@ -576,7 +607,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
     <div class="flex flex-wrap items-center gap-2">
       <IconBtn icon="sample" :label="t('sample')" @click="loadSample" />
       <IconBtn icon="swap" :label="t('swap')" @click="swap" />
-      <IconBtn icon="trash" danger :label="t('clear')" @click="left = ''; right = ''; result = null" />
+      <IconBtn icon="trash" danger :label="t('clear')" @click="left = ''; right = ''; extraVersions.forEach(v => v.text = ''); result = null; extraResults = [null, null, null]" />
       <!-- No Compare button: diff re-runs automatically (350ms debounce);
            Ctrl/Cmd+Enter still forces a run. -->
       <span v-if="running" role="status" class="inline-flex items-center gap-1.5 text-sm text-neutral-500 dark:text-neutral-400">
@@ -631,6 +662,11 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
           </div>
           <div class="px-4 pb-4">
       <div class="mt-3 grid min-w-0 gap-3 sm:grid-cols-2">
+      <label class="block min-w-0 text-sm">{{ t('versionCount') }}
+        <select v-model.number="versionCount" class="mt-1 block w-full min-w-0 rounded-md border border-neutral-300 bg-transparent px-2 py-1 dark:border-neutral-700">
+          <option v-for="n in [2, 3, 4, 5]" :key="n" :value="n">{{ n }}</option>
+        </select>
+      </label>
       <label class="block min-w-0 text-sm">{{ t('granularity') }}
         <select v-model="granularity" class="mt-1 block w-full min-w-0 rounded-md border border-neutral-300 bg-transparent px-2 py-1 dark:border-neutral-700">
           <option value="line">{{ t('line') }}</option>
@@ -709,9 +745,23 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
         @update:left="left = $event"
         @update:right="right = $event"
       />
+      <div v-if="visibleExtras.length" class="grid gap-4" :class="panesGridCls">
+        <div
+          v-for="index in visibleExtras" :key="`extra-cm-${index}`"
+          class="rounded-lg border-2 p-3"
+          :class="dragSide === index ? 'border-teal-500' : 'border-neutral-200 dark:border-neutral-800'"
+          @dragover.prevent="dragSide = index" @dragleave="dragSide = null" @drop="onDrop($event, index)"
+        >
+          <EditorPane
+            v-model="extraVersions[index - 2]!.text" :label="versionLabel(index + 1)"
+            :sublabel="displayFileName(extraVersions[index - 2]!.name)" accept="" :rows="12"
+            :vi="locale === 'vi'" :placeholder="t('pasteHere')" @pick="onPick($event, index)"
+          />
+        </div>
+      </div>
     </div>
 
-    <div v-else class="grid gap-4 lg:grid-cols-2">
+    <div v-else class="grid gap-4" :class="panesGridCls">
       <div
         v-for="side in (['left', 'right'] as const)" :key="side"
         class="rounded-lg border-2 p-3"
@@ -758,8 +808,19 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
           />
         </div>
       </div>
+      <div
+        v-for="index in visibleExtras" :key="`extra-${index}`"
+        class="rounded-lg border-2 p-3"
+        :class="dragSide === index ? 'border-teal-500' : 'border-neutral-200 dark:border-neutral-800'"
+        @dragover.prevent="dragSide = index" @dragleave="dragSide = null" @drop="onDrop($event, index)"
+      >
+        <EditorPane
+          v-model="extraVersions[index - 2]!.text" :label="versionLabel(index + 1)"
+          :sublabel="displayFileName(extraVersions[index - 2]!.name)" accept="" :rows="12"
+          :vi="locale === 'vi'" :placeholder="t('pasteHere')" @pick="onPick($event, index)"
+        />
+      </div>
     </div>
-
 
     <div v-if="expandedSide" class="fixed inset-0 z-50 flex flex-col bg-white p-4 dark:bg-neutral-950" role="dialog" aria-modal="true" :aria-label="expandedSide === 'left' ? t('original') : t('modified')">
       <div class="mb-3 flex items-center justify-between gap-2">
@@ -948,6 +1009,42 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
         </EditorPane>
       </div>
     </div>
+    <ResultPanel
+      v-for="index in visibleExtras" :key="`extra-result-${index}`"
+      v-show="extraResults[index - 2]"
+      :title="`${t('original')} ↔ ${versionLabel(index + 1)}`"
+      :sublabel="displayFileName(extraVersions[index - 2]!.name)"
+    >
+      <template v-if="extraResults[index - 2]">
+        <p role="status" class="text-sm">
+          <span class="font-medium text-amber-700 dark:text-amber-300">~{{ extraResults[index - 2]!.stats.changed }} {{ t('changed') }}</span> ·
+          <span class="font-medium text-red-700 dark:text-red-300">−{{ extraResults[index - 2]!.stats.removed }} {{ t('removed') }}</span> ·
+          <span class="font-medium text-green-700 dark:text-green-300">+{{ extraResults[index - 2]!.stats.added }} {{ t('added') }}</span> ·
+          {{ extraResults[index - 2]!.stats.hunks }} {{ t('hunks') }}
+          <span v-if="copiedKey" role="status" class="ml-2 rounded bg-teal-600 px-1.5 py-0.5 text-xs text-white">{{ t('copiedLine') }}</span>
+        </p>
+        <p v-if="!extraResults[index - 2]!.stats.hunks" class="rounded-md bg-green-50 p-3 text-green-900 dark:bg-green-950 dark:text-green-100">{{ t('noDiff') }}</p>
+        <div v-else class="overflow-auto rounded-lg border border-neutral-200 font-mono text-[13px] leading-6 dark:border-neutral-800" style="max-height: 60vh">
+          <div
+            v-for="(row, rowIndex) in extraResults[index - 2]!.rows.slice(0, 1500)" :key="rowIndex"
+            class="grid grid-cols-[2.75rem_minmax(0,1fr)_2.75rem_minmax(0,1fr)]"
+          >
+            <span class="select-none px-1 text-right text-neutral-500">{{ rowSign(row, 'left') }} {{ row.leftLine ?? '' }}</span>
+            <span
+              class="px-2" :class="[row.type === 'remove' ? 'diff-row-remove' : row.type === 'change' ? 'diff-row-change-left' : row.leftText === null ? 'diff-row-empty' : '', row.leftText !== null ? 'diff-line-copyable' : '', wrapLines ? 'whitespace-pre-wrap break-all' : 'whitespace-pre']"
+              :title="row.leftText !== null ? t('copyLineTitle') : undefined"
+              @pointerdown="onLinePointerDown" @click="onLineClick($event, rowIndex, 'left', row.leftText)"
+            ><template v-for="(segment, si) in row.leftSegments" :key="si"><span v-if="segment.changed" class="diff-seg-changed-remove">{{ segment.text }}</span><template v-else>{{ segment.text }}</template></template><span v-if="row.leftText === null" class="select-none font-sans text-xs italic">{{ t('noLineInOriginal') }}</span></span>
+            <span class="select-none px-1 text-right text-neutral-500">{{ rowSign(row, 'right') }} {{ row.rightLine ?? '' }}</span>
+            <span
+              class="px-2" :class="[row.type === 'add' ? 'diff-row-add' : row.type === 'change' ? 'diff-row-change-right' : row.rightText === null ? 'diff-row-empty' : '', row.rightText !== null ? 'diff-line-copyable' : '', wrapLines ? 'whitespace-pre-wrap break-all' : 'whitespace-pre']"
+              :title="row.rightText !== null ? t('copyLineTitle') : undefined"
+              @pointerdown="onLinePointerDown" @click="onLineClick($event, rowIndex, 'right', row.rightText)"
+            ><template v-for="(segment, si) in row.rightSegments" :key="si"><span v-if="segment.changed" class="diff-seg-changed-add">{{ segment.text }}</span><template v-else>{{ segment.text }}</template></template><span v-if="row.rightText === null" class="select-none font-sans text-xs italic">{{ t('noLineInModified') }}</span></span>
+          </div>
+        </div>
+      </template>
+    </ResultPanel>
     <ShortcutModal v-if="showShortcuts" @close="showShortcuts = false" />
   </section>
 </template>

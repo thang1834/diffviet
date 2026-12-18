@@ -48,7 +48,6 @@ const L = computed(() => locale.value === 'vi' ? {
   loaded: 'Đã nạp nội dung',
   compare: 'So sánh hai phía', added: 'dòng thêm', removed: 'dòng xoá', changed: 'dòng sửa',
   noDiff: 'Không có khác biệt.', showMore: 'Hiện thêm dòng',
-  mergeLink: 'Merge 3 chiều base/ours/theirs',
 } : {
   title: 'Diff from GitHub / public URL',
   intro: 'Paste one link per side — GitHub links (blob/raw/commit/PR) are fetched by your browser directly from GitHub, public URLs via the DiffViet server /url-fetch (SSRF-guarded). Pasting loads it automatically.',
@@ -67,18 +66,28 @@ const L = computed(() => locale.value === 'vi' ? {
   loaded: 'Content loaded',
   compare: 'Compare both sides', added: 'added', removed: 'removed', changed: 'changed',
   noDiff: 'No differences.', showMore: 'Show more rows',
-  mergeLink: '3-way merge base/ours/theirs',
 })
 
-type Side = 'left' | 'right'
-const links = reactive<Record<Side, string>>({ left: '', right: '' })
-const contents = reactive<Record<Side, string>>({ left: '', right: '' })
-const expandedSide = reactive<Record<Side, boolean>>({ left: false, right: false })
-const sourceInfo = reactive<Record<Side, string>>({ left: '', right: '' })
-const changedFiles = reactive<Record<Side, GitHubChangedFile[]>>({ left: [], right: [] })
-const pickedFile = reactive<Record<Side, string>>({ left: '', right: '' })
-const errors = reactive<Record<Side, string>>({ left: '', right: '' })
-const busy = reactive<Record<Side, boolean>>({ left: false, right: false })
+// Multi-version compare (Walter 18/12): 2-4 sides, each extra side
+// diffs against the left (original) side. State is kept per index so
+// changing the count never loses a link/content already loaded.
+type Side = number
+const versionCount = ref(2)
+const visibleSides = computed(() => Array.from({ length: versionCount.value }, (_, i) => i))
+const links = reactive<string[]>(['', '', '', ''])
+const contents = reactive<string[]>(['', '', '', ''])
+const expandedSide = reactive<boolean[]>([false, false, false, false])
+const sourceInfo = reactive<string[]>(['', '', '', ''])
+const changedFiles = reactive<GitHubChangedFile[][]>([[], [], [], []])
+const pickedFile = reactive<string[]>(['', '', '', ''])
+const errors = reactive<string[]>(['', '', '', ''])
+const busy = reactive<boolean[]>([false, false, false, false])
+const extraDiffs = ref<{ version: number, diff: DiffResult }[]>([])
+function sideLabel(side: Side): string {
+  if (side === 0) return L.value.left
+  if (side === 1) return L.value.right
+  return locale.value === 'vi' ? `Bản ${side + 1}` : `Version ${side + 1}`
+}
 const showTokenModal = ref(false)
 const token = ref('')
 const tokenNotice = ref('')
@@ -119,20 +128,20 @@ async function githubFetchText(url: string, raw: boolean): Promise<string> {
   return response.text()
 }
 
-const fetchTimers: Record<Side, ReturnType<typeof setTimeout> | null> = { left: null, right: null }
-const fetchSeq: Record<Side, number> = { left: 0, right: 0 }
-const lastFetchedLink: Record<Side, string> = { left: '', right: '' }
+const fetchTimers: (ReturnType<typeof setTimeout> | null)[] = [null, null, null, null]
+const fetchSeq: number[] = [0, 0, 0, 0]
+const lastFetchedLink: string[] = ['', '', '', '']
 
 /** Typing/pasting a link loads it automatically (debounced); Enter
  *  (form submit) loads immediately. */
 function onLinkInput(side: Side) {
   errors[side] = ''
   if (fetchTimers[side]) clearTimeout(fetchTimers[side])
-  if (!links[side].trim()) {
+  if (!links[side]!.trim()) {
     changedFiles[side] = []
     sourceInfo[side] = ''
     lastFetchedLink[side] = ''
-    fetchSeq[side]++
+    fetchSeq[side] = fetchSeq[side]! + 1
     busy[side] = false
     return
   }
@@ -145,7 +154,7 @@ function loadLinkNow(side: Side) {
 }
 
 async function loadLink(side: Side, force = false) {
-  const raw = links[side].trim()
+  const raw = links[side]!.trim()
   if (!raw) return
   if (!force && raw === lastFetchedLink[side]) return
   const classified = classifyDiffLink(raw)
@@ -155,7 +164,7 @@ async function loadLink(side: Side, force = false) {
   }
   errors[side] = ''
   changedFiles[side] = []
-  const seq = ++fetchSeq[side]
+  const seq = ++fetchSeq[side]!
   busy[side] = true
   try {
     if (classified.kind === 'public') {
@@ -208,15 +217,15 @@ async function loadLink(side: Side, force = false) {
   }
 }
 
-async function loadPickedFile(side: Side, seq = ++fetchSeq[side]) {
+async function loadPickedFile(side: Side, seq = ++fetchSeq[side]!) {
   if (!pickedFile[side]) return
   errors[side] = ''
   busy[side] = true
   try {
-    const text = await githubFetchText(pickedFile[side], false)
+    const text = await githubFetchText(pickedFile[side]!, false)
     if (seq !== fetchSeq[side]) return
     contents[side] = text
-    const file = changedFiles[side].find(item => item.rawUrl === pickedFile[side])
+    const file = changedFiles[side]!.find(item => item.rawUrl === pickedFile[side])
     if (file) sourceInfo[side] = file.filename
     diff.value = null
   } catch (err) {
@@ -236,30 +245,30 @@ function onTokenKeydown(event: KeyboardEvent) {
 onMounted(() => window.addEventListener('keydown', onTokenKeydown))
 onBeforeUnmount(() => {
   window.removeEventListener('keydown', onTokenKeydown)
-  for (const side of ['left', 'right'] as const) {
+  for (const side of [0, 1, 2, 3]) {
     if (fetchTimers[side]) clearTimeout(fetchTimers[side])
   }
 })
 
-const SAMPLE_LINKS: Record<Side, string> = {
-  left: 'https://github.com/thang1834/diffviet/blob/922ae50/README.md',
-  right: 'https://github.com/thang1834/diffviet/blob/2841234/README.md',
-}
-const SAMPLE_FALLBACK: Record<Side, string> = {
-  left: '# DiffViet\n\nSo sánh diff đa định dạng.\nGiá Pro: 79.000đ/tháng.\n',
-  right: '# DiffViet\n\nSo sánh diff đa định dạng, 100% tại trình duyệt.\nGiá Pro: 89.000đ/tháng.\nThêm merge từng dòng.\n',
-}
+const SAMPLE_LINKS: string[] = [
+  'https://github.com/thang1834/diffviet/blob/922ae50/README.md',
+  'https://github.com/thang1834/diffviet/blob/2841234/README.md',
+]
+const SAMPLE_FALLBACK: string[] = [
+  '# DiffViet\n\nSo sánh diff đa định dạng.\nGiá Pro: 79.000đ/tháng.\n',
+  '# DiffViet\n\nSo sánh diff đa định dạng, 100% tại trình duyệt.\nGiá Pro: 89.000đ/tháng.\nThêm merge từng dòng.\n',
+]
 
 /** Sample: the same README.md at two real commits; falls back to local
  *  sample content when GitHub is unreachable so a diff still shows. */
 async function loadSample() {
-  links.left = SAMPLE_LINKS.left
-  links.right = SAMPLE_LINKS.right
-  await Promise.all([loadLink('left', true), loadLink('right', true)])
+  links[0] = SAMPLE_LINKS[0]!
+  links[1] = SAMPLE_LINKS[1]!
+  await Promise.all([loadLink(0, true), loadLink(1, true)])
   let fellBack = false
-  for (const side of ['left', 'right'] as const) {
+  for (const side of [0, 1]) {
     if (!contents[side]) {
-      contents[side] = SAMPLE_FALLBACK[side]
+      contents[side] = SAMPLE_FALLBACK[side]!
       sourceInfo[side] = L.value.sampleFallback
       errors[side] = ''
       fellBack = true
@@ -270,7 +279,13 @@ async function loadSample() {
 }
 
 function compare() {
-  diff.value = computeDiff(contents.left, contents.right, { granularity: 'line' })
+  diff.value = computeDiff(contents[0]!, contents[1]!, { granularity: 'line' })
+  extraDiffs.value = visibleSides.value.slice(2)
+    .filter(side => contents[0] || contents[side])
+    .map(side => ({
+      version: side + 1,
+      diff: computeDiff(contents[0]!, contents[side]!, { granularity: 'line' }),
+    }))
   renderLimit.value = 1000
 }
 
@@ -284,7 +299,12 @@ const visibleRows = computed(() => diff.value ? diff.value.rows.slice(0, renderL
         <h1 class="text-2xl font-bold">{{ L.title }}</h1>
         <p class="mt-1 max-w-3xl text-sm text-neutral-600 dark:text-neutral-300">{{ L.intro }}</p>
       </div>
-      <span class="flex shrink-0 gap-2">
+      <span class="flex shrink-0 flex-wrap items-center gap-2">
+        <label class="text-sm">{{ locale === 'vi' ? 'Số bản so sánh' : 'Versions to compare' }}
+          <select v-model.number="versionCount" class="ml-1 rounded-md border border-neutral-300 bg-transparent px-2 py-1 dark:border-neutral-700">
+            <option v-for="n in [2, 3, 4]" :key="n" :value="n">{{ n }}</option>
+          </select>
+        </label>
         <IconBtn icon="sample" :label="L.sample" @click="loadSample" />
         <IconBtn icon="settings" :active="!!token || showTokenModal" :label="L.settings" @click="showTokenModal = true" />
       </span>
@@ -329,10 +349,10 @@ const visibleRows = computed(() => diff.value ? diff.value.rows.slice(0, renderL
       </div>
     </Teleport>
 
-    <div class="grid gap-4 lg:grid-cols-2">
-      <section v-for="side in (['left', 'right'] as const)" :key="side" class="space-y-3 rounded-lg border border-neutral-200 p-4 dark:border-neutral-800">
+    <div class="grid gap-4" :class="versionCount === 3 ? 'lg:grid-cols-3' : versionCount === 4 ? 'lg:grid-cols-2 xl:grid-cols-4' : 'lg:grid-cols-2'">
+      <section v-for="side in visibleSides" :key="side" class="space-y-3 rounded-lg border border-neutral-200 p-4 dark:border-neutral-800">
         <div class="flex items-center justify-between gap-2">
-          <h2 class="font-semibold">{{ side === 'left' ? L.left : L.right }}</h2>
+          <h2 class="font-semibold">{{ sideLabel(side) }}</h2>
           <button
             type="button"
             class="rounded-md p-1.5 text-neutral-500 hover:bg-neutral-100 hover:text-teal-700 dark:hover:bg-neutral-800 dark:hover:text-teal-300"
@@ -355,13 +375,13 @@ const visibleRows = computed(() => diff.value ? diff.value.rows.slice(0, renderL
             <span class="absolute top-1/2 right-1 -translate-y-1/2">
               <IconBtn
                 type="submit" icon="download" :loading="busy[side]"
-                :disabled="!links[side].trim()" :label="L.fetchNow"
+                :disabled="!links[side]!.trim()" :label="L.fetchNow"
               />
             </span>
           </div>
         </form>
         <p v-if="busy[side]" role="status" class="text-sm text-neutral-500">{{ L.loading }}</p>
-        <div v-if="changedFiles[side].length" class="space-y-2">
+        <div v-if="changedFiles[side]!.length" class="space-y-2">
           <label class="block text-sm">{{ L.pickFile }}
             <select v-model="pickedFile[side]" :class="inputCls" @change="loadPickedFile(side)">
               <option v-for="file in changedFiles[side]" :key="file.rawUrl" :value="file.rawUrl">
@@ -376,11 +396,11 @@ const visibleRows = computed(() => diff.value ? diff.value.rows.slice(0, renderL
         <p v-if="errors[side]" role="alert" class="rounded-md bg-red-50 p-3 text-sm text-red-800 dark:bg-red-950 dark:text-red-200">
           {{ errors[side] }}
         </p>
-        <EditorPane v-model="contents[side]" v-model:expanded="expandedSide[side]" hide-header :label="side === 'left' ? L.left : L.right" :vi="locale === 'vi'" />
+        <EditorPane v-model="contents[side]!" v-model:expanded="expandedSide[side]!" hide-header :label="sideLabel(side)" :vi="locale === 'vi'" />
       </section>
     </div>
 
-    <IconBtn icon="compare" primary :disabled="!contents.left && !contents.right" :label="L.compare" :text="L.compare" @click="compare" />
+    <IconBtn icon="compare" primary :disabled="!contents[0] && !contents[1]" :label="L.compare" :text="L.compare" @click="compare" />
 
     <ResultPanel v-if="diff" :title="locale === 'vi' ? 'Kết quả so sánh' : 'Comparison result'" :class="resultExpanded ? 'fixed inset-0 z-50 overflow-auto bg-white dark:bg-neutral-950' : ''">
       <template #actions>
@@ -425,6 +445,39 @@ const visibleRows = computed(() => diff.value ? diff.value.rows.slice(0, renderL
       <UButton v-if="diff.rows.length > renderLimit" size="sm" variant="soft" @click="renderLimit += 1000">
         {{ L.showMore }} ({{ diff.rows.length - renderLimit }})
       </UButton>
+    </ResultPanel>
+    <ResultPanel
+      v-for="extra in extraDiffs" :key="`extra-diff-${extra.version}`"
+      :title="`${L.left} ↔ ${sideLabel(extra.version - 1)}`"
+    >
+      <p role="status" class="text-sm font-medium">
+        <span class="text-green-700 dark:text-green-300">+{{ extra.diff.stats.added }} {{ L.added }}</span> ·
+        <span class="text-red-700 dark:text-red-300">−{{ extra.diff.stats.removed }} {{ L.removed }}</span> ·
+        <span class="text-amber-700 dark:text-amber-300">~{{ extra.diff.stats.changed }} {{ L.changed }}</span>
+        <span v-if="copiedKey" role="status" class="ml-2 rounded bg-teal-600 px-1.5 py-0.5 text-xs font-normal text-white">{{ locale === 'vi' ? 'Đã copy dòng.' : 'Line copied.' }}</span>
+      </p>
+      <p v-if="extra.diff.stats.added + extra.diff.stats.removed + extra.diff.stats.changed === 0" class="text-sm">{{ L.noDiff }}</p>
+      <div class="overflow-x-auto rounded-lg border border-neutral-200 font-mono text-sm dark:border-neutral-800">
+        <div
+          v-for="(row, index) in extra.diff.rows.slice(0, 1000)" :key="index"
+          class="flex gap-3 px-3 py-0.5"
+          :class="{
+            'bg-red-50 dark:bg-red-950': row.type === 'remove',
+            'bg-teal-50 dark:bg-teal-950': row.type === 'add',
+            'bg-amber-50 dark:bg-amber-950': row.type === 'change',
+          }"
+        >
+          <span class="w-10 shrink-0 text-right text-neutral-400">{{ row.leftLine ?? '' }}</span>
+          <span class="w-10 shrink-0 text-right text-neutral-400">{{ row.rightLine ?? '' }}</span>
+          <span class="w-4 shrink-0">{{ row.type === 'add' ? '+' : row.type === 'remove' ? '−' : row.type === 'change' ? '~' : ' ' }}</span>
+          <span
+            class="diff-line-copyable whitespace-pre-wrap break-all"
+            :title="locale === 'vi' ? 'Click để copy dòng này' : 'Click to copy this line'"
+            @pointerdown="onLinePointerDown"
+            @click="onLineClick($event, `extra${extra.version}-row-${index}`, row.type === 'add' || row.type === 'change' ? row.rightText : row.leftText)"
+          >{{ row.type === 'add' ? row.rightText : row.type === 'change' ? `${row.leftText} → ${row.rightText}` : row.leftText }}</span>
+        </div>
+      </div>
     </ResultPanel>
   </section>
 </template>

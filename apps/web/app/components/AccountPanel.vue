@@ -59,7 +59,7 @@ const L = computed(() => locale.value === 'vi' ? {
   accountLocale: 'Ngôn ngữ tài khoản',
   diffDefaults: 'Tuỳ chọn diff mặc định (đồng bộ qua tài khoản, áp dụng trên thiết bị này)',
   viewMode: 'Kiểu xem', side: 'Hai cột', unified: 'Một cột',
-  granularity: 'Độ chính xác', line: 'Dòng', word: 'Từ', char: 'Ký tự',
+  granularity: 'Độ chính xác', versionCount: 'Số bản so sánh', line: 'Dòng', word: 'Từ', char: 'Ký tự',
   ignoreWhitespace: 'Bỏ qua khoảng trắng', wsNone: 'Không', wsTrim: 'Đầu/cuối dòng', wsAll: 'Toàn bộ',
   ignoreCase: 'Bỏ qua hoa/thường', ignoreDiacritics: 'Bỏ qua dấu tiếng Việt', wrap: 'Ngắt dòng dài',
   saveSettings: 'Lưu cài đặt đồng bộ', settingsSaved: 'Đã lưu và áp dụng trên thiết bị này.',
@@ -92,7 +92,7 @@ const L = computed(() => locale.value === 'vi' ? {
   noReceipts: 'Chưa có biên nhận nào.', subscription: 'Đăng ký hiện tại',
   billingDone: 'Đã ghi nhận thao tác thanh toán.',
   refresh: 'Tải lại',
-  teamLink: 'Team & API key', mergeLink: 'Merge 3 chiều', adminLink: 'Quản trị', githubLink: 'Diff từ GitHub/URL',
+  teamLink: 'Team & API key', adminLink: 'Quản trị', githubLink: 'Diff từ GitHub/URL',
   oidcLogin: 'Đăng nhập SSO (OIDC)', oidcIssuer: 'Nhà cung cấp SSO',
 } : {
   title: 'Account',
@@ -116,7 +116,7 @@ const L = computed(() => locale.value === 'vi' ? {
   accountLocale: 'Account language',
   diffDefaults: 'Default diff options (synced via your account, applied on this device)',
   viewMode: 'View', side: 'Side by side', unified: 'Unified',
-  granularity: 'Granularity', line: 'Line', word: 'Word', char: 'Character',
+  granularity: 'Granularity', versionCount: 'Versions to compare', line: 'Line', word: 'Word', char: 'Character',
   ignoreWhitespace: 'Ignore whitespace', wsNone: 'None', wsTrim: 'Leading/trailing', wsAll: 'All',
   ignoreCase: 'Ignore case', ignoreDiacritics: 'Ignore Vietnamese diacritics', wrap: 'Wrap long lines',
   saveSettings: 'Save synced settings', settingsSaved: 'Saved and applied on this device.',
@@ -149,7 +149,7 @@ const L = computed(() => locale.value === 'vi' ? {
   noReceipts: 'No receipts yet.', subscription: 'Current subscription',
   billingDone: 'Billing action recorded.',
   refresh: 'Reload',
-  teamLink: 'Team & API keys', mergeLink: '3-way merge', adminLink: 'Admin', githubLink: 'GitHub/URL diff',
+  teamLink: 'Team & API keys', adminLink: 'Admin', githubLink: 'GitHub/URL diff',
   oidcLogin: 'SSO sign-in (OIDC)', oidcIssuer: 'SSO provider',
 })
 
@@ -233,6 +233,7 @@ const defaults = reactive<Required<DiffDefaults>>({
   contextLines: 3,
   engine: 'auto',
   algorithm: 'patience',
+  versionCount: 2,
 })
 
 function syncProfileForm() {
@@ -685,6 +686,11 @@ onMounted(async () => {
                 <option value="none">{{ L.wsNone }}</option>
                 <option value="trim">{{ L.wsTrim }}</option>
                 <option value="all">{{ L.wsAll }}</option>
+              </select>
+            </label>
+            <label class="text-sm">{{ L.versionCount }}
+              <select v-model.number="defaults.versionCount" class="ml-1 rounded-md border border-neutral-300 bg-transparent px-2 py-1 dark:border-neutral-700">
+                <option v-for="n in [2, 3, 4, 5]" :key="n" :value="n">{{ n }}</option>
               </select>
             </label>
             <label class="flex items-center gap-2 text-sm"><input v-model="defaults.ignoreCase" type="checkbox"> {{ L.ignoreCase }}</label>

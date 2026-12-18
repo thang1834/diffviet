@@ -25,6 +25,8 @@ export interface DiffDefaults {
   contextLines?: number
   engine?: 'auto' | 'wasm' | 'jsdiff'
   algorithm?: 'myers' | 'patience' | 'histogram'
+  /** How many versions DiffTool compares (2-5, default 2). */
+  versionCount?: number
 }
 
 export interface AccountSettings {

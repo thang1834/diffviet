@@ -9,6 +9,20 @@ dụng nên các mục dưới đây ghi thay đổi tài liệu và quyết đ�
 
 ## [Unreleased]
 
+### Added/Removed (số bản so sánh, bỏ trang Merge 3 chiều, 18/12/2026)
+
+- Setting "Số bản so sánh": DiffTool (text/code/JSON/CSV/log/markdown)
+  chọn 2-5 bản trong modal Tuỳ chọn so sánh, FormatTool
+  (JSON/YAML/XML/CSV/Excel/PDF/Word/PPT/ảnh/thư mục) và GitHub/URL
+  diff chọn 2-4 bản. Mỗi bản thêm so với bản gốc trong panel kết quả
+  riêng (thống kê, tô sáng, click copy dòng); cặp gốc-mới giữ đầy đủ
+  merge từng dòng/khối, tải và điều hướng. Đổi số bản không mất nội
+  dung đã nhập; DiffTool lưu `versionCount` vào `diffDefaults` tự lưu
+  khi đăng nhập.
+- Bỏ trang Merge 3 chiều (`/merge`, vi/en/zh) theo quyết định của
+  Walter: gỡ link header, route/prerender và sitemap. Logic merge3
+  trong diff-core/CLI/desktop file lớn giữ nguyên.
+
 ### Changed (đồng bộ layout kết quả, 18/12/2026)
 
 - Phần kết quả mọi khung cùng một chuẩn: khung bo góc, hàng tiêu đề
