@@ -646,7 +646,47 @@ function exportOverlayPng() {
   anchor.click()
 }
 
-function loadSample() {
+/** Minimal one-page PDF with plain text lines, generated in-browser so
+ *  the document sample needs no bundled binary fixture. */
+function samplePdf(lines: string[]): Uint8Array {
+  const esc = (text: string) => text.replace(/\\/g, '\\\\').replace(/\(/g, '\\(').replace(/\)/g, '\\)')
+  const content = ['BT /F1 14 Tf 56 780 Td',
+    ...lines.flatMap((line, i) => i ? ['0 -22 Td', `(${esc(line)}) Tj`] : [`(${esc(line)}) Tj`]),
+    'ET'].join('\n')
+  const objects = [
+    '<< /Type /Catalog /Pages 2 0 R >>',
+    '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
+    '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>',
+    `<< /Length ${content.length} >>\nstream\n${content}\nendstream`,
+    '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>',
+  ]
+  let pdf = '%PDF-1.4\n'
+  const offsets: number[] = []
+  objects.forEach((body, i) => { offsets.push(pdf.length); pdf += `${i + 1} 0 obj\n${body}\nendobj\n` })
+  const xref = pdf.length
+  pdf += `xref\n0 ${objects.length + 1}\n0000000000 65535 f \n`
+  for (const offset of offsets) pdf += `${String(offset).padStart(10, '0')} 00000 n \n`
+  pdf += `trailer\n<< /Size ${objects.length + 1} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF`
+  return new TextEncoder().encode(pdf)
+}
+
+async function samplePng(variant: 'left' | 'right'): Promise<Uint8Array> {
+  const canvas = document.createElement('canvas')
+  canvas.width = 320
+  canvas.height = 200
+  const ctx = canvas.getContext('2d')!
+  ctx.fillStyle = '#f0fdfa'
+  ctx.fillRect(0, 0, 320, 200)
+  ctx.fillStyle = variant === 'left' ? '#0f766e' : '#0369a1'
+  ctx.fillRect(40, 40, variant === 'left' ? 120 : 170, 80)
+  ctx.fillStyle = '#134e4a'
+  ctx.font = 'bold 20px sans-serif'
+  ctx.fillText(variant === 'left' ? 'DiffViet 1.0' : 'DiffViet 1.1', 40, 160)
+  const blob = await new Promise<Blob | null>(resolve => canvas.toBlob(resolve, 'image/png'))
+  return new Uint8Array(await blob!.arrayBuffer())
+}
+
+async function loadSample() {
   if (mode.value === 'structured') {
     if (structuredKind.value === 'json') {
       sides.left.text = '{\n  "name": "DiffViet",\n  "price": 10,\n  "tags": ["a"]\n}'
@@ -666,6 +706,24 @@ function loadSample() {
     sides.left.name = 'sample-left.csv'
     sides.right.name = 'sample-right.csv'
     workbookCache.value = null
+  } else if (mode.value === 'document') {
+    await loadFile(new File([samplePdf(['Bao cao thang 11', 'Doanh thu 120 trieu.', 'Chi phi 45 trieu.']) as BlobPart], 'sample-left.pdf', { type: 'application/pdf' }), 'left')
+    await loadFile(new File([samplePdf(['Bao cao thang 12', 'Doanh thu 138 trieu.', 'Chi phi 45 trieu.', 'Ghi chu: da ra soat.']) as BlobPart], 'sample-right.pdf', { type: 'application/pdf' }), 'right')
+  } else if (mode.value === 'image') {
+    await loadFile(new File([await samplePng('left') as BlobPart], 'sample-left.png', { type: 'image/png' }), 'left')
+    await loadFile(new File([await samplePng('right') as BlobPart], 'sample-right.png', { type: 'image/png' }), 'right')
+  } else {
+    const enc = new TextEncoder()
+    const sampleTree = (files: Record<string, string>) =>
+      Object.entries(files).map(([path, text]) => ({ path, bytes: enc.encode(text) }))
+    sides.left.folderFiles = sampleTree({ 'README.md': '# Du an\nBan 1.0\n', 'src/app.txt': 'xin chao\n', 'cu.txt': 'file cu\n' })
+    sides.right.folderFiles = sampleTree({ 'README.md': '# Du an\nBan 1.1\n', 'src/app.txt': 'xin chao\n', 'moi.txt': 'file moi\n' })
+    for (const side of ['left', 'right'] as const) {
+      sides[side].name = `${sides[side].folderFiles.length} file (ví dụ mẫu)`
+      sides[side].kind = 'archive'
+      sides[side].label = vi.value ? 'Thư mục' : 'Folder'
+      sides[side].bytes = null
+    }
   }
   compare()
 }
@@ -675,7 +733,7 @@ function loadSample() {
 <template>
   <section class="space-y-4" :aria-label="vi ? 'So sánh định dạng' : 'Format comparison'">
     <div class="flex flex-wrap gap-2" role="tablist">
-      <IconBtn v-if="mode === 'structured' || mode === 'table'" icon="sample" :label="vi ? 'Ví dụ mẫu' : 'Load sample'" @click="loadSample" />
+      <IconBtn icon="sample" :label="vi ? 'Ví dụ mẫu' : 'Load sample'" @click="loadSample" />
       <UButton
         v-for="item in MODES" :key="item.id" size="sm"
         :variant="mode === item.id ? 'solid' : 'soft'"
