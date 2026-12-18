@@ -1470,7 +1470,6 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
           <template #actions>
             <IconBtn icon="undo" :disabled="!canUndo" :label="locale === 'vi' ? 'Hoàn tác (Ctrl+Z)' : 'Undo (Ctrl+Z)'" @click="undoAction" />
             <IconBtn icon="redo" :disabled="!canRedo" :label="locale === 'vi' ? 'Làm lại (Ctrl+Shift+Z)' : 'Redo (Ctrl+Shift+Z)'" @click="redoAction" />
-            <IconBtn icon="copy" :label="t('copyPatch')" @click="exportPatch(false)" />
             <IconBtn icon="share" primary :label="t('share')" @click="shareLink" />
             <IconBtn icon="lock" :active="showShareCreate" :label="t('shareLink')" @click="showShareCreate = !showShareCreate" />
             <IconBtn icon="copy" :label="locale === 'vi' ? 'Copy toàn bộ kết quả' : 'Copy whole result'" @click="copyMerged" />
