@@ -2,7 +2,7 @@
 // Strategy: navigations network-first with cache fallback; static assets
 // cache-first with background refresh. User diff content is never fetched
 // over the network, so nothing private can enter this cache.
-const CACHE = 'diffviet-shell-v4'
+const CACHE = 'diffviet-shell-v5'
 // PWA share target (#74): keep in sync with app/utils/share-target.ts.
 const SHARE_CACHE = 'diffviet-share-target-v1'
 const SHARE_CACHE_KEY = '/__share-target/payload'

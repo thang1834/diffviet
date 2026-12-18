@@ -13,8 +13,6 @@ import type { DiffDefaults } from '../composables/useAccount'
 import { alignMultiRows, clampVersionCount, extraVersionIndexes, mergedFromAligned } from '../utils/multi-compare'
 import { detectStructuredKind } from '../utils/structured-compare'
 import { APPEARANCE_DEFAULTS, UndoHistory, appearanceCssVars, transformText } from '../utils/text-tools'
-import { sampleById } from '../utils/samples'
-import { localizedPath } from '../utils/i18n'
 import type { DiffAppearance, DiffStyleTarget, TextTransform } from '../utils/text-tools'
 
 const props = withDefaults(defineProps<{
@@ -198,7 +196,6 @@ const showShareCreate = ref(false)
 const showHistory = ref(false)
 const showShortcuts = ref(false)
 const showOptions = ref(false)
-const showSamples = ref(false)
 const dragSide = ref<'left' | 'right' | number | null>(null)
 const expandedSide = ref<'left' | 'right' | null>(null)
 // Link import (Walter 18/12): link icon per pane opens a modal that
@@ -634,27 +631,13 @@ function onPick(event: Event, side: 'left' | 'right' | number) {
   input.value = ''
 }
 
-// Ten built-in samples (Walter 18/12): text samples load here, file
-// samples navigate to their frame with ?sample= so it loads there.
-function loadSampleById(id: string) {
-  const sample = sampleById(id)
-  if (!sample) return
-  showSamples.value = false
-  if (sample.frame !== 'text') {
-    void navigateTo(`${localizedPath(`/tools/${sample.slug}`, locale.value)}?sample=${sample.id}`)
-    return
-  }
+function loadSample() {
   pushHistory()
-  left.value = sample.left ?? ''
-  right.value = sample.right ?? ''
-  leftName.value = sample.leftName ?? 'original.txt'
-  rightName.value = sample.rightName ?? 'modified.txt'
-  language.value = sample.language ?? 'plain'
-  structuralCompare.value = sample.language === 'json'
-  versionCount.value = sample.extra ? 3 : 2
-  extraVersions[0]!.text = sample.extra ?? ''
-  extraVersions[0]!.name = 'hop-dong-ban-3.txt'
-  scheduleDiff()
+  left.value = props.sampleLeft || SAMPLE_LEFT
+  right.value = props.sampleRight || SAMPLE_RIGHT
+  extraVersions[0]!.text = SAMPLE_LEFT.replace('12 tháng', '18 tháng').replace('10.000.000', '11.000.000')
+  extraVersions[1]!.text = SAMPLE_RIGHT.replace('24 tháng', '36 tháng')
+  extraVersions[2]!.text = `${SAMPLE_RIGHT}\nĐiều 6: Chấm dứt hợp đồng báo trước 30 ngày.`
 }
 
 function swap() {
@@ -868,6 +851,18 @@ function onKeydown(event: KeyboardEvent) {
   else if (event.key === 'Escape' && running.value) cancel()
 }
 
+const SAMPLE_LEFT = `Hợp đồng dịch vụ
+Điều 1: Bên A cung cấp dịch vụ tư vấn.
+Điều 2: Thời hạn 12 tháng kể từ ngày ký.
+Điều 3: Phí dịch vụ 10.000.000 đồng/tháng.
+Điều 4: Thanh toán trong 15 ngày.`
+const SAMPLE_RIGHT = `Hợp đồng dịch vụ
+Điều 1: Bên A cung cấp dịch vụ tư vấn và đào tạo.
+Điều 2: Thời hạn 24 tháng kể từ ngày ký.
+Điều 3: Phí dịch vụ 12.000.000 đồng/tháng.
+Điều 4: Thanh toán trong 15 ngày.
+Điều 5: Bảo mật thông tin hai bên.`
+
 onMounted(async () => {
   // Drop the legacy guest profile so stale local options never apply.
   try { localStorage.removeItem('diffviet-profile') } catch { /* private mode */ }
@@ -875,9 +870,7 @@ onMounted(async () => {
   if (acct.state.value.status === 'authed') {
     applyDefaults(acct.state.value.profile?.settings?.diffDefaults ?? {})
   }
-  const querySample = useRoute().query.sample
-  if (typeof querySample === 'string' && sampleById(querySample)) loadSampleById(querySample)
-  else if (left.value || right.value) scheduleDiff()
+  if (left.value || right.value) scheduleDiff()
   window.addEventListener('keydown', onKeydown)
   history.value = await listHistory().catch(() => [])
   if (location.hash.startsWith('#s=')) {
@@ -906,7 +899,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
 <template>
   <section class="space-y-4" :aria-label="t('compare')" :style="appearanceCssVars(appearance)">
     <div class="flex flex-wrap items-center gap-2">
-      <IconBtn icon="sample" :label="t('sample')" @click="showSamples = true" />
+      <IconBtn icon="sample" :label="t('sample')" @click="loadSample" />
       <IconBtn icon="swap" :label="t('swap')" @click="swap" />
       <IconBtn icon="trash" danger :label="t('clear')" @click="pushHistory(); left = ''; right = ''; extraVersions.forEach(v => v.text = ''); result = null; extraResults = [null, null, null]" />
       <IconBtn icon="undo" :disabled="!canUndo" :label="locale === 'vi' ? 'Hoàn tác (Ctrl+Z)' : 'Undo (Ctrl+Z)'" @click="undoAction" />
@@ -1463,6 +1456,5 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
       </div>
     </div>
     <ShortcutModal v-if="showShortcuts" @close="showShortcuts = false" />
-    <SamplePicker v-if="showSamples" @close="showSamples = false" @select="loadSampleById" />
   </section>
 </template>
