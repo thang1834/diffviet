@@ -1,0 +1,26 @@
+name: Tạo issue đợt UI
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - ".github/triggers/tao-issue-ui.txt"
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  tao-issue-ui:
+    name: Tạo issue ghi chép đợt UI 18/12/2026 (idempotent)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Tạo và đóng issue đợt UI
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: python scripts/create_ui_issues.py
