@@ -623,11 +623,11 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
         <div class="flex overflow-hidden rounded-md border border-neutral-300 dark:border-neutral-700">
           <div
             aria-hidden="true"
-            class="shrink-0 select-none overflow-hidden bg-neutral-50 py-3 text-right font-mono text-sm leading-6 text-neutral-400 dark:bg-neutral-900 dark:text-neutral-500"
+            class="shrink-0 select-none overflow-hidden py-3 pl-2 text-right font-mono text-sm leading-6 text-neutral-400 dark:text-neutral-500"
             :style="{ width: `${gutterWidthCh(side === 'left' ? leftLineCount : rightLineCount)}ch` }"
           >
             <div :style="{ transform: `translateY(${-gutterScroll[side]}px)` }">
-              <div v-for="n in (side === 'left' ? leftLineCount : rightLineCount)" :key="n" class="pr-2 leading-6">{{ n }}</div>
+              <div v-for="n in (side === 'left' ? leftLineCount : rightLineCount)" :key="n" class="pr-3 leading-6">{{ n }}</div>
             </div>
           </div>
           <textarea
