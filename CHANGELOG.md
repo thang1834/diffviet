@@ -23,6 +23,9 @@ dụng nên các mục dưới đây ghi thay đổi tài liệu và quyết đ�
 - So sánh 4–5 bản: giữ độ rộng khung như 3 bản, cột giữ bề rộng tối
   thiểu và cuộn ngang, cột Bản gốc dính trái, chữ ngắt theo từ không cắt
   giữa số.
+- Nút ví dụ khung Ảnh nạp hai ảnh mẫu thật đóng gói sẵn
+  (`public/samples/sample-anh-goc.jpg` / `sample-anh-moi.jpg`, bản mới
+  có một nét đỏ nhỏ) thay mẫu vẽ canvas.
 - Bỏ nút copy patch (tải patch vẫn trong menu tải xuống) và nhãn
   "Thay đổi x/y" trên hàng badge/bảng kết quả.
 

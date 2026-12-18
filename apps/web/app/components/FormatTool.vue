@@ -806,20 +806,15 @@ function samplePdf(lines: string[]): Uint8Array {
   return new TextEncoder().encode(pdf)
 }
 
-async function samplePng(variant: 'left' | 'right'): Promise<Uint8Array> {
-  const canvas = document.createElement('canvas')
-  canvas.width = 320
-  canvas.height = 200
-  const ctx = canvas.getContext('2d')!
-  ctx.fillStyle = '#f0fdfa'
-  ctx.fillRect(0, 0, 320, 200)
-  ctx.fillStyle = variant === 'left' ? '#0f766e' : '#0369a1'
-  ctx.fillRect(40, 40, variant === 'left' ? 120 : 170, 80)
-  ctx.fillStyle = '#134e4a'
-  ctx.font = 'bold 20px sans-serif'
-  ctx.fillText(variant === 'left' ? 'DiffViet 1.0' : 'DiffViet 1.1', 40, 160)
-  const blob = await new Promise<Blob | null>(resolve => canvas.toBlob(resolve, 'image/png'))
-  return new Uint8Array(await blob!.arrayBuffer())
+/** Bundled sample photos (Walter 18/12): the modified copy carries one
+ *  small red stroke, so the change list shows a single region. Fetched
+ *  from public/samples under the app base path (GitHub Pages subpath). */
+async function sampleImage(name: string): Promise<File> {
+  const base = useRuntimeConfig().app.baseURL
+  const url = `${base.endsWith('/') ? base : `${base}/`}samples/${name}`
+  const response = await fetch(url)
+  if (!response.ok) throw new Error(vi.value ? 'Không tải được ảnh mẫu.' : 'Could not load the sample image.')
+  return new File([await response.blob()], name, { type: 'image/jpeg' })
 }
 
 async function loadSample() {
@@ -835,8 +830,14 @@ async function loadSample() {
     await loadFile(new File([samplePdf(['Bao cao thang 11', 'Doanh thu 120 trieu.', 'Chi phi 45 trieu.']) as BlobPart], 'sample-left.pdf', { type: 'application/pdf' }), sides.left)
     await loadFile(new File([samplePdf(['Bao cao thang 12', 'Doanh thu 138 trieu.', 'Chi phi 45 trieu.', 'Ghi chu: da ra soat.']) as BlobPart], 'sample-right.pdf', { type: 'application/pdf' }), sides.right)
   } else if (mode.value === 'image') {
-    await loadFile(new File([await samplePng('left') as BlobPart], 'sample-left.png', { type: 'image/png' }), sides.left)
-    await loadFile(new File([await samplePng('right') as BlobPart], 'sample-right.png', { type: 'image/png' }), sides.right)
+    try {
+      const [original, modified] = await Promise.all([sampleImage('sample-anh-goc.jpg'), sampleImage('sample-anh-moi.jpg')])
+      await loadFile(original, sides.left)
+      await loadFile(modified, sides.right)
+    } catch (error) {
+      errorMessage.value = error instanceof Error ? error.message : String(error)
+      return
+    }
   } else {
     const enc = new TextEncoder()
     const sampleTree = (files: Record<string, string>) =>
