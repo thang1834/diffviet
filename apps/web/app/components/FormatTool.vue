@@ -1116,13 +1116,13 @@ async function loadSample() {
           <ol class="max-h-[calc(72vh-2.75rem)] space-y-2 overflow-y-auto p-2">
             <li
               v-for="(region, i) in imageRegions" :key="i"
-              class="rounded-md border p-2"
+              class="cursor-pointer rounded-md border p-2 hover:border-teal-400"
               :class="selectedRegion === i ? 'border-orange-400 bg-orange-50 dark:bg-orange-950' : 'border-neutral-200 dark:border-neutral-800'"
+              role="button" tabindex="0" @click="focusRegion(i)" @keydown.enter="focusRegion(i)"
             >
               <div class="mb-1 flex items-center gap-2 text-sm">
                 <span class="rounded bg-neutral-100 px-1.5 text-xs dark:bg-neutral-800">{{ i + 1 }}</span>
                 <span class="font-medium">{{ region.width }}×{{ region.height }}px</span>
-                <button type="button" class="ml-auto text-teal-700 hover:underline dark:text-teal-300" @click="focusRegion(i)">{{ vi ? 'Tới vùng' : 'Focus' }}</button>
               </div>
               <div class="flex gap-1 overflow-hidden">
                 <span class="h-[72px] shrink-0 rounded border border-neutral-200 bg-no-repeat dark:border-neutral-700" :style="cropStyle(leftImageUrl, region)" />
