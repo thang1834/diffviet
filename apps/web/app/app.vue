@@ -5,10 +5,15 @@ const route = useRoute()
 const siteUrl = useRuntimeConfig().public.siteUrl as string
 // Same page in each locale (#73): vi at /, en at /en, zh at /zh.
 const localeLinks = computed(() => ([
-  { code: 'vi' as const, label: 'VI', to: localizedPath(route.path, 'vi') },
-  { code: 'en' as const, label: 'EN', to: localizedPath(route.path, 'en') },
+  { code: 'vi' as const, label: 'Tiếng Việt', to: localizedPath(route.path, 'vi') },
+  { code: 'en' as const, label: 'English', to: localizedPath(route.path, 'en') },
   { code: 'zh' as const, label: '中文', to: localizedPath(route.path, 'zh') },
 ]))
+function switchLocale(event: Event) {
+  const code = (event.target as HTMLSelectElement).value
+  const target = localeLinks.value.find(link => link.code === code)
+  if (target) navigateTo(target.to)
+}
 // Canonical + og:url point at the live origin (Pages /diffviet/ by
 // default, NUXT_PUBLIC_SITE_URL overrides) in trailing-slash form;
 // hreflang alternates are absolute too. Noindex routes (account,
@@ -35,7 +40,7 @@ useHead({
           <NuxtLink :to="prefix || '/'" class="text-xl font-bold text-teal-700 dark:text-teal-300">
             DiffViet
           </NuxtLink>
-          <nav class="ml-auto flex flex-wrap items-center gap-3 text-sm" :aria-label="t('tools')">
+          <nav class="flex flex-wrap items-center gap-3 text-sm" :aria-label="t('tools')">
             <NuxtLink :to="`${prefix}/tools/text`" class="hover:underline">Text</NuxtLink>
             <NuxtLink :to="`${prefix}/tools/code`" class="hover:underline">Code</NuxtLink>
             <NuxtLink :to="`${prefix}/tools/json`" class="hover:underline">JSON</NuxtLink>
@@ -43,17 +48,17 @@ useHead({
             <NuxtLink :to="`${prefix}/merge`" class="hover:underline">{{ t('merge') }}</NuxtLink>
             <NuxtLink :to="`${prefix}/desktop/sync`" class="hover:underline">{{ t('desktop') }}</NuxtLink>
             <NuxtLink :to="`${prefix}/tools/github-diff`" class="hover:underline">{{ t('githubDiff') }}</NuxtLink>
+          </nav>
+          <nav class="ml-auto flex flex-wrap items-center gap-3 text-sm">
             <NuxtLink :to="`${prefix}/team`" class="hover:underline">{{ t('team') }}</NuxtLink>
             <NuxtLink :to="`${prefix}/account`" class="hover:underline">{{ t('account') }}</NuxtLink>
-            <span class="flex items-center gap-2" aria-label="Language">
-              <NuxtLink
-                v-for="link in localeLinks" :key="link.code" :to="link.to"
-                class="hover:underline" :class="{ 'font-bold': locale === link.code }"
-                :aria-current="locale === link.code ? 'true' : undefined"
-              >
-                {{ link.label }}
-              </NuxtLink>
-            </span>
+            <select
+              :value="locale" aria-label="Language"
+              class="rounded-md border border-neutral-300 bg-transparent px-2 py-1 dark:border-neutral-700 dark:bg-neutral-950"
+              @change="switchLocale"
+            >
+              <option v-for="link in localeLinks" :key="link.code" :value="link.code">{{ link.label }}</option>
+            </select>
             <UButton
               size="xs" variant="soft"
               :aria-label="colorMode.value === 'dark' ? 'Light mode' : 'Dark mode'"
