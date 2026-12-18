@@ -2,6 +2,9 @@
 const { t, prefix, locale } = useLocale()
 const colorMode = useColorMode()
 const route = useRoute()
+// Folder sync is a desktop-app feature: only show its nav link inside Tauri.
+const isDesktopApp = ref(false)
+onMounted(() => { isDesktopApp.value = isDesktop() })
 const siteUrl = useRuntimeConfig().public.siteUrl as string
 // Same page in each locale (#73): vi at /, en at /en, zh at /zh.
 const localeLinks = computed(() => ([
@@ -46,7 +49,7 @@ useHead({
             <NuxtLink :to="`${prefix}/tools/json`" class="hover:underline">JSON</NuxtLink>
             <NuxtLink :to="`${prefix}/tools/csv`" class="hover:underline">CSV</NuxtLink>
             <NuxtLink :to="`${prefix}/merge`" class="hover:underline">{{ t('merge') }}</NuxtLink>
-            <NuxtLink :to="`${prefix}/desktop/sync`" class="hover:underline">{{ t('desktop') }}</NuxtLink>
+            <NuxtLink v-if="isDesktopApp" :to="`${prefix}/desktop/sync`" class="hover:underline">{{ t('desktop') }}</NuxtLink>
             <NuxtLink :to="`${prefix}/tools/github-diff`" class="hover:underline">{{ t('githubDiff') }}</NuxtLink>
           </nav>
           <nav class="ml-auto flex flex-wrap items-center gap-3 text-sm">

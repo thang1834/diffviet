@@ -91,7 +91,7 @@ export const messages = {
     shareLink: 'Tạo link chia sẻ (mã hoá)',
     team: 'Team',
     merge: 'Merge 3 chiều',
-    desktop: 'Desktop',
+    desktop: 'Folder sync',
     admin: 'Quản trị',
     githubDiff: 'Diff từ GitHub/URL',
     algorithm: 'Thuật toán',
@@ -286,7 +286,7 @@ export const messages = {
     engineWasm: 'Rust/WASM',
     aiSummary: '用 AI 总结',
     sharedContent: '分享到 DiffViet 的内容',
-    desktop: '桌面版',
+    desktop: '文件夹同步',
   },
 } as const
 
