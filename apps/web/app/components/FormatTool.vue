@@ -105,6 +105,16 @@ function onPanMove(event: PointerEvent) {
   if (!panStart) return
   imagePan.value = { x: panStart.panX + event.clientX - panStart.x, y: panStart.panY + event.clientY - panStart.y }
 }
+// Mouse wheel zooms around the cursor (Walter 18/12); @wheel.prevent on
+// the frame stops the page scrolling while zooming. Both images share
+// imageZoom/imagePan, so they stay in sync.
+function onImageWheel(event: WheelEvent) {
+  const rect = (event.currentTarget as HTMLElement).getBoundingClientRect()
+  const cursor = { x: event.clientX - rect.left - rect.width / 2, y: event.clientY - rect.top - rect.height / 2 }
+  const next = zoomAroundCursor({ zoom: imageZoom.value, pan: imagePan.value }, cursor, wheelZoomFactor(event.deltaY, event.deltaMode))
+  imageZoom.value = next.zoom
+  imagePan.value = next.pan
+}
 function focusRegion(index: number) {
   const region = imageRegions.value[index]
   if (!region || !imageDims.value.width) return
@@ -965,7 +975,9 @@ async function loadSample() {
           <p class="text-sm text-neutral-500">{{ imageStats }}</p>
           <div
             class="relative select-none overflow-hidden rounded-lg border border-neutral-200 bg-neutral-50 dark:border-neutral-800 dark:bg-neutral-900"
-            :class="imageZoom > 1 ? 'cursor-grab active:cursor-grabbing' : ''"
+            :class="imageZoom > 1 ? 'cursor-grab active:cursor-grabbing' : 'cursor-zoom-in'"
+            :title="vi ? 'Lăn chuột để thu phóng, kéo để di chuyển' : 'Scroll to zoom, drag to pan'"
+            @wheel.prevent="onImageWheel"
             @pointerdown="onPanStart" @pointermove="onPanMove" @pointerup="panStart = null"
           >
             <div class="flex" :style="{ transform: `translate(${imagePan.x}px, ${imagePan.y}px) scale(${imageZoom}) rotate(${imageRotate}deg)`, transformOrigin: 'center center' }">
