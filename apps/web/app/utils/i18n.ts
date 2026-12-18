@@ -10,7 +10,6 @@ export const LOCALES: Locale[] = ['vi', 'en', 'zh']
 
 export const messages = {
   vi: {
-    tagline: 'So sánh diff đa định dạng — xử lý 100% tại trình duyệt',
     privacyLine: 'Xử lý trên máy của bạn — nội dung không gửi lên máy chủ',
     original: 'Bản gốc',
     modified: 'Bản mới',
@@ -101,7 +100,6 @@ export const messages = {
     editorChunks: 'khối khác biệt trong editor',
   },
   en: {
-    tagline: 'Multi-format diff — processed 100% in your browser',
     privacyLine: 'Processed on your device — content is never sent to a server',
     original: 'Original',
     modified: 'Modified',
@@ -193,7 +191,6 @@ export const messages = {
   },
   // Partial by design: keys missing here fall back to en, then vi.
   zh: {
-    tagline: '多格式差异对比 — 100% 在浏览器中处理',
     privacyLine: '在您的设备上处理 — 内容不会发送到服务器',
     original: '原始版本',
     modified: '新版本',

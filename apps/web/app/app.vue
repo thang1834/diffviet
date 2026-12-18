@@ -25,7 +25,6 @@ useHead({
           <NuxtLink :to="prefix || '/'" class="text-xl font-bold text-teal-700 dark:text-teal-300">
             DiffViet
           </NuxtLink>
-          <span class="hidden text-sm text-neutral-500 md:inline">{{ t('tagline') }}</span>
           <nav class="ml-auto flex flex-wrap items-center gap-3 text-sm" :aria-label="t('tools')">
             <NuxtLink :to="`${prefix}/tools/text`" class="hover:underline">Text</NuxtLink>
             <NuxtLink :to="`${prefix}/tools/code`" class="hover:underline">Code</NuxtLink>
