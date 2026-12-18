@@ -541,6 +541,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
       <span class="mx-1 hidden h-6 w-px bg-neutral-300 dark:bg-neutral-700 sm:block" />
       <IconBtn icon="type" :active="editorMode === 'textarea'" :label="t('editorTextarea')" @click="editorMode = 'textarea'" />
       <IconBtn icon="code" :active="editorMode === 'codemirror'" :label="t('editorCodeMirror')" @click="editorMode = 'codemirror'" />
+        <IconBtn icon="history" :active="showHistory" :label="`${t('history')} (${history.length})`" @click="showHistory = !showHistory; if (showHistory) optionsOpen = true"><span class="text-xs">{{ history.length }}</span></IconBtn>
     </div>
 
     <details :open="optionsOpen" class="rounded-lg border border-neutral-200 p-3 dark:border-neutral-800" @toggle="optionsOpen = ($event.target as HTMLDetailsElement).open">
@@ -590,7 +591,6 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
       </div>
       <div class="mt-3 flex flex-wrap gap-2">
         <IconBtn icon="save" :label="t('saveProfile')" @click="saveProfile" />
-        <IconBtn icon="history" :active="showHistory" :label="`${t('history')} (${history.length})`" @click="showHistory = !showHistory"><span class="text-xs">{{ history.length }}</span></IconBtn>
       </div>
       <div v-if="showHistory" class="mt-3 space-y-2">
         <p v-if="!history.length" class="text-sm">{{ t('historyEmpty') }}</p>
