@@ -4,6 +4,8 @@
 // adapter (diff-core merge3 when it ships, local fallback until then).
 import { runMerge3, runResolveMerge } from '../utils/merge3'
 import type { Merge3Result, MergeChoice } from '../utils/merge3'
+import { highlightConflict } from '../utils/conflict-highlight'
+import type { ConflictLineKind } from '../utils/conflict-highlight'
 
 const { locale, prefix } = useLocale()
 
@@ -51,6 +53,37 @@ const theirs = ref('')
 const result = ref<Merge3Result | null>(null)
 const choices = reactive<Record<string, MergeChoice>>({})
 const notice = ref('')
+
+// Conflict columns with per-line/per-word highlighting against base.
+const conflictViews = computed(() => (result.value?.conflicts ?? []).map((conflict) => {
+  const highlight = highlightConflict(conflict.base, conflict.ours, conflict.theirs)
+  return {
+    conflict,
+    columns: [
+      { key: 'base' as const, label: L.value.base, text: conflict.base, lines: highlight.base, boxClass: 'bg-neutral-100 dark:bg-neutral-900' },
+      { key: 'ours' as const, label: L.value.ours, text: conflict.ours, lines: highlight.ours, boxClass: 'bg-teal-50 dark:bg-teal-950' },
+      { key: 'theirs' as const, label: L.value.theirs, text: conflict.theirs, lines: highlight.theirs, boxClass: 'bg-sky-50 dark:bg-sky-950' },
+    ],
+  }
+}))
+
+function conflictLineClass(kind: ConflictLineKind): string {
+  switch (kind) {
+    case 'change': return 'diff-row-change-right'
+    case 'add': return 'diff-row-add'
+    case 'remove': return 'diff-row-remove line-through'
+    case 'equal': return ''
+  }
+}
+
+function conflictLineSign(kind: ConflictLineKind): string {
+  switch (kind) {
+    case 'change': return '~'
+    case 'add': return '+'
+    case 'remove': return '−'
+    case 'equal': return ' '
+  }
+}
 
 const resolvedText = computed(() => result.value ? runResolveMerge(result.value, choices) : '')
 const unresolvedCount = computed(() =>
@@ -136,20 +169,22 @@ const { copiedKey, onLinePointerDown, onLineClick } = useLineCopy()
         <template v-else-if="unresolvedCount">· {{ unresolvedCount }} {{ L.unresolved }}</template>
       </p>
 
-      <div v-for="(conflict, index) in result.conflicts" :key="conflict.id" class="space-y-3 rounded-lg border border-amber-300 p-4 dark:border-amber-800">
+      <div v-for="({ conflict, columns }, index) in conflictViews" :key="conflict.id" class="space-y-3 rounded-lg border border-amber-300 p-4 dark:border-amber-800">
         <h2 class="font-semibold">{{ L.conflicts }} #{{ index + 1 }} <span v-if="copiedKey.startsWith(`conflict-${index}-`)" role="status" class="ml-2 rounded bg-teal-600 px-1.5 py-0.5 text-xs font-normal text-white">{{ locale === 'vi' ? 'Đã copy.' : 'Copied.' }}</span></h2>
         <div class="grid gap-3 lg:grid-cols-3">
-          <div>
-            <h3 class="text-sm font-medium">{{ L.base }}</h3>
-            <pre class="diff-line-copyable mt-1 overflow-x-auto rounded-md bg-neutral-100 p-2 font-mono text-sm dark:bg-neutral-900" :title="locale === 'vi' ? 'Click để copy' : 'Click to copy'" @pointerdown="onLinePointerDown" @click="onLineClick($event, `conflict-${index}-base`, conflict.base)">{{ conflict.base || L.emptySide }}</pre>
-          </div>
-          <div>
-            <h3 class="text-sm font-medium">{{ L.ours }}</h3>
-            <pre class="diff-line-copyable mt-1 overflow-x-auto rounded-md bg-teal-50 p-2 font-mono text-sm dark:bg-teal-950" :title="locale === 'vi' ? 'Click để copy' : 'Click to copy'" @pointerdown="onLinePointerDown" @click="onLineClick($event, `conflict-${index}-ours`, conflict.ours)">{{ conflict.ours || L.emptySide }}</pre>
-          </div>
-          <div>
-            <h3 class="text-sm font-medium">{{ L.theirs }}</h3>
-            <pre class="diff-line-copyable mt-1 overflow-x-auto rounded-md bg-sky-50 p-2 font-mono text-sm dark:bg-sky-950" :title="locale === 'vi' ? 'Click để copy' : 'Click to copy'" @pointerdown="onLinePointerDown" @click="onLineClick($event, `conflict-${index}-theirs`, conflict.theirs)">{{ conflict.theirs || L.emptySide }}</pre>
+          <div v-for="column in columns" :key="column.key">
+            <h3 class="text-sm font-medium">{{ column.label }}</h3>
+            <pre
+              class="diff-line-copyable mt-1 overflow-x-auto rounded-md p-1 font-mono text-sm" :class="column.boxClass"
+              :title="locale === 'vi' ? 'Click để copy' : 'Click to copy'"
+              @pointerdown="onLinePointerDown" @click="onLineClick($event, `conflict-${index}-${column.key}`, column.text)"
+            ><template v-if="column.lines.length"><div
+                v-for="(line, lineIndex) in column.lines" :key="lineIndex"
+                class="min-h-[1.25rem] w-max min-w-full rounded-sm px-1 whitespace-pre" :class="conflictLineClass(line.kind)"
+              ><span class="inline-block w-4 select-none" aria-hidden="true">{{ conflictLineSign(line.kind) }}</span><span
+                  v-for="(segment, segmentIndex) in line.segments" :key="segmentIndex"
+                  :class="segment.changed ? (column.key === 'base' || line.kind === 'remove' ? 'diff-seg-changed-remove' : 'diff-seg-changed-add') : ''"
+                >{{ segment.text }}</span></div></template><div v-else class="px-1">{{ L.emptySide }}</div></pre>
           </div>
         </div>
         <div class="flex flex-wrap gap-2" role="radiogroup" :aria-label="`${L.conflicts} #${index + 1}`">

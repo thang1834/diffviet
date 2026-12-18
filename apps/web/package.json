@@ -25,7 +25,7 @@
     "test:crypto": "node --experimental-strip-types --test tests/crypto-share.test.ts",
     "typecheck": "nuxt typecheck",
     "test:phase4": "node --experimental-strip-types --test tests/phase4-utils.test.ts",
-    "test": "node --experimental-strip-types --test tests/crypto-share.test.ts tests/phase4-utils.test.ts tests/phase5-utils.test.ts tests/codemirror-merge.test.ts tests/desktop-utils.test.ts tests/copy-line.test.ts tests/line-numbers.test.ts tests/seo.test.ts",
+    "test": "node --experimental-strip-types --test tests/crypto-share.test.ts tests/phase4-utils.test.ts tests/phase5-utils.test.ts tests/codemirror-merge.test.ts tests/desktop-utils.test.ts tests/copy-line.test.ts tests/line-numbers.test.ts tests/seo.test.ts tests/conflict-highlight.test.ts",
     "test:phase5": "node --experimental-strip-types --test tests/phase5-utils.test.ts",
     "test:desktop": "node --experimental-strip-types --test tests/desktop-utils.test.ts",
     "e2e": "node scripts/e2e-web.mjs"
