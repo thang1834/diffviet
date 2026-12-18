@@ -2,6 +2,7 @@
 const { t, prefix, locale } = useLocale()
 const colorMode = useColorMode()
 const route = useRoute()
+const diffWide = useState<boolean>('diff-wide', () => false)
 // Folder sync is a desktop-app feature: only show its nav link inside Tauri.
 const toolTabs = computed(() => [
   { slug: 'text', label: 'Text', match: ['text', 'code', 'json', 'yaml', 'xml', 'log', 'markdown'] },
@@ -85,7 +86,7 @@ useHead({
           </nav>
         </div>
       </header>
-      <main class="mx-auto max-w-7xl px-4 py-6">
+      <main class="mx-auto px-4 py-6 transition-[max-width]" :class="diffWide ? 'max-w-[110rem]' : 'max-w-7xl'">
         <NuxtPage />
       </main>
       <footer class="border-t border-neutral-200 py-6 text-sm text-neutral-500 dark:border-neutral-800">

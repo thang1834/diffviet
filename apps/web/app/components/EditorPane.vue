@@ -73,12 +73,12 @@ const iconBtnCls = 'rounded-md p-1.5 text-neutral-500 hover:bg-neutral-100 hover
 <template>
   <div>
     <div v-if="!hideHeader" class="mb-2 flex items-center justify-between gap-2">
-      <span class="text-sm font-medium">
+      <span class="min-w-0 truncate text-sm font-medium" :title="sublabel ? `${label} (${sublabel})` : label">
         {{ label }}
         <span v-if="sublabel" class="text-sm font-normal text-neutral-500">({{ sublabel }})</span>
         <span v-if="copiedAll" role="status" class="ml-2 rounded bg-teal-600 px-1.5 py-0.5 text-xs font-normal text-white">{{ vi ? 'Đã copy toàn bộ.' : 'Copied all.' }}</span>
       </span>
-      <span class="flex items-center gap-1">
+      <span class="flex shrink-0 items-center gap-1">
         <button
           type="button" :class="iconBtnCls"
           :title="vi ? 'Phóng to để xem' : 'Expand to view'"

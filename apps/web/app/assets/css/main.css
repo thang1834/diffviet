@@ -32,6 +32,8 @@
   --dv-fold-bg: #1e293b;
 }
 
+.dv-sticky-col { position: sticky; left: 0; z-index: 5; background: #fff; box-shadow: 1px 0 0 rgb(0 0 0 / 0.08); }
+.dark .dv-sticky-col { background: #0a0a0a; box-shadow: 1px 0 0 rgb(255 255 255 / 0.12); }
 .diff-row-add { background: var(--dv-add-bg); color: var(--dv-add-text); font-weight: var(--dv-add-weight, 400); font-style: var(--dv-add-style, normal); text-decoration: var(--dv-add-decoration, none); }
 .diff-row-remove { background: var(--dv-remove-bg); color: var(--dv-remove-text); font-weight: var(--dv-remove-weight, 400); font-style: var(--dv-remove-style, normal); text-decoration: var(--dv-remove-decoration, none); }
 .diff-row-change-left { background: var(--dv-change-left-bg, var(--dv-change-bg)); color: var(--dv-change-left-text, var(--dv-change-text)); font-weight: var(--dv-change-left-weight, 400); font-style: var(--dv-change-left-style, normal); text-decoration: var(--dv-change-left-decoration, none); }

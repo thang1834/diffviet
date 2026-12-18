@@ -59,6 +59,11 @@ const algorithm = ref<DiffAlgorithm>('patience')
 // Multi-version compare (Walter 18/12): config 2-5 versions; each extra
 // version diffs against the original. Content survives config changes.
 const versionCount = ref(2)
+// 4+ versions need room: widen the page container (app.vue) instead of
+// squeezing columns (Walter 18/12).
+const diffWide = useState<boolean>('diff-wide', () => false)
+watchEffect(() => { diffWide.value = versionCount.value >= 4 })
+onBeforeUnmount(() => { diffWide.value = false })
 const extraVersions = reactive([3, 4, 5].map(n => ({ text: '', name: `version-${n}.txt` })))
 const extraResults = ref<(DiffResult | null)[]>([null, null, null])
 const multiPicks = ref<Record<string, number>>({})
@@ -120,8 +125,11 @@ function versionLabel(n: number): string {
   return n === 1 ? t('original') : n === 2 ? t('modified') : t('versionN').replace('{n}', String(n))
 }
 const panesGridCls = computed(() => ({
-  2: 'lg:grid-cols-2', 3: 'lg:grid-cols-3', 4: 'lg:grid-cols-2 xl:grid-cols-4', 5: 'lg:grid-cols-3 xl:grid-cols-5',
-}[versionCount.value] ?? 'lg:grid-cols-2'))
+  2: 'lg:grid-cols-2', 3: 'lg:grid-cols-3',
+}[versionCount.value] ?? 'overflow-x-auto pb-2'))
+const panesGridStyle = computed(() => versionCount.value >= 4
+  ? { gridTemplateColumns: `repeat(${versionCount.value}, minmax(21.25rem, 1fr))` }
+  : undefined)
 
 // Per-row merge choices keyed by row index; a hunk button simply sets
 // every changed row in that hunk, so block and line merge stay in sync.
@@ -1123,7 +1131,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
       </div>
     </Teleport>
 
-    <div class="grid gap-4" :class="panesGridCls">
+    <div class="grid gap-4" :class="panesGridCls" :style="panesGridStyle">
       <div
         v-for="side in (['left', 'right'] as const)" :key="side"
         class="rounded-lg border-2 p-3"
@@ -1131,7 +1139,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
         @dragover.prevent="dragSide = side" @dragleave="dragSide = null" @drop="onDrop($event, side)"
       >
         <div class="mb-2 flex items-center justify-between gap-2">
-          <label :for="`dv-${side}`" class="font-medium">
+          <label :for="`dv-${side}`" class="min-w-0 truncate font-medium" :title="displayFileName(side === 'left' ? leftName : rightName)">
             {{ side === 'left' ? t('original') : t('modified') }}
             <span v-if="displayFileName(side === 'left' ? leftName : rightName)" class="text-sm font-normal text-neutral-500">({{ displayFileName(side === 'left' ? leftName : rightName) }})</span>
           </label>
@@ -1296,7 +1304,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
             <div v-if="viewMode === 'side'" class="grid grid-cols-[2.75rem_minmax(0,1fr)_2.75rem_minmax(0,1fr)]">
               <span class="select-none px-1 text-right text-neutral-500">{{ rowSign(item.row, 'left') }} {{ item.row.leftLine ?? '' }}</span>
               <span
-                class="relative px-2" :class="[item.row.type === 'remove' ? 'diff-row-remove' : item.row.type === 'change' ? 'diff-row-change-left' : item.row.leftText === null ? 'diff-row-empty' : '', item.row.leftText !== null ? 'diff-line-copyable' : '', item.row.type !== 'equal' ? 'pr-9' : '', copiedKey === `${item.index}-left` ? 'diff-line-copied' : '', wrapLines ? 'whitespace-pre-wrap break-all' : 'whitespace-pre']"
+                class="relative px-2" :class="[item.row.type === 'remove' ? 'diff-row-remove' : item.row.type === 'change' ? 'diff-row-change-left' : item.row.leftText === null ? 'diff-row-empty' : '', item.row.leftText !== null ? 'diff-line-copyable' : '', item.row.type !== 'equal' ? 'pr-9' : '', copiedKey === `${item.index}-left` ? 'diff-line-copied' : '', wrapLines ? 'whitespace-pre-wrap [overflow-wrap:break-word]' : 'whitespace-pre']"
                 :title="item.row.leftText !== null ? t('copyLineTitle') : undefined"
                 @pointerdown="onLinePointerDown" @click="onLineClick($event, item.index, 'left', item.row.leftText)"
               ><template v-for="(segment, si) in item.row.leftSegments" :key="si"><span v-if="segment.changed" class="diff-seg-changed-remove">{{ segment.text }}</span><template v-else><span v-for="(token, ti) in highlightLine(segment.text, effectiveLanguage)" :key="ti" :class="`tok-${token.kind}`">{{ token.text }}</span></template></template><span v-if="item.row.leftText === null" class="select-none font-sans text-xs italic">{{ t('noLineInOriginal') }}</span><span v-if="copiedKey === `${item.index}-left`" class="ml-2 rounded bg-teal-600 px-1 font-sans text-[11px] text-white">{{ t('copiedLine') }}</span><button
@@ -1308,7 +1316,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
                 ><svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M10.8284 12.0007L15.7782 16.9504L14.364 18.3646L8 12.0007L14.364 5.63672L15.7782 7.05093L10.8284 12.0007Z"/></svg></button></span>
               <span class="select-none px-1 text-right text-neutral-500">{{ rowSign(item.row, 'right') }} {{ item.row.rightLine ?? '' }}</span>
               <span
-                class="relative px-2" :class="[item.row.type === 'add' ? 'diff-row-add' : item.row.type === 'change' ? 'diff-row-change-right' : item.row.rightText === null ? 'diff-row-empty' : '', item.row.rightText !== null ? 'diff-line-copyable' : '', item.row.type !== 'equal' ? 'pl-9' : '', copiedKey === `${item.index}-right` ? 'diff-line-copied' : '', wrapLines ? 'whitespace-pre-wrap break-all' : 'whitespace-pre']"
+                class="relative px-2" :class="[item.row.type === 'add' ? 'diff-row-add' : item.row.type === 'change' ? 'diff-row-change-right' : item.row.rightText === null ? 'diff-row-empty' : '', item.row.rightText !== null ? 'diff-line-copyable' : '', item.row.type !== 'equal' ? 'pl-9' : '', copiedKey === `${item.index}-right` ? 'diff-line-copied' : '', wrapLines ? 'whitespace-pre-wrap [overflow-wrap:break-word]' : 'whitespace-pre']"
                 :title="item.row.rightText !== null ? t('copyLineTitle') : undefined"
                 @pointerdown="onLinePointerDown" @click="onLineClick($event, item.index, 'right', item.row.rightText)"
               ><template v-for="(segment, si) in item.row.rightSegments" :key="si"><span v-if="segment.changed" class="diff-seg-changed-add">{{ segment.text }}</span><template v-else><span v-for="(token, ti) in highlightLine(segment.text, effectiveLanguage)" :key="ti" :class="`tok-${token.kind}`">{{ token.text }}</span></template></template><span v-if="item.row.rightText === null" class="select-none font-sans text-xs italic">{{ t('noLineInModified') }}</span><span v-if="copiedKey === `${item.index}-right`" class="ml-2 rounded bg-teal-600 px-1 font-sans text-[11px] text-white">{{ t('copiedLine') }}</span><button
@@ -1323,7 +1331,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
               <div v-if="item.row.type === 'equal'" class="grid grid-cols-[2.75rem_minmax(0,1fr)]">
                 <span class="select-none px-1 text-right text-neutral-500">{{ item.row.leftLine }}</span>
                 <span
-                  class="diff-line-copyable px-2" :class="[copiedKey === `${item.index}-left` ? 'diff-line-copied' : '', wrapLines ? 'whitespace-pre-wrap break-all' : 'whitespace-pre']"
+                  class="diff-line-copyable px-2" :class="[copiedKey === `${item.index}-left` ? 'diff-line-copied' : '', wrapLines ? 'whitespace-pre-wrap [overflow-wrap:break-word]' : 'whitespace-pre']"
                   :title="t('copyLineTitle')"
                   @pointerdown="onLinePointerDown" @click="onLineClick($event, item.index, 'left', item.row.leftText)"
                 > {{ item.row.leftText }}<span v-if="copiedKey === `${item.index}-left`" class="ml-2 rounded bg-teal-600 px-1 font-sans text-[11px] text-white">{{ t('copiedLine') }}</span></span>
@@ -1332,7 +1340,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
                 <div v-if="item.row.leftText !== null" class="grid grid-cols-[2.75rem_minmax(0,1fr)]" :class="item.row.type === 'change' ? 'diff-row-change-left' : 'diff-row-remove'">
                   <span class="select-none px-1 text-right">{{ item.row.type === 'change' ? '~' : '−' }} {{ item.row.leftLine }}</span>
                   <span
-                    class="diff-line-copyable relative px-2 pr-16" :class="[copiedKey === `${item.index}-left` ? 'diff-line-copied' : '', wrapLines ? 'whitespace-pre-wrap break-all' : 'whitespace-pre']"
+                    class="diff-line-copyable relative px-2 pr-16" :class="[copiedKey === `${item.index}-left` ? 'diff-line-copied' : '', wrapLines ? 'whitespace-pre-wrap [overflow-wrap:break-word]' : 'whitespace-pre']"
                     :title="t('copyLineTitle')"
                     @pointerdown="onLinePointerDown" @click="onLineClick($event, item.index, 'left', item.row.leftText)"
                   ><template v-for="(segment, si) in item.row.leftSegments" :key="si"><span :class="segment.changed ? 'diff-seg-changed-remove' : ''">{{ segment.text }}</span></template><span v-if="copiedKey === `${item.index}-left`" class="ml-2 rounded bg-teal-600 px-1 font-sans text-[11px] text-white">{{ t('copiedLine') }}</span><button
@@ -1352,7 +1360,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
                 <div v-if="item.row.rightText !== null" class="grid grid-cols-[2.75rem_minmax(0,1fr)]" :class="item.row.type === 'change' ? 'diff-row-change-right' : 'diff-row-add'">
                   <span class="select-none px-1 text-right">{{ item.row.type === 'change' ? '~' : '+' }} {{ item.row.rightLine }}</span>
                   <span
-                    class="diff-line-copyable relative px-2 pr-16" :class="[copiedKey === `${item.index}-right` ? 'diff-line-copied' : '', wrapLines ? 'whitespace-pre-wrap break-all' : 'whitespace-pre']"
+                    class="diff-line-copyable relative px-2 pr-16" :class="[copiedKey === `${item.index}-right` ? 'diff-line-copied' : '', wrapLines ? 'whitespace-pre-wrap [overflow-wrap:break-word]' : 'whitespace-pre']"
                     :title="t('copyLineTitle')"
                     @pointerdown="onLinePointerDown" @click="onLineClick($event, item.index, 'right', item.row.rightText)"
                   ><template v-for="(segment, si) in item.row.rightSegments" :key="si"><span :class="segment.changed ? 'diff-seg-changed-add' : ''">{{ segment.text }}</span></template><span v-if="copiedKey === `${item.index}-right`" class="ml-2 rounded bg-teal-600 px-1 font-sans text-[11px] text-white">{{ t('copiedLine') }}</span><button
@@ -1387,16 +1395,16 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
           <IconBtn icon="chevron-down" :disabled="!multiGroups.length" :label="t('nextChange')" @click="goToMultiGroup(1)" />
           <span v-if="copiedKey" role="status" class="rounded bg-teal-600 px-1.5 py-0.5 text-xs text-white">{{ t('copiedLine') }}</span>
         </div>
-        <div class="overflow-auto rounded-lg border border-neutral-200 font-mono text-[13px] leading-6 dark:border-neutral-800" style="max-height: 70vh">
-          <table class="w-full border-collapse" :style="{ minWidth: `${versionCount * 16}rem` }">
+        <div class="overflow-x-scroll overflow-y-auto rounded-lg border border-neutral-200 font-mono text-[13px] leading-6 dark:border-neutral-800" style="max-height: 70vh">
+          <table class="w-full border-collapse" :style="{ minWidth: `${versionCount * 22}rem` }">
             <thead class="sticky top-0 z-10 bg-neutral-50 font-sans dark:bg-neutral-900">
               <tr>
-                <th v-for="v in versionCount" :key="v" class="border-b border-r border-neutral-200 px-3 py-2 text-left align-top last:border-r-0 dark:border-neutral-800">
+                <th v-for="v in versionCount" :key="v" class="border-b border-r border-neutral-200 bg-neutral-50 px-3 py-2 text-left align-top last:border-r-0 dark:border-neutral-800 dark:bg-neutral-900" :class="v === 1 ? 'dv-sticky-col z-20' : ''">
                   <span class="font-semibold">{{ v === 1 ? t('original') : v === 2 ? t('modified') : versionLabel(v) }}</span>
                   <span v-if="v > 1 && multiStats[v - 2]" class="mt-1 flex flex-wrap gap-1 text-xs font-normal">
-                    <span v-if="multiStats[v - 2]!.changed" class="rounded-full bg-amber-100 px-2 py-0.5 text-amber-800 dark:bg-amber-950 dark:text-amber-200">~ {{ multiStats[v - 2]!.changed }} {{ t('changed') }}</span>
-                    <span v-if="multiStats[v - 2]!.removed" class="rounded-full bg-red-100 px-2 py-0.5 text-red-800 dark:bg-red-950 dark:text-red-200">− {{ multiStats[v - 2]!.removed }} {{ locale === 'vi' ? 'dòng xoá' : 'removed' }}</span>
-                    <span v-if="multiStats[v - 2]!.added" class="rounded-full bg-green-100 px-2 py-0.5 text-green-800 dark:bg-green-950 dark:text-green-200">+ {{ multiStats[v - 2]!.added }} {{ locale === 'vi' ? 'dòng thêm' : 'added' }}</span>
+                    <span v-if="multiStats[v - 2]!.changed" class="whitespace-nowrap rounded-full bg-amber-100 px-1.5 py-0.5 text-[11px] text-amber-800 dark:bg-amber-950 dark:text-amber-200">~ {{ multiStats[v - 2]!.changed }} {{ t('changed') }}</span>
+                    <span v-if="multiStats[v - 2]!.removed" class="whitespace-nowrap rounded-full bg-red-100 px-1.5 py-0.5 text-[11px] text-red-800 dark:bg-red-950 dark:text-red-200">− {{ multiStats[v - 2]!.removed }} {{ locale === 'vi' ? 'dòng xoá' : 'removed' }}</span>
+                    <span v-if="multiStats[v - 2]!.added" class="whitespace-nowrap rounded-full bg-green-100 px-1.5 py-0.5 text-[11px] text-green-800 dark:bg-green-950 dark:text-green-200">+ {{ multiStats[v - 2]!.added }} {{ locale === 'vi' ? 'dòng thêm' : 'added' }}</span>
                     <span v-if="!multiStats[v - 2]!.changed && !multiStats[v - 2]!.removed && !multiStats[v - 2]!.added" class="text-neutral-500">{{ t('noDiff') }}</span>
                   </span>
                 </th>
@@ -1423,9 +1431,10 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
                     :class="[
                       cell.state === 'change' && v === 0 ? 'diff-row-change-left' : cell.state === 'change' ? 'diff-row-change-right' : cell.state === 'add' ? 'diff-row-add' : cell.state === 'remove' || cell.state === 'empty' ? 'diff-row-empty' : '',
                       cell.text !== null ? 'diff-line-copyable' : '',
-                      row.changed ? 'pr-9' : '',
+                      row.changed ? 'pr-7' : '',
+                      v === 0 ? 'dv-sticky-col' : '',
                       copiedKey === `${rowIndex}-${v}` ? 'diff-line-copied' : '',
-                      wrapLines ? 'whitespace-pre-wrap break-all' : 'whitespace-pre',
+                      wrapLines ? 'whitespace-pre-wrap [overflow-wrap:break-word]' : 'whitespace-pre',
                     ]"
                     :title="cell.text !== null ? t('copyLineTitle') : undefined"
                     @pointerdown="onLinePointerDown" @click="onLineClick($event, rowIndex, v === 0 ? 'left' : 'right', cell.text)"
@@ -1433,7 +1442,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
                     <span class="mr-2 select-none text-neutral-400">{{ cell.line ?? '' }}</span><template v-for="(segment, si) in cell.segments" :key="si"><span v-if="segment.changed" :class="v === 0 ? 'diff-seg-changed-remove' : 'diff-seg-changed-add'">{{ segment.text }}</span><template v-else>{{ segment.text }}</template></template><span v-if="cell.state === 'remove'" class="select-none font-sans text-xs italic text-neutral-500">{{ locale === 'vi' ? '∅ đã xoá dòng này' : '∅ line removed' }}</span><span v-else-if="cell.text === null" class="select-none font-sans text-xs italic text-neutral-500">∅</span>
                     <button
                       v-if="row.changed" type="button"
-                      class="absolute right-1 top-0.5 flex h-5 w-6 items-center justify-center rounded border font-sans text-xs leading-none"
+                      class="absolute right-0.5 top-0.5 flex h-5 w-5 items-center justify-center rounded border font-sans text-[11px] leading-none"
                       :class="(multiPicks[row.key] ?? 1) === v ? 'border-teal-600 bg-teal-600 font-medium text-white' : 'border-neutral-300 bg-white/70 text-neutral-600 hover:border-teal-500 dark:border-neutral-700 dark:bg-neutral-900/70 dark:text-neutral-300'"
                       :title="locale === 'vi' ? 'Lấy dòng này vào kết quả merge' : 'Take this line into the merged result'"
                       :aria-pressed="(multiPicks[row.key] ?? 1) === v"
