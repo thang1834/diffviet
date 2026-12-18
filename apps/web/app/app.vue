@@ -45,7 +45,6 @@ useHead({
             <NuxtLink :to="`${prefix}/tools/github-diff`" class="hover:underline">{{ t('githubDiff') }}</NuxtLink>
             <NuxtLink :to="`${prefix}/team`" class="hover:underline">{{ t('team') }}</NuxtLink>
             <NuxtLink :to="`${prefix}/account`" class="hover:underline">{{ t('account') }}</NuxtLink>
-            <NuxtLink :to="`${prefix}/privacy`" class="hover:underline">{{ t('privacy') }}</NuxtLink>
             <span class="flex items-center gap-2" aria-label="Language">
               <NuxtLink
                 v-for="link in localeLinks" :key="link.code" :to="link.to"
@@ -72,7 +71,6 @@ useHead({
         <div class="mx-auto flex max-w-7xl flex-wrap gap-4 px-4">
           <span>DiffViet 1.0.0 — {{ t('privacyLine') }}</span>
           <NuxtLink :to="`${prefix}/terms`" class="hover:underline">{{ t('terms') }}</NuxtLink>
-          <NuxtLink :to="`${prefix}/privacy`" class="hover:underline">{{ t('privacy') }}</NuxtLink>
         </div>
       </footer>
     </div>

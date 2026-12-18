@@ -102,19 +102,19 @@ export default defineNuxtConfig({
       routes: [
         '/', '/tools/text', '/tools/code', '/tools/json', '/tools/csv', '/tools/log', '/tools/markdown',
         '/tools/yaml', '/tools/xml', '/tools/excel', '/tools/pdf', '/tools/word', '/tools/powerpoint', '/tools/image', '/tools/folder',
-        '/privacy', '/terms', '/account', '/share/new', '/team', '/admin', '/merge', '/tools/github-diff',
+        '/terms', '/account', '/share/new', '/team', '/admin', '/merge', '/tools/github-diff',
         // Desktop-only pages (#66/#67): prerendered so the Tauri shell
         // can load them offline; on plain web they explain the app is needed.
         '/desktop/sync', '/desktop/large',
         '/en', '/en/tools/text', '/en/tools/code', '/en/tools/json', '/en/tools/csv', '/en/tools/log', '/en/tools/markdown',
         '/en/tools/yaml', '/en/tools/xml', '/en/tools/excel', '/en/tools/pdf', '/en/tools/word', '/en/tools/powerpoint', '/en/tools/image', '/en/tools/folder',
-        '/en/privacy', '/en/terms', '/en/account', '/en/share/new', '/en/team', '/en/admin', '/en/merge', '/en/tools/github-diff', '/en/desktop/sync', '/en/desktop/large',
+        '/en/terms', '/en/account', '/en/share/new', '/en/team', '/en/admin', '/en/merge', '/en/tools/github-diff', '/en/desktop/sync', '/en/desktop/large',
         // Third locale zh (#73): home + tool pages prerendered; panels on
         // account/team/admin zh routes fall back to English strings.
         '/zh',
         '/zh/tools/text', '/zh/tools/code', '/zh/tools/json', '/zh/tools/csv', '/zh/tools/log', '/zh/tools/markdown',
         '/zh/tools/yaml', '/zh/tools/xml', '/zh/tools/excel', '/zh/tools/pdf', '/zh/tools/word', '/zh/tools/powerpoint', '/zh/tools/image', '/zh/tools/folder',
-        '/zh/privacy', '/zh/terms', '/zh/merge', '/zh/tools/github-diff', '/zh/desktop/sync', '/zh/desktop/large',
+        '/zh/terms', '/zh/merge', '/zh/tools/github-diff', '/zh/desktop/sync', '/zh/desktop/large',
         // PWA share target landing (#74): the service worker intercepts the
         // POST and redirects here; the page itself is static.
         '/share-target',
