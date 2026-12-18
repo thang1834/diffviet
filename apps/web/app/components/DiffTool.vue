@@ -226,16 +226,6 @@ function decide(hunkId: number, side: MergeSide) {
   rowDecisions.value = next
 }
 
-function decideAll(side: MergeSide) {
-  if (!result.value) return
-  pushUndo()
-  const next: Record<number, MergeSide> = {}
-  result.value.rows.forEach((row, index) => {
-    if (row.type !== 'equal') next[index] = side
-  })
-  rowDecisions.value = next
-}
-
 function undoMerge() {
   const previous = undoStack.value.pop()
   if (previous) rowDecisions.value = previous
@@ -857,8 +847,6 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
       </UButton>
 
       <div class="flex flex-wrap gap-2">
-        <IconBtn icon="chevron-right" :label="t('acceptAll')" @click="decideAll('right')" />
-        <IconBtn icon="chevron-left" danger :label="t('rejectAll')" @click="decideAll('left')" />
         <IconBtn icon="undo" :disabled="!undoStack.length" :label="t('undo')" @click="undoMerge" />
         <IconBtn icon="copy" :label="t('copyPatch')" @click="exportPatch(false)" />
         <DownloadMenu :label="t('download')" :options="downloadOptions" @select="onDownloadSelect" />
