@@ -12,6 +12,12 @@ export interface DiffOptions {
   ignoreVietnameseDiacritics?: boolean
   normalizeUnicode?: boolean
   customIgnorePatterns?: string[]
+  /** Treat all quotation-mark styles (' " “ ” ‘ ’ « ») as the same. */
+  ignoreQuoteStyles?: boolean
+  /** Treat all dash styles (- – — ― −) as the same. */
+  ignoreDashStyles?: boolean
+  /** Literal words/phrases/characters removed before comparing. */
+  ignorePhrases?: string[]
   granularity?: Granularity
   contextLines?: number
 }
@@ -107,6 +113,11 @@ export function normalizeForCompare(line: string, options: DiffOptions = {}): st
       // engine ignores them rather than failing the whole diff.
     }
   }
+  for (const phrase of options.ignorePhrases ?? []) {
+    if (phrase) value = value.split(phrase).join('')
+  }
+  if (options.ignoreQuoteStyles) value = value.replace(/['"\u2018\u2019\u201a\u201c\u201d\u201e\u00ab\u00bb\u2039\u203a`\u00b4]/g, '"')
+  if (options.ignoreDashStyles) value = value.replace(/[-\u2010\u2011\u2012\u2013\u2014\u2015\u2212]/g, '-')
   if (options.ignoreVietnameseDiacritics) value = stripVietnameseDiacritics(value)
   if (options.ignoreCase) value = value.toLowerCase()
   if (options.ignoreWhitespace === 'all') value = value.replace(/\s+/g, '')

@@ -11,6 +11,8 @@ import type { DiffAlgorithm, EngineChoice } from '../utils/wasm-diff'
 import type { DiffDefaults } from '../composables/useAccount'
 import { clampVersionCount, extraVersionIndexes } from '../utils/multi-compare'
 import { detectStructuredKind } from '../utils/structured-compare'
+import { APPEARANCE_DEFAULTS, UndoHistory, appearanceCssVars, transformText } from '../utils/text-tools'
+import type { DiffAppearance, DiffStyleTarget, TextTransform } from '../utils/text-tools'
 
 const props = withDefaults(defineProps<{
   presetLanguage?: Language
@@ -64,6 +66,47 @@ const visibleExtras = computed(() => extraVersionIndexes(versionCount.value))
 // for the json/yaml/xml tool pages (preset language), off elsewhere.
 const structuralCompare = ref(['json', 'yaml', 'xml'].includes(props.presetLanguage))
 const structuralError = ref('')
+// Display/process options (Walter 18/12, Diffchecker-inspired features,
+// own Vietnamese UI): real-time toggle, quote/dash/phrase ignore rules,
+// custom appearance. Defaults keep the previous behaviour.
+const realTimeCompare = ref(true)
+const ignoreQuoteStyles = ref(false)
+const ignoreDashStyles = ref(false)
+const ignorePhrasesText = ref('')
+const appearance = ref<DiffAppearance | null>(null)
+const showAppearance = ref(false)
+const appearanceDraft = reactive<Record<DiffStyleTarget, { color: string, background: string, bold: boolean, italic: boolean, underline: boolean, strikethrough: boolean }>>(
+  Object.fromEntries((Object.keys(APPEARANCE_DEFAULTS) as DiffStyleTarget[]).map(target => [target, {
+    ...APPEARANCE_DEFAULTS[target], bold: false, italic: false, underline: false, strikethrough: false,
+  }])) as never,
+)
+const appearanceTargets: { id: DiffStyleTarget, vi: string, en: string }[] = [
+  { id: 'removeLine', vi: 'Dòng xoá', en: 'Deleted line' },
+  { id: 'addLine', vi: 'Dòng thêm', en: 'Inserted line' },
+  { id: 'changeLeft', vi: 'Dòng sửa — phía gốc', en: 'Changed line — original side' },
+  { id: 'changeRight', vi: 'Dòng sửa — phía mới', en: 'Changed line — modified side' },
+  { id: 'segRemove', vi: 'Đoạn text xoá', en: 'Deleted text' },
+  { id: 'segAdd', vi: 'Đoạn text thêm', en: 'Inserted text' },
+]
+function openAppearance() {
+  for (const target of Object.keys(APPEARANCE_DEFAULTS) as DiffStyleTarget[]) {
+    const rule = appearance.value?.[target]
+    Object.assign(appearanceDraft[target], {
+      ...APPEARANCE_DEFAULTS[target],
+      bold: false, italic: false, underline: false, strikethrough: false,
+      ...(rule ?? {}),
+    })
+  }
+  showAppearance.value = true
+}
+function saveAppearance() {
+  appearance.value = JSON.parse(JSON.stringify(appearanceDraft)) as DiffAppearance
+  showAppearance.value = false
+}
+function resetAppearance() {
+  appearance.value = null
+  showAppearance.value = false
+}
 const canonicalPair = ref<{ left: string, right: string } | null>(null)
 const structuredKind = computed(() => detectStructuredKind({
   language: effectiveLanguage.value,
@@ -80,7 +123,60 @@ const panesGridCls = computed(() => ({
 // Per-row merge choices keyed by row index; a hunk button simply sets
 // every changed row in that hunk, so block and line merge stay in sync.
 const rowDecisions = ref<Record<number, MergeSide>>({})
-const undoStack = ref<Record<number, MergeSide>[]>([])
+// Unified undo/redo (Walter 18/12): snapshots cover pane contents/names
+// and merge decisions. Typing is captured in debounced chunks; the
+// Ctrl+Z shortcut only intercepts outside text boxes so the browser's
+// own typing undo inside a textarea is never broken.
+interface PaneSnapshot {
+  left: string, right: string, leftName: string, rightName: string
+  extras: { text: string, name: string }[]
+  decisions: Record<number, MergeSide>
+}
+const paneHistory = new UndoHistory<PaneSnapshot>(100)
+const historyVersion = ref(0)
+const canUndo = computed(() => { void historyVersion.value; return paneHistory.canUndo })
+const canRedo = computed(() => { void historyVersion.value; return paneHistory.canRedo })
+let applyingHistory = false
+let preTypingSnapshot: PaneSnapshot | null = null
+let typingTimer: ReturnType<typeof setTimeout> | null = null
+function snapshotPanes(): PaneSnapshot {
+  return {
+    left: left.value, right: right.value, leftName: leftName.value, rightName: rightName.value,
+    extras: extraVersions.map(v => ({ ...v })),
+    decisions: { ...rowDecisions.value },
+  }
+}
+function pushHistory() {
+  if (applyingHistory) return
+  if (preTypingSnapshot) {
+    paneHistory.push(preTypingSnapshot)
+    preTypingSnapshot = null
+    if (typingTimer) clearTimeout(typingTimer)
+  }
+  paneHistory.push(snapshotPanes())
+  historyVersion.value++
+}
+function applySnapshot(snap: PaneSnapshot) {
+  applyingHistory = true
+  left.value = snap.left
+  right.value = snap.right
+  leftName.value = snap.leftName
+  rightName.value = snap.rightName
+  snap.extras.forEach((extra, i) => { extraVersions[i]!.text = extra.text; extraVersions[i]!.name = extra.name })
+  rowDecisions.value = { ...snap.decisions }
+  nextTick(() => { applyingHistory = false })
+  if (realTimeCompare.value) scheduleDiff()
+}
+function undoAction() {
+  const previous = paneHistory.undo(snapshotPanes())
+  historyVersion.value++
+  if (previous) applySnapshot(previous)
+}
+function redoAction() {
+  const next = paneHistory.redo(snapshotPanes())
+  historyVersion.value++
+  if (next) applySnapshot(next)
+}
 const copiedKey = ref('')
 let copiedTimer: ReturnType<typeof setTimeout> | null = null
 let pointerDown: { x: number, y: number } | null = null
@@ -103,6 +199,7 @@ function linkImportLabel(): string {
   return versionLabel((linkImportSide.value ?? 0) + 1)
 }
 function onLinkLoaded(payload: { text: string, name: string }) {
+  pushHistory()
   const side = linkImportSide.value
   if (side === 'left') { left.value = payload.text; leftName.value = payload.name }
   else if (side === 'right') { right.value = payload.text; rightName.value = payload.name }
@@ -134,6 +231,9 @@ const options = computed<DiffOptions>(() => ({
   ignoreVietnameseDiacritics: ignoreDiacritics.value,
   normalizeUnicode: true,
   customIgnorePatterns: customPatternsText.value.split('\n').map(s => s.trim()).filter(Boolean),
+  ignoreQuoteStyles: ignoreQuoteStyles.value,
+  ignoreDashStyles: ignoreDashStyles.value,
+  ignorePhrases: ignorePhrasesText.value.split('\n').map(s => s.trim()).filter(Boolean),
   granularity: granularity.value,
   contextLines: contextLines.value,
 }))
@@ -188,7 +288,6 @@ async function runDiff() {
     const outcome = await compute(diffLeft, diffRight, options.value, engine.value, algorithm.value)
     result.value = outcome.result
     rowDecisions.value = {}
-    undoStack.value = []
     if (outcome.fallbackReason && engine.value !== 'jsdiff') {
       notice.value = locale.value === 'vi'
         ? 'Không tải được bộ máy tăng tốc, đã so sánh bằng bộ máy dự phòng.'
@@ -218,7 +317,32 @@ function scheduleDiff() {
   debounceTimer = setTimeout(runDiff, 350)
 }
 
-watch([left, right, () => extraVersions.map(v => v.text), versionCount, options, engine, algorithm, structuralCompare], scheduleDiff, { deep: true })
+watch([left, right, () => extraVersions.map(v => v.text), versionCount, options, engine, algorithm, structuralCompare], () => {
+  if (realTimeCompare.value) scheduleDiff()
+}, { deep: true })
+watch(realTimeCompare, (on) => { if (on) scheduleDiff() })
+
+// Capture typing in chunks: the state before a typing burst is pushed
+// once typing pauses, so the undo button steps back over the burst.
+watch([left, right, () => extraVersions.map(v => v.text)], (_new, oldValues) => {
+  if (applyingHistory) return
+  if (!preTypingSnapshot && oldValues) {
+    const [oldLeft, oldRight, oldExtras] = oldValues as [string, string, string[]]
+    preTypingSnapshot = {
+      left: oldLeft, right: oldRight, leftName: leftName.value, rightName: rightName.value,
+      extras: extraVersions.map((v, i) => ({ text: oldExtras[i] ?? v.text, name: v.name })),
+      decisions: { ...rowDecisions.value },
+    }
+  }
+  if (typingTimer) clearTimeout(typingTimer)
+  typingTimer = setTimeout(() => {
+    if (preTypingSnapshot) {
+      paneHistory.push(preTypingSnapshot)
+      historyVersion.value++
+      preTypingSnapshot = null
+    }
+  }, 1500)
+}, { deep: true })
 
 function scheduleHistorySave() {
   if (!left.value || !right.value) return
@@ -285,7 +409,7 @@ async function copyMerged() {
 }
 
 function pushUndo() {
-  undoStack.value.push({ ...rowDecisions.value })
+  pushHistory()
 }
 
 /** Merge one line: keep the original ('left') or take the modified ('right'). */
@@ -305,8 +429,15 @@ function decide(hunkId: number, side: MergeSide) {
 }
 
 function undoMerge() {
-  const previous = undoStack.value.pop()
-  if (previous) rowDecisions.value = previous
+  undoAction()
+}
+
+function applyTransform(kind: TextTransform) {
+  pushHistory()
+  left.value = transformText(left.value, kind)
+  right.value = transformText(right.value, kind)
+  extraVersions.forEach(v => { v.text = transformText(v.text, kind) })
+  if (realTimeCompare.value) scheduleDiff()
 }
 
 function effectiveRowSide(rowIndex: number): MergeSide {
@@ -334,6 +465,38 @@ function hunkSummary(hunkId: number): string {
   return parts.join(' · ')
 }
 
+// Change statistics for the two-sided badges (Walter 18/12): lines and
+// characters removed/added, changed pairs counted on both sides.
+function diffStatsDetail(res: DiffResult, leftText: string, rightText: string) {
+  const countLines = (text: string) => text === '' ? 0 : text.replace(/\r\n/g, '\n').replace(/\n$/, '').split('\n').length
+  let removedChars = 0
+  let addedChars = 0
+  for (const row of res.rows) {
+    if ((row.type === 'remove' || row.type === 'change') && row.leftText !== null) removedChars += row.leftText.length
+    if ((row.type === 'add' || row.type === 'change') && row.rightText !== null) addedChars += row.rightText.length
+  }
+  const leftLines = countLines(leftText)
+  const rightLines = countLines(rightText)
+  const pct = (part: number, total: number) => total ? Math.round((part / total) * 1000) / 10 : 0
+  return {
+    leftLines, rightLines,
+    removedLines: res.stats.removed + res.stats.changed,
+    addedLines: res.stats.added + res.stats.changed,
+    changed: res.stats.changed,
+    leftChars: leftText.length, rightChars: rightText.length,
+    removedChars, addedChars,
+    removedLinesPct: pct(res.stats.removed + res.stats.changed, leftLines),
+    addedLinesPct: pct(res.stats.added + res.stats.changed, rightLines),
+    removedCharsPct: pct(removedChars, leftText.length),
+    addedCharsPct: pct(addedChars, rightText.length),
+  }
+}
+const mainStats = computed(() => result.value ? diffStatsDetail(result.value, left.value, right.value) : null)
+async function copySide(side: 'left' | 'right') {
+  await copyText(side === 'left' ? left.value : right.value,
+    locale.value === 'vi' ? 'Đã copy toàn bộ bản này.' : 'Copied this whole version.')
+}
+
 function onLinePointerDown(event: PointerEvent) {
   pointerDown = { x: event.clientX, y: event.clientY }
 }
@@ -358,6 +521,13 @@ async function onLineClick(event: MouseEvent, rowIndex: number, side: 'left' | '
   notice.value = t('copiedLine')
   if (copiedTimer) clearTimeout(copiedTimer)
   copiedTimer = setTimeout(() => { copiedKey.value = '' }, 1200)
+}
+
+function goToFirstHunk() {
+  if (!result.value?.hunks.length) return
+  currentHunk.value = 0
+  const hunk = result.value.hunks[0]
+  if (hunk) document.getElementById(`dv-hunk-${hunk.id}`)?.scrollIntoView({ block: 'center', behavior: 'smooth' })
 }
 
 function goToHunk(delta: number) {
@@ -395,6 +565,7 @@ async function readFile(file: File, side: 'left' | 'right' | number) {
   if (assessment.tier === 'line-only') granularity.value = 'line'
   else if (assessment.tier === 'reduced' && granularity.value === 'char') granularity.value = 'word'
   if (assessment.messageVi) notice.value = locale.value === 'vi' ? assessment.messageVi : assessment.messageEn
+  pushHistory()
   const label = `${file.name} (${decoded.encoding}${decoded.bom ? ' BOM' : ''} · ${decoded.lineEndings.dominant})`
   if (side === 'left') {
     left.value = decoded.text
@@ -423,6 +594,7 @@ function onPick(event: Event, side: 'left' | 'right' | number) {
 }
 
 function loadSample() {
+  pushHistory()
   left.value = props.sampleLeft || SAMPLE_LEFT
   right.value = props.sampleRight || SAMPLE_RIGHT
   extraVersions[0]!.text = SAMPLE_LEFT.replace('12 tháng', '18 tháng').replace('10.000.000', '11.000.000')
@@ -431,6 +603,7 @@ function loadSample() {
 }
 
 function swap() {
+  pushHistory()
   ;[left.value, right.value] = [right.value, left.value]
   ;[leftName.value, rightName.value] = [rightName.value, leftName.value]
   nextTick(() => { syncGutter('left'); syncGutter('right') })
@@ -518,6 +691,11 @@ function currentDefaults(): DiffDefaults {
     algorithm: algorithm.value,
     versionCount: versionCount.value,
     structuralCompare: structuralCompare.value,
+    realTimeCompare: realTimeCompare.value,
+    ignoreQuoteStyles: ignoreQuoteStyles.value,
+    ignoreDashStyles: ignoreDashStyles.value,
+    ignorePhrasesText: ignorePhrasesText.value,
+    appearance: appearance.value,
   }
 }
 
@@ -539,6 +717,11 @@ function applyDefaults(defaults: DiffDefaults) {
   if (defaults.algorithm) algorithm.value = defaults.algorithm
   versionCount.value = clampVersionCount(defaults.versionCount, 2, 5)
   if (typeof defaults.structuralCompare === 'boolean') structuralCompare.value = defaults.structuralCompare
+  if (typeof defaults.realTimeCompare === 'boolean') realTimeCompare.value = defaults.realTimeCompare
+  ignoreQuoteStyles.value = !!defaults.ignoreQuoteStyles
+  ignoreDashStyles.value = !!defaults.ignoreDashStyles
+  ignorePhrasesText.value = defaults.ignorePhrasesText ?? ''
+  appearance.value = defaults.appearance ?? null
 }
 
 async function saveDefaults() {
@@ -567,7 +750,8 @@ async function saveDefaults() {
 
 watch(
   [viewMode, granularity, ignoreWhitespace, ignoreCase, ignoreBlank, ignoreDiacritics,
-    customPatternsText, foldEnabled, wrapLines, language, contextLines, engine, algorithm, versionCount, structuralCompare],
+    customPatternsText, foldEnabled, wrapLines, language, contextLines, engine, algorithm, versionCount, structuralCompare,
+    realTimeCompare, ignoreQuoteStyles, ignoreDashStyles, ignorePhrasesText, appearance],
   () => {
     if (!defaultsReady || acct.state.value.status !== 'authed') return
     if (defaultsSaveTimer) clearTimeout(defaultsSaveTimer)
@@ -576,6 +760,7 @@ watch(
 )
 
 async function restoreHistory(entry: HistoryEntry) {
+  pushHistory()
   left.value = entry.left
   right.value = entry.right
   leftName.value = entry.leftName
@@ -592,7 +777,20 @@ function rowSign(row: DiffRow, side: 'left' | 'right'): string {
 }
 
 function onKeydown(event: KeyboardEvent) {
-  if (event.key === 'Escape' && showHistory.value) { event.preventDefault(); showHistory.value = false }
+  const target = event.target as HTMLElement | null
+  const inEditable = !!target && (target.tagName === 'TEXTAREA' || target.tagName === 'INPUT' || target.isContentEditable)
+  if ((event.ctrlKey || event.metaKey) && !inEditable && event.key.toLowerCase() === 'z') {
+    event.preventDefault()
+    if (event.shiftKey) redoAction()
+    else undoAction()
+  }
+  else if ((event.ctrlKey || event.metaKey) && !inEditable && event.key.toLowerCase() === 'y') {
+    event.preventDefault()
+    redoAction()
+  }
+  else if (event.altKey && event.key === 'Home') { event.preventDefault(); goToFirstHunk() }
+  else if (event.key === 'Escape' && showAppearance.value) { event.preventDefault(); showAppearance.value = false }
+  else if (event.key === 'Escape' && showHistory.value) { event.preventDefault(); showHistory.value = false }
   else if (event.key === 'Escape' && showShortcuts.value) { event.preventDefault(); showShortcuts.value = false }
   else if (event.key === 'Escape' && showOptions.value) { event.preventDefault(); showOptions.value = false }
   else if (event.altKey && event.key === 'ArrowDown') { event.preventDefault(); goToHunk(1) }
@@ -658,11 +856,14 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
 </script>
 
 <template>
-  <section class="space-y-4" :aria-label="t('compare')">
+  <section class="space-y-4" :aria-label="t('compare')" :style="appearanceCssVars(appearance)">
     <div class="flex flex-wrap items-center gap-2">
       <IconBtn icon="sample" :label="t('sample')" @click="loadSample" />
       <IconBtn icon="swap" :label="t('swap')" @click="swap" />
-      <IconBtn icon="trash" danger :label="t('clear')" @click="left = ''; right = ''; extraVersions.forEach(v => v.text = ''); result = null; extraResults = [null, null, null]" />
+      <IconBtn icon="trash" danger :label="t('clear')" @click="pushHistory(); left = ''; right = ''; extraVersions.forEach(v => v.text = ''); result = null; extraResults = [null, null, null]" />
+      <IconBtn icon="undo" :disabled="!canUndo" :label="locale === 'vi' ? 'Hoàn tác (Ctrl+Z)' : 'Undo (Ctrl+Z)'" @click="undoAction" />
+      <IconBtn icon="redo" :disabled="!canRedo" :label="locale === 'vi' ? 'Làm lại (Ctrl+Shift+Z)' : 'Redo (Ctrl+Shift+Z)'" @click="redoAction" />
+      <IconBtn v-if="!realTimeCompare" icon="compare" primary :label="t('compare')" :text="t('compare')" @click="runDiff" />
       <!-- No Compare button: diff re-runs automatically (350ms debounce);
            Ctrl/Cmd+Enter still forces a run. -->
       <span v-if="running" role="status" class="inline-flex items-center gap-1.5 text-sm text-neutral-500 dark:text-neutral-400">
@@ -736,58 +937,119 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
             </button>
           </div>
           <div class="px-4 pb-4">
-      <div class="mt-3 grid min-w-0 gap-3 sm:grid-cols-2">
-      <label class="block min-w-0 text-sm">{{ t('versionCount') }}
-        <select v-model.number="versionCount" class="mt-1 block w-full min-w-0 rounded-md border border-neutral-300 bg-transparent px-2 py-1 dark:border-neutral-700">
-          <option v-for="n in [2, 3, 4, 5]" :key="n" :value="n">{{ n }}</option>
-        </select>
-      </label>
-      <label class="block min-w-0 text-sm">{{ t('granularity') }}
-        <select v-model="granularity" class="mt-1 block w-full min-w-0 rounded-md border border-neutral-300 bg-transparent px-2 py-1 dark:border-neutral-700">
-          <option value="line">{{ t('line') }}</option>
-          <option value="word">{{ t('word') }}</option>
-          <option value="char">{{ t('char') }}</option>
-        </select>
-      </label>
-      <label class="block min-w-0 text-sm">{{ t('language') }}
-        <select v-model="language" class="mt-1 block w-full min-w-0 rounded-md border border-neutral-300 bg-transparent px-2 py-1 dark:border-neutral-700">
-          <option v-for="lang in LANGUAGES" :key="lang" :value="lang">{{ lang === 'auto' ? t('auto') : lang === 'plain' ? t('plain') : lang }}</option>
-        </select>
-      </label>
-      <label class="block min-w-0 text-sm">{{ t('engine') }}
-        <select v-model="engine" class="mt-1 block w-full min-w-0 rounded-md border border-neutral-300 bg-transparent px-2 py-1 dark:border-neutral-700">
-          <option value="auto">{{ t('engineAuto') }}</option>
-          <option value="wasm">{{ t('engineWasm') }}</option>
-          <option value="jsdiff">{{ t('engineJs') }}</option>
-        </select>
-      </label>
-      <label v-if="engine !== 'jsdiff'" class="block min-w-0 text-sm">{{ t('algorithm') }}
-        <select v-model="algorithm" class="mt-1 block w-full min-w-0 rounded-md border border-neutral-300 bg-transparent px-2 py-1 dark:border-neutral-700">
-          <option value="histogram">Histogram</option>
-          <option value="patience">Patience</option>
-          <option value="myers">Myers</option>
-        </select>
-      </label>
-        <label class="block min-w-0 text-sm">{{ t('ignoreWhitespace') }}
-          <select v-model="ignoreWhitespace" class="mt-1 block w-full min-w-0 rounded-md border border-neutral-300 bg-transparent px-2 py-1 dark:border-neutral-700">
-            <option value="none">{{ t('wsNone') }}</option>
-            <option value="trim">{{ t('wsTrim') }}</option>
-            <option value="all">{{ t('wsAll') }}</option>
-          </select>
-        </label>
-        <label class="flex min-w-0 items-center gap-2 text-sm"><input v-model="ignoreCase" type="checkbox"> {{ t('ignoreCase') }}</label>
-        <label class="flex min-w-0 items-center gap-2 text-sm"><input v-model="ignoreBlank" type="checkbox"> {{ t('ignoreBlank') }}</label>
-        <label class="flex min-w-0 items-center gap-2 text-sm"><input v-model="ignoreDiacritics" type="checkbox"> {{ t('ignoreDiacritics') }}</label>
-        <label class="flex min-w-0 items-center gap-2 text-sm"><input v-model="foldEnabled" type="checkbox"> {{ t('fold') }}</label>
-        <label class="flex min-w-0 items-center gap-2 text-sm"><input v-model="wrapLines" type="checkbox"> {{ t('wrap') }}</label>
-        <label v-if="structuredKind" class="flex min-w-0 items-center gap-2 text-sm">
-          <input v-model="structuralCompare" type="checkbox">
-          {{ locale === 'vi' ? `So sánh theo cấu trúc (${structuredKind.toUpperCase()}, bỏ qua thứ tự khoá/format)` : `Structural compare (${structuredKind.toUpperCase()}, ignore key order/formatting)` }}
-        </label>
-        <label class="block min-w-0 text-sm sm:col-span-2">{{ t('customIgnore') }}
-          <textarea v-model="customPatternsText" rows="2" class="mt-1 w-full rounded-md border border-neutral-300 bg-transparent p-2 font-mono text-xs dark:border-neutral-700" placeholder="\d{4}-\d{2}-\d{2}T[\d:]+&#10;build-\d+" />
-        </label>
+            <h3 class="mt-3 text-xs font-semibold uppercase tracking-wide text-neutral-500">{{ locale === 'vi' ? 'Hiển thị' : 'Display' }}</h3>
+            <div class="mt-2 grid min-w-0 gap-3 sm:grid-cols-2">
+              <div class="block min-w-0 text-sm">{{ locale === 'vi' ? 'Bố cục' : 'Layout' }}
+                <div class="mt-1 flex overflow-hidden rounded-md border border-neutral-300 dark:border-neutral-700" role="group" :aria-label="locale === 'vi' ? 'Bố cục' : 'Layout'">
+                  <button type="button" class="flex-1 px-2 py-1" :class="viewMode === 'side' ? 'bg-teal-600 font-medium text-white' : 'hover:bg-neutral-100 dark:hover:bg-neutral-800'" @click="viewMode = 'side'">{{ t('sideBySide') }}</button>
+                  <button type="button" class="flex-1 px-2 py-1" :class="viewMode === 'unified' ? 'bg-teal-600 font-medium text-white' : 'hover:bg-neutral-100 dark:hover:bg-neutral-800'" @click="viewMode = 'unified'">{{ t('unified') }}</button>
+                </div>
+              </div>
+              <label class="block min-w-0 text-sm">{{ t('versionCount') }}
+                <select v-model.number="versionCount" class="mt-1 block w-full min-w-0 rounded-md border border-neutral-300 bg-transparent px-2 py-1 dark:border-neutral-700">
+                  <option v-for="n in [2, 3, 4, 5]" :key="n" :value="n">{{ n }}</option>
+                </select>
+              </label>
+              <label class="flex min-w-0 items-center gap-2 text-sm"><input v-model="realTimeCompare" type="checkbox"> {{ locale === 'vi' ? 'So sánh tự động khi gõ' : 'Compare automatically while typing' }}</label>
+              <label class="flex min-w-0 items-center gap-2 text-sm">
+                <input type="checkbox" :checked="ignoreWhitespace === 'all'" @change="ignoreWhitespace = ($event.target as HTMLInputElement).checked ? 'all' : 'none'">
+                {{ locale === 'vi' ? 'Ẩn thay đổi khoảng trắng' : 'Hide whitespace changes' }}
+              </label>
+              <label class="flex min-w-0 items-center gap-2 text-sm"><input v-model="foldEnabled" type="checkbox"> {{ locale === 'vi' ? 'Ẩn dòng không đổi (gấp đoạn)' : 'Hide unchanged lines (fold)' }}</label>
+              <label class="flex min-w-0 items-center gap-2 text-sm"><input v-model="wrapLines" type="checkbox"> {{ t('wrap') }}</label>
+              <label class="block min-w-0 text-sm">{{ t('granularity') }}
+                <select v-model="granularity" class="mt-1 block w-full min-w-0 rounded-md border border-neutral-300 bg-transparent px-2 py-1 dark:border-neutral-700">
+                  <option value="line">{{ t('line') }}</option>
+                  <option value="word">{{ t('word') }}</option>
+                  <option value="char">{{ t('char') }}</option>
+                </select>
+              </label>
+              <label class="block min-w-0 text-sm">{{ t('language') }}
+                <select v-model="language" class="mt-1 block w-full min-w-0 rounded-md border border-neutral-300 bg-transparent px-2 py-1 dark:border-neutral-700">
+                  <option v-for="lang in LANGUAGES" :key="lang" :value="lang">{{ lang === 'auto' ? t('auto') : lang === 'plain' ? t('plain') : lang }}</option>
+                </select>
+              </label>
+              <label class="block min-w-0 text-sm">{{ t('engine') }}
+                <select v-model="engine" class="mt-1 block w-full min-w-0 rounded-md border border-neutral-300 bg-transparent px-2 py-1 dark:border-neutral-700">
+                  <option value="auto">{{ t('engineAuto') }}</option>
+                  <option value="wasm">{{ t('engineWasm') }}</option>
+                  <option value="jsdiff">{{ t('engineJs') }}</option>
+                </select>
+              </label>
+              <label v-if="engine !== 'jsdiff'" class="block min-w-0 text-sm">{{ t('algorithm') }}
+                <select v-model="algorithm" class="mt-1 block w-full min-w-0 rounded-md border border-neutral-300 bg-transparent px-2 py-1 dark:border-neutral-700">
+                  <option value="histogram">Histogram</option>
+                  <option value="patience">Patience</option>
+                  <option value="myers">Myers</option>
+                </select>
+              </label>
+              <label v-if="structuredKind" class="flex min-w-0 items-center gap-2 text-sm sm:col-span-2">
+                <input v-model="structuralCompare" type="checkbox">
+                {{ locale === 'vi' ? `So sánh theo cấu trúc (${structuredKind.toUpperCase()}, bỏ qua thứ tự khoá/format)` : `Structural compare (${structuredKind.toUpperCase()}, ignore key order/formatting)` }}
+              </label>
+            </div>
+            <button type="button" class="mt-3 flex w-full items-center justify-between rounded-md border border-neutral-300 px-3 py-2 text-sm hover:bg-neutral-100 dark:border-neutral-700 dark:hover:bg-neutral-800" @click="openAppearance">
+              <span>{{ locale === 'vi' ? 'Đổi giao diện (màu dòng/đoạn thay đổi)' : 'Change appearance (diff colors)' }}</span>
+              <span aria-hidden="true">›</span>
+            </button>
+
+            <h3 class="mt-5 text-xs font-semibold uppercase tracking-wide text-neutral-500">{{ locale === 'vi' ? 'Xử lý' : 'Process' }}</h3>
+            <p class="mt-2 text-sm font-medium">{{ locale === 'vi' ? 'Bỏ qua khác biệt ở' : 'Ignore differences in' }}</p>
+            <div class="mt-2 grid min-w-0 gap-3 sm:grid-cols-2">
+              <label class="flex min-w-0 items-center gap-2 text-sm"><input v-model="ignoreQuoteStyles" type="checkbox"> {{ locale === 'vi' ? 'Dấu ngoặc kép các kiểu' : 'Quotation mark styles' }} <span class="text-neutral-400">' " “ ” ‘ ’</span></label>
+              <label class="flex min-w-0 items-center gap-2 text-sm"><input v-model="ignoreDashStyles" type="checkbox"> {{ locale === 'vi' ? 'Dấu gạch ngang các kiểu' : 'Dash styles' }} <span class="text-neutral-400">- – —</span></label>
+              <label class="block min-w-0 text-sm">{{ t('ignoreWhitespace') }}
+                <select v-model="ignoreWhitespace" class="mt-1 block w-full min-w-0 rounded-md border border-neutral-300 bg-transparent px-2 py-1 dark:border-neutral-700">
+                  <option value="none">{{ t('wsNone') }}</option>
+                  <option value="trim">{{ t('wsTrim') }}</option>
+                  <option value="all">{{ t('wsAll') }}</option>
+                </select>
+              </label>
+              <label class="flex min-w-0 items-center gap-2 text-sm"><input v-model="ignoreCase" type="checkbox"> {{ t('ignoreCase') }}</label>
+              <label class="flex min-w-0 items-center gap-2 text-sm"><input v-model="ignoreBlank" type="checkbox"> {{ t('ignoreBlank') }}</label>
+              <label class="flex min-w-0 items-center gap-2 text-sm"><input v-model="ignoreDiacritics" type="checkbox"> {{ t('ignoreDiacritics') }}</label>
+              <label class="block min-w-0 text-sm sm:col-span-2">{{ locale === 'vi' ? 'Quy tắc bỏ qua tuỳ chỉnh (từ/cụm/ký tự, mỗi dòng một quy tắc)' : 'Custom ignore rules (word/phrase/character, one per line)' }}
+                <textarea v-model="ignorePhrasesText" rows="2" class="mt-1 w-full rounded-md border border-neutral-300 bg-transparent p-2 text-xs dark:border-neutral-700" :placeholder="locale === 'vi' ? 'Ví dụ: [chưa VAT]' : 'e.g. [draft]'" />
+              </label>
+              <label class="block min-w-0 text-sm sm:col-span-2">{{ t('customIgnore') }}
+                <textarea v-model="customPatternsText" rows="2" class="mt-1 w-full rounded-md border border-neutral-300 bg-transparent p-2 font-mono text-xs dark:border-neutral-700" placeholder="\d{4}-\d{2}-\d{2}T[\d:]+&#10;build-\d+" />
+              </label>
+            </div>
+            <p class="mt-4 text-sm font-medium">{{ locale === 'vi' ? 'Biến đổi văn bản (áp dụng mọi ô, hoàn tác được)' : 'Transform text (all panes, undoable)' }}</p>
+            <div class="mt-2 flex flex-wrap gap-2">
+              <button type="button" class="rounded-md bg-teal-50 px-3 py-1.5 text-sm text-teal-700 hover:bg-teal-100 dark:bg-teal-950 dark:text-teal-300" @click="applyTransform('lowercase')">{{ locale === 'vi' ? 'Chuyển chữ thường' : 'To lowercase' }}</button>
+              <button type="button" class="rounded-md bg-teal-50 px-3 py-1.5 text-sm text-teal-700 hover:bg-teal-100 dark:bg-teal-950 dark:text-teal-300" @click="applyTransform('sortLines')">{{ locale === 'vi' ? 'Sắp xếp dòng A–Z' : 'Sort lines A–Z' }}</button>
+              <button type="button" class="rounded-md bg-teal-50 px-3 py-1.5 text-sm text-teal-700 hover:bg-teal-100 dark:bg-teal-950 dark:text-teal-300" @click="applyTransform('joinLines')">{{ locale === 'vi' ? 'Thay xuống dòng bằng dấu cách' : 'Replace line breaks with spaces' }}</button>
+              <button type="button" class="rounded-md bg-teal-50 px-3 py-1.5 text-sm text-teal-700 hover:bg-teal-100 dark:bg-teal-950 dark:text-teal-300" @click="applyTransform('trimWhitespace')">{{ locale === 'vi' ? 'Cắt khoảng trắng thừa' : 'Trim whitespace' }}</button>
+            </div>
+          </div>
+        </div>
       </div>
+    </Teleport>
+
+    <Teleport to="body">
+      <div v-if="showAppearance" class="fixed inset-0 z-[70] flex items-start justify-center bg-neutral-950/40 p-4 backdrop-blur-sm" @click.self="showAppearance = false">
+        <div role="dialog" aria-modal="true" :aria-label="locale === 'vi' ? 'Đổi giao diện' : 'Change appearance'" class="mt-[6vh] max-h-[88vh] w-full min-w-0 max-w-2xl overflow-x-hidden overflow-y-auto rounded-xl bg-white shadow-2xl ring-1 ring-neutral-200 dark:bg-neutral-900 dark:ring-neutral-700">
+          <div class="flex items-center justify-between gap-3 border-b border-neutral-200 px-4 py-3 dark:border-neutral-700">
+            <h2 class="font-semibold">{{ locale === 'vi' ? 'Đổi giao diện' : 'Change appearance' }}</h2>
+            <button type="button" class="shrink-0 rounded-md p-1.5 text-neutral-500 hover:bg-neutral-100 dark:hover:bg-neutral-800" :aria-label="locale === 'vi' ? 'Đóng' : 'Close'" @click="showAppearance = false">
+              <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+            </button>
+          </div>
+          <div class="space-y-3 px-4 py-4">
+            <div v-for="target in appearanceTargets" :key="target.id" class="flex flex-wrap items-center gap-3 rounded-lg border border-neutral-200 p-3 dark:border-neutral-800">
+              <span class="min-w-36 flex-1 rounded px-2 py-1 font-mono text-sm" :style="{ color: appearanceDraft[target.id].color, background: appearanceDraft[target.id].background, fontWeight: appearanceDraft[target.id].bold ? 700 : 400, fontStyle: appearanceDraft[target.id].italic ? 'italic' : 'normal', textDecoration: [appearanceDraft[target.id].underline ? 'underline' : '', appearanceDraft[target.id].strikethrough ? 'line-through' : ''].filter(Boolean).join(' ') || 'none' }">{{ locale === 'vi' ? target.vi : target.en }}</span>
+              <label class="flex items-center gap-1 text-xs">{{ locale === 'vi' ? 'Màu chữ' : 'Text' }} <input v-model="appearanceDraft[target.id].color" type="color" class="h-7 w-9 cursor-pointer rounded border border-neutral-300 bg-transparent dark:border-neutral-700"></label>
+              <label class="flex items-center gap-1 text-xs">{{ locale === 'vi' ? 'Màu nền' : 'Highlight' }} <input v-model="appearanceDraft[target.id].background" type="color" class="h-7 w-9 cursor-pointer rounded border border-neutral-300 bg-transparent dark:border-neutral-700"></label>
+              <label class="flex items-center gap-1 text-xs"><input v-model="appearanceDraft[target.id].bold" type="checkbox"> {{ locale === 'vi' ? 'Đậm' : 'Bold' }}</label>
+              <label class="flex items-center gap-1 text-xs"><input v-model="appearanceDraft[target.id].italic" type="checkbox"> {{ locale === 'vi' ? 'Nghiêng' : 'Italic' }}</label>
+              <label class="flex items-center gap-1 text-xs"><input v-model="appearanceDraft[target.id].underline" type="checkbox"> {{ locale === 'vi' ? 'Gạch chân' : 'Underline' }}</label>
+              <label class="flex items-center gap-1 text-xs"><input v-model="appearanceDraft[target.id].strikethrough" type="checkbox"> {{ locale === 'vi' ? 'Gạch ngang' : 'Strikethrough' }}</label>
+            </div>
+            <div class="flex flex-wrap gap-2">
+              <button type="button" class="rounded-md bg-teal-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-teal-700" @click="saveAppearance">{{ locale === 'vi' ? 'Áp dụng' : 'Apply' }}</button>
+              <button type="button" class="rounded-md bg-neutral-100 px-3 py-1.5 text-sm hover:bg-neutral-200 dark:bg-neutral-800 dark:hover:bg-neutral-700" @click="resetAppearance">{{ locale === 'vi' ? 'Khôi phục mặc định' : 'Restore defaults' }}</button>
+            </div>
           </div>
         </div>
       </div>
@@ -902,17 +1164,39 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
     <p v-if="notice" role="status" class="rounded-md bg-teal-50 p-3 text-sm text-teal-900 dark:bg-teal-950 dark:text-teal-100">{{ notice }}</p>
 
     <div v-if="result" class="space-y-3">
-      <div class="flex flex-wrap items-center gap-3" aria-live="polite">
-        <strong v-if="result.stats.hunks">
-          {{ t('changeOf').replace('{current}', String(currentHunk + 1)).replace('{total}', String(result.stats.hunks)) }}
-        </strong>
-        <IconBtn icon="chevron-up" :disabled="!result.stats.hunks" :label="t('prevChange')" @click="goToHunk(-1)" />
-        <IconBtn icon="chevron-down" :disabled="!result.stats.hunks" :label="t('nextChange')" @click="goToHunk(1)" />
-        <span>
-          <span class="font-medium text-amber-700 dark:text-amber-300">~{{ result.stats.changed }} {{ t('changed') }}</span> ·
-          <span class="font-medium text-red-700 dark:text-red-300">−{{ result.stats.removed }} {{ t('removed') }}</span> ·
-          <span class="font-medium text-green-700 dark:text-green-300">+{{ result.stats.added }} {{ t('added') }}</span> ·
-          {{ result.stats.hunks }} {{ t('hunks') }}
+      <div v-if="mainStats" class="flex flex-wrap items-center gap-2" aria-live="polite">
+        <span class="group relative inline-flex items-center gap-2">
+          <button type="button" class="rounded-full bg-red-100 px-2.5 py-1 text-sm font-medium text-red-800 hover:bg-red-200 focus:outline-none focus:ring-2 focus:ring-red-400 dark:bg-red-950 dark:text-red-200" :aria-label="locale === 'vi' ? 'Chi tiết dòng xoá' : 'Removed lines detail'">
+            − {{ mainStats.removedLines }} {{ locale === 'vi' ? 'dòng xoá' : 'removed' }}
+          </button>
+          <span class="text-sm text-neutral-500">{{ mainStats.leftLines }} {{ locale === 'vi' ? 'dòng' : 'lines' }}</span>
+          <IconBtn icon="copy" :label="locale === 'vi' ? 'Copy bản gốc' : 'Copy original'" @click="copySide('left')" />
+          <span class="pointer-events-none absolute left-0 top-full z-20 mt-1 hidden w-64 rounded-lg bg-white p-3 text-sm shadow-xl ring-1 ring-neutral-200 group-hover:block group-focus-within:block dark:bg-neutral-900 dark:ring-neutral-700">
+            <strong>{{ t('original') }}</strong><br>
+            {{ locale === 'vi' ? 'Dòng' : 'Lines' }}: {{ mainStats.leftLines }} · −{{ mainStats.removedLines }} ({{ mainStats.removedLinesPct }}%)<br>
+            {{ locale === 'vi' ? 'Ký tự' : 'Characters' }}: {{ mainStats.leftChars }} · −{{ mainStats.removedChars }} ({{ mainStats.removedCharsPct }}%)
+          </span>
+        </span>
+        <span class="mx-auto inline-flex flex-wrap items-center gap-2">
+          <span v-if="mainStats.changed" class="rounded-full bg-amber-100 px-2.5 py-1 text-sm font-medium text-amber-800 dark:bg-amber-950 dark:text-amber-200">~ {{ mainStats.changed }} {{ t('changed') }}</span>
+          <strong v-if="result.stats.hunks" class="text-sm">
+            {{ t('changeOf').replace('{current}', String(currentHunk + 1)).replace('{total}', String(result.stats.hunks)) }}
+          </strong>
+          <IconBtn icon="first-change" :disabled="!result.stats.hunks" :label="locale === 'vi' ? 'Thay đổi đầu tiên (Alt+Home)' : 'First change (Alt+Home)'" @click="goToFirstHunk" />
+          <IconBtn icon="chevron-up" :disabled="!result.stats.hunks" :label="t('prevChange')" @click="goToHunk(-1)" />
+          <IconBtn icon="chevron-down" :disabled="!result.stats.hunks" :label="t('nextChange')" @click="goToHunk(1)" />
+        </span>
+        <span class="group relative inline-flex items-center gap-2">
+          <IconBtn icon="copy" :label="locale === 'vi' ? 'Copy bản mới' : 'Copy modified'" @click="copySide('right')" />
+          <span class="text-sm text-neutral-500">{{ mainStats.rightLines }} {{ locale === 'vi' ? 'dòng' : 'lines' }}</span>
+          <button type="button" class="rounded-full bg-green-100 px-2.5 py-1 text-sm font-medium text-green-800 hover:bg-green-200 focus:outline-none focus:ring-2 focus:ring-green-400 dark:bg-green-950 dark:text-green-200" :aria-label="locale === 'vi' ? 'Chi tiết dòng thêm' : 'Added lines detail'">
+            + {{ mainStats.addedLines }} {{ locale === 'vi' ? 'dòng thêm' : 'added' }}
+          </button>
+          <span class="pointer-events-none absolute right-0 top-full z-20 mt-1 hidden w-64 rounded-lg bg-white p-3 text-sm shadow-xl ring-1 ring-neutral-200 group-hover:block group-focus-within:block dark:bg-neutral-900 dark:ring-neutral-700">
+            <strong>{{ t('modified') }}</strong><br>
+            {{ locale === 'vi' ? 'Dòng' : 'Lines' }}: {{ mainStats.rightLines }} · +{{ mainStats.addedLines }} ({{ mainStats.addedLinesPct }}%)<br>
+            {{ locale === 'vi' ? 'Ký tự' : 'Characters' }}: {{ mainStats.rightChars }} · +{{ mainStats.addedChars }} ({{ mainStats.addedCharsPct }}%)
+          </span>
         </span>
       </div>
       <p v-for="warning in result.warnings" :key="warning" class="text-sm text-amber-700 dark:text-amber-300">{{ warning }}</p>
@@ -1043,7 +1327,8 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
           :vi="locale === 'vi'"
         >
           <template #actions>
-            <IconBtn icon="undo" :disabled="!undoStack.length" :label="t('undo')" @click="undoMerge" />
+            <IconBtn icon="undo" :disabled="!canUndo" :label="locale === 'vi' ? 'Hoàn tác (Ctrl+Z)' : 'Undo (Ctrl+Z)'" @click="undoAction" />
+            <IconBtn icon="redo" :disabled="!canRedo" :label="locale === 'vi' ? 'Làm lại (Ctrl+Shift+Z)' : 'Redo (Ctrl+Shift+Z)'" @click="redoAction" />
             <IconBtn icon="copy" :label="t('copyPatch')" @click="exportPatch(false)" />
             <IconBtn icon="share" primary :label="t('share')" @click="shareLink" />
             <IconBtn icon="lock" :active="showShareCreate" :label="t('shareLink')" @click="showShareCreate = !showShareCreate" />
@@ -1060,12 +1345,12 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
       :sublabel="displayFileName(extraVersions[index - 2]!.name)"
     >
       <template v-if="extraResults[index - 2]">
-        <p role="status" class="text-sm">
-          <span class="font-medium text-amber-700 dark:text-amber-300">~{{ extraResults[index - 2]!.stats.changed }} {{ t('changed') }}</span> ·
-          <span class="font-medium text-red-700 dark:text-red-300">−{{ extraResults[index - 2]!.stats.removed }} {{ t('removed') }}</span> ·
-          <span class="font-medium text-green-700 dark:text-green-300">+{{ extraResults[index - 2]!.stats.added }} {{ t('added') }}</span> ·
-          {{ extraResults[index - 2]!.stats.hunks }} {{ t('hunks') }}
-          <span v-if="copiedKey" role="status" class="ml-2 rounded bg-teal-600 px-1.5 py-0.5 text-xs text-white">{{ t('copiedLine') }}</span>
+        <p role="status" class="flex flex-wrap items-center gap-2 text-sm">
+          <span class="rounded-full bg-red-100 px-2.5 py-1 font-medium text-red-800 dark:bg-red-950 dark:text-red-200">− {{ extraResults[index - 2]!.stats.removed + extraResults[index - 2]!.stats.changed }} {{ locale === 'vi' ? 'dòng xoá' : 'removed' }}</span>
+          <span v-if="extraResults[index - 2]!.stats.changed" class="rounded-full bg-amber-100 px-2.5 py-1 font-medium text-amber-800 dark:bg-amber-950 dark:text-amber-200">~ {{ extraResults[index - 2]!.stats.changed }} {{ t('changed') }}</span>
+          <span class="rounded-full bg-green-100 px-2.5 py-1 font-medium text-green-800 dark:bg-green-950 dark:text-green-200">+ {{ extraResults[index - 2]!.stats.added + extraResults[index - 2]!.stats.changed }} {{ locale === 'vi' ? 'dòng thêm' : 'added' }}</span>
+          <span class="text-neutral-500">{{ extraResults[index - 2]!.stats.hunks }} {{ t('hunks') }}</span>
+          <span v-if="copiedKey" role="status" class="rounded bg-teal-600 px-1.5 py-0.5 text-xs text-white">{{ t('copiedLine') }}</span>
         </p>
         <p v-if="!extraResults[index - 2]!.stats.hunks" class="rounded-md bg-green-50 p-3 text-green-900 dark:bg-green-950 dark:text-green-100">{{ t('noDiff') }}</p>
         <div v-else class="overflow-auto rounded-lg border border-neutral-200 font-mono text-[13px] leading-6 dark:border-neutral-800" style="max-height: 60vh">

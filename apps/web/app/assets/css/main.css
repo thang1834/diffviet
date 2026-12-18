@@ -32,14 +32,15 @@
   --dv-fold-bg: #1e293b;
 }
 
-.diff-row-add { background: var(--dv-add-bg); color: var(--dv-add-text); }
-.diff-row-remove { background: var(--dv-remove-bg); color: var(--dv-remove-text); }
-.diff-row-change-left, .diff-row-change-right { background: var(--dv-change-bg); color: var(--dv-change-text); }
+.diff-row-add { background: var(--dv-add-bg); color: var(--dv-add-text); font-weight: var(--dv-add-weight, 400); font-style: var(--dv-add-style, normal); text-decoration: var(--dv-add-decoration, none); }
+.diff-row-remove { background: var(--dv-remove-bg); color: var(--dv-remove-text); font-weight: var(--dv-remove-weight, 400); font-style: var(--dv-remove-style, normal); text-decoration: var(--dv-remove-decoration, none); }
+.diff-row-change-left { background: var(--dv-change-left-bg, var(--dv-change-bg)); color: var(--dv-change-left-text, var(--dv-change-text)); font-weight: var(--dv-change-left-weight, 400); font-style: var(--dv-change-left-style, normal); text-decoration: var(--dv-change-left-decoration, none); }
+.diff-row-change-right { background: var(--dv-change-right-bg, var(--dv-change-bg)); color: var(--dv-change-right-text, var(--dv-change-text)); font-weight: var(--dv-change-right-weight, 400); font-style: var(--dv-change-right-style, normal); text-decoration: var(--dv-change-right-decoration, none); }
 .diff-row-empty { background: var(--dv-empty-bg); color: var(--dv-empty-text); }
 .diff-line-copyable { cursor: copy; }
 .diff-line-copied { outline: 2px solid var(--ui-primary); outline-offset: -2px; }
-.diff-seg-changed-add { background: var(--dv-add-strong); border-radius: 2px; }
-.diff-seg-changed-remove { background: var(--dv-remove-strong); border-radius: 2px; }
+.diff-seg-changed-add { background: var(--dv-seg-add-bg, var(--dv-add-strong)); color: var(--dv-seg-add-text, inherit); font-weight: var(--dv-seg-add-weight, 400); font-style: var(--dv-seg-add-style, normal); text-decoration: var(--dv-seg-add-decoration, none); border-radius: 2px; }
+.diff-seg-changed-remove { background: var(--dv-seg-remove-bg, var(--dv-remove-strong)); color: var(--dv-seg-remove-text, inherit); font-weight: var(--dv-seg-remove-weight, 400); font-style: var(--dv-seg-remove-style, normal); text-decoration: var(--dv-seg-remove-decoration, none); border-radius: 2px; }
 .diff-fold { background: var(--dv-fold-bg); }
 .diff-current-hunk { outline: 2px solid var(--ui-primary); outline-offset: -2px; }
 

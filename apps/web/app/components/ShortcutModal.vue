@@ -60,6 +60,24 @@ const ITEMS: ShortcutItem[] = [
     keys: ['Ctrl', 'Shift', 'U'],
   },
   {
+    icon: 'undo',
+    title: { vi: 'Hoàn tác', en: 'Undo', zh: '撤销' },
+    description: { vi: 'Hoàn tác sửa nội dung / quyết định merge (ngoài ô nhập; trong ô nhập giữ undo gõ chữ)', en: 'Undo content edits / merge decisions (outside text boxes)', zh: '撤销内容编辑 / 合并决定' },
+    keys: ['Ctrl', 'Z'],
+  },
+  {
+    icon: 'redo',
+    title: { vi: 'Làm lại', en: 'Redo', zh: '重做' },
+    description: { vi: 'Làm lại thao tác vừa hoàn tác', en: 'Redo the undone action', zh: '重做已撤销的操作' },
+    keys: ['Ctrl', 'Shift', 'Z'],
+  },
+  {
+    icon: 'first-change',
+    title: { vi: 'Thay đổi đầu tiên', en: 'First change', zh: '第一个更改' },
+    description: { vi: 'Nhảy tới khối thay đổi đầu tiên', en: 'Jump to the first changed block', zh: '跳到第一个更改块' },
+    keys: ['Alt', 'Home'],
+  },
+  {
     icon: 'x',
     title: { vi: 'Đóng / huỷ', en: 'Close / cancel', zh: '关闭 / 取消' },
     description: { vi: 'Đóng bảng này, thu nhỏ khung phóng to hoặc huỷ đang tính', en: 'Close this panel, shrink the expanded view or cancel computing', zh: '关闭面板、缩小展开视图或取消计算' },
@@ -76,6 +94,9 @@ const ICONS: Record<string, string> = {
   compare: '<circle cx="18" cy="18" r="3"/><circle cx="6" cy="6" r="3"/><path d="M13 6h3a2 2 0 0 1 2 2v7"/><path d="M11 18H8a2 2 0 0 1-2-2V9"/>',
   columns: '<rect width="18" height="18" x="3" y="3" rx="2"/><path d="M12 3v18"/>',
   x: '<path d="M18 6 6 18"/><path d="m6 6 12 12"/>',
+  undo: '<path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 5.5 5.5 5.5 5.5 0 0 1-5.5 5.5H11"/>',
+  redo: '<path d="m15 14 5-5-5-5"/><path d="M20 9H9.5A5.5 5.5 0 0 0 4 14.5 5.5 5.5 0 0 0 9.5 20H13"/>',
+  'first-change': '<path d="M12 19V5"/><path d="m5 12 7-7 7 7"/><path d="M5 3h14"/>',
 }
 
 function normalize(text: string): string {

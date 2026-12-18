@@ -386,3 +386,13 @@ test('contiguous change + addition are separate blocks (screenshot case)', () =>
   // Drop the addition block only: changed line still takes the new side.
   assert.equal(applyMerge(left, right, result, { hunks: { 1: 'left' } }), 'a')
 })
+
+test('ignore quote/dash styles and literal phrases', () => {
+  assert.equal(normalizeForCompare('“Xin chào” — bạn', { ignoreQuoteStyles: true, ignoreDashStyles: true }),
+    normalizeForCompare('"Xin chào" - bạn', { ignoreQuoteStyles: true, ignoreDashStyles: true }))
+  assert.equal(normalizeForCompare("l'ami – test", { ignoreQuoteStyles: true, ignoreDashStyles: true }), 'l"ami - test')
+  const r = computeDiff('giá [chưa VAT] 100', 'giá 100', { ignorePhrases: ['[chưa VAT] '] })
+  assert.equal(r.stats.hunks, 0)
+  const r2 = computeDiff('a “b”', "a 'b'", { ignoreQuoteStyles: true })
+  assert.equal(r2.stats.hunks, 0)
+})

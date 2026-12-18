@@ -2,6 +2,7 @@
 // cookies; this only mirrors the profile the API returns. Nothing here is
 // persisted to localStorage, and the free diff never depends on it.
 import { ApiError, useApi } from './useApi'
+import type { DiffAppearance } from '../utils/text-tools'
 
 export interface Account {
   id: string
@@ -28,6 +29,13 @@ export interface DiffDefaults {
   /** How many versions DiffTool compares (2-5, default 2). */
   versionCount?: number
   structuralCompare?: boolean
+  /** Auto-run diff while typing (default true). */
+  realTimeCompare?: boolean
+  ignoreQuoteStyles?: boolean
+  ignoreDashStyles?: boolean
+  ignorePhrasesText?: string
+  /** Custom diff colors/styles; null/absent = theme defaults. */
+  appearance?: DiffAppearance | null
 }
 
 export interface AccountSettings {

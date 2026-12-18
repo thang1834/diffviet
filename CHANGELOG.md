@@ -9,6 +9,25 @@ dụng nên các mục dưới đây ghi thay đổi tài liệu và quyết đ�
 
 ## [Unreleased]
 
+### Added (undo/redo, tuỳ chọn Hiển thị/Xử lý, badge thống kê, 18/12/2026)
+
+- Undo/redo trên thanh công cụ và cụm nút Kết quả merge (Ctrl+Z /
+  Ctrl+Shift+Z / Ctrl+Y ngoài ô nhập; trong ô nhập giữ undo gõ chữ của
+  trình duyệt): hoàn tác sửa nội dung, nạp file/link/mẫu, biến đổi văn
+  bản và quyết định merge từng dòng/khối.
+- Modal Tuỳ chọn so sánh tổ chức lại Hiển thị / Xử lý: bố cục, so sánh
+  tự động khi gõ (tắt thì hiện nút So sánh), ẩn thay đổi khoảng trắng,
+  ẩn dòng không đổi, ngắt dòng, độ chính xác, ngôn ngữ, số bản,
+  engine/thuật toán, cấu trúc; đổi giao diện màu chữ/nền + đậm/nghiêng/
+  gạch chân/gạch ngang cho dòng/đoạn xoá-thêm-sửa (miễn phí, khôi phục
+  mặc định được); bỏ qua dấu ngoặc kép/gạch ngang các kiểu, quy tắc bỏ
+  qua từ/cụm tuỳ chỉnh; biến đổi văn bản (chữ thường, sắp xếp dòng,
+  nối dòng, cắt khoảng trắng). Tuỳ chọn mới lưu vào `diffDefaults` khi
+  đăng nhập, khách dùng mặc định.
+- Thống kê thay đổi dạng badge hai phía (đỏ dòng xoá / xanh dòng thêm /
+  hổ phách dòng sửa) kèm tổng dòng, nút copy từng bản, popup chi tiết
+  dòng/ký tự kèm %; nút tới thay đổi đầu tiên (Alt+Home).
+
 ### Removed (editor CodeMirror, 18/12/2026)
 
 - Bỏ editor CodeMirror MergeView và hai nút chuyển editor; ô nhập

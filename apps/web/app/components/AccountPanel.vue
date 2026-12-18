@@ -235,6 +235,11 @@ const defaults = reactive<Required<DiffDefaults>>({
   algorithm: 'patience',
   versionCount: 2,
   structuralCompare: false,
+  realTimeCompare: true,
+  ignoreQuoteStyles: false,
+  ignoreDashStyles: false,
+  ignorePhrasesText: '',
+  appearance: null,
 })
 
 function syncProfileForm() {
