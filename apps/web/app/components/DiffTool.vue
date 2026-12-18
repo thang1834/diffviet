@@ -692,7 +692,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
                 <UButton size="sm" color="success" :variant="hunkState(item.row.hunkId) === 'right' ? 'solid' : 'soft'" @click="decide(item.row.hunkId, 'right')">{{ t('acceptRight') }} →</UButton>
               </span>
             </div>
-            <div v-if="viewMode === 'side'" class="grid grid-cols-[2.75rem_minmax(0,1fr)_5.5rem_2.75rem_minmax(0,1fr)]">
+            <div v-if="viewMode === 'side'" class="grid grid-cols-[2.75rem_minmax(0,1fr)_3.75rem_2.75rem_minmax(0,1fr)]">
               <span class="select-none px-1 text-right text-neutral-500">{{ rowSign(item.row, 'left') }} {{ item.row.leftLine ?? '' }}</span>
               <span
                 class="px-2" :class="[item.row.type === 'remove' ? 'diff-row-remove' : item.row.type === 'change' ? 'diff-row-change-left' : item.row.leftText === null ? 'diff-row-empty' : '', item.row.leftText !== null ? 'diff-line-copyable' : '', copiedKey === `${item.index}-left` ? 'diff-line-copied' : '', wrapLines ? 'whitespace-pre-wrap break-all' : 'whitespace-pre']"
@@ -701,17 +701,17 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
               ><template v-for="(segment, si) in item.row.leftSegments" :key="si"><span v-if="segment.changed" class="diff-seg-changed-remove">{{ segment.text }}</span><template v-else><span v-for="(token, ti) in highlightLine(segment.text, effectiveLanguage)" :key="ti" :class="`tok-${token.kind}`">{{ token.text }}</span></template></template><span v-if="item.row.leftText === null" class="select-none font-sans text-xs italic">{{ t('noLineInOriginal') }}</span><span v-if="copiedKey === `${item.index}-left`" class="ml-2 rounded bg-teal-600 px-1 font-sans text-[11px] text-white">{{ t('copiedLine') }}</span></span>
               <span v-if="item.row.type !== 'equal'" class="flex items-start justify-center gap-1 px-1 py-0.5 font-sans">
                 <button
-                  type="button" class="rounded border px-1.5 py-0.5 text-[11px] leading-4"
+                  type="button" class="flex h-5 w-6 items-center justify-center rounded border text-sm leading-none"
                   :class="effectiveRowSide(item.index) === 'left' ? 'border-red-600 bg-red-600 font-medium text-white' : 'border-neutral-300 text-neutral-600 hover:border-red-400 dark:border-neutral-700 dark:text-neutral-300'"
                   :title="t('mergeRowLeftTitle')" :aria-pressed="effectiveRowSide(item.index) === 'left'"
                   @click.stop="decideRow(item.index, 'left')"
-                >{{ t('mergeRowLeft') }}</button>
+                >→</button>
                 <button
-                  type="button" class="rounded border px-1.5 py-0.5 text-[11px] leading-4"
+                  type="button" class="flex h-5 w-6 items-center justify-center rounded border text-sm leading-none"
                   :class="effectiveRowSide(item.index) === 'right' ? 'border-green-600 bg-green-600 font-medium text-white' : 'border-neutral-300 text-neutral-600 hover:border-green-500 dark:border-neutral-700 dark:text-neutral-300'"
                   :title="t('mergeRowRightTitle')" :aria-pressed="effectiveRowSide(item.index) === 'right'"
                   @click.stop="decideRow(item.index, 'right')"
-                >{{ t('mergeRowRight') }}</button>
+                >←</button>
               </span>
               <span v-else />
               <span class="select-none px-1 text-right text-neutral-500">{{ rowSign(item.row, 'right') }} {{ item.row.rightLine ?? '' }}</span>
@@ -722,7 +722,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
               ><template v-for="(segment, si) in item.row.rightSegments" :key="si"><span v-if="segment.changed" class="diff-seg-changed-add">{{ segment.text }}</span><template v-else><span v-for="(token, ti) in highlightLine(segment.text, effectiveLanguage)" :key="ti" :class="`tok-${token.kind}`">{{ token.text }}</span></template></template><span v-if="item.row.rightText === null" class="select-none font-sans text-xs italic">{{ t('noLineInModified') }}</span><span v-if="copiedKey === `${item.index}-right`" class="ml-2 rounded bg-teal-600 px-1 font-sans text-[11px] text-white">{{ t('copiedLine') }}</span></span>
             </div>
             <template v-else>
-              <div v-if="item.row.type === 'equal'" class="grid grid-cols-[2.75rem_minmax(0,1fr)_5.5rem]">
+              <div v-if="item.row.type === 'equal'" class="grid grid-cols-[2.75rem_minmax(0,1fr)_3.75rem]">
                 <span class="select-none px-1 text-right text-neutral-500">{{ item.row.leftLine }}</span>
                 <span
                   class="diff-line-copyable px-2" :class="[copiedKey === `${item.index}-left` ? 'diff-line-copied' : '', wrapLines ? 'whitespace-pre-wrap break-all' : 'whitespace-pre']"
@@ -732,7 +732,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
                 <span />
               </div>
               <template v-else>
-                <div v-if="item.row.leftText !== null" class="grid grid-cols-[2.75rem_minmax(0,1fr)_5.5rem]" :class="item.row.type === 'change' ? 'diff-row-change-left' : 'diff-row-remove'">
+                <div v-if="item.row.leftText !== null" class="grid grid-cols-[2.75rem_minmax(0,1fr)_3.75rem]" :class="item.row.type === 'change' ? 'diff-row-change-left' : 'diff-row-remove'">
                   <span class="select-none px-1 text-right">{{ item.row.type === 'change' ? '~' : '−' }} {{ item.row.leftLine }}</span>
                   <span
                     class="diff-line-copyable px-2" :class="[copiedKey === `${item.index}-left` ? 'diff-line-copied' : '', wrapLines ? 'whitespace-pre-wrap break-all' : 'whitespace-pre']"
@@ -741,20 +741,20 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
                   ><template v-for="(segment, si) in item.row.leftSegments" :key="si"><span :class="segment.changed ? 'diff-seg-changed-remove' : ''">{{ segment.text }}</span></template><span v-if="copiedKey === `${item.index}-left`" class="ml-2 rounded bg-teal-600 px-1 font-sans text-[11px] text-white">{{ t('copiedLine') }}</span></span>
                   <span class="flex items-start justify-center gap-1 px-1 py-0.5 font-sans">
                 <button
-                  type="button" class="rounded border px-1.5 py-0.5 text-[11px] leading-4"
+                  type="button" class="flex h-5 w-6 items-center justify-center rounded border text-sm leading-none"
                   :class="effectiveRowSide(item.index) === 'left' ? 'border-red-600 bg-red-600 font-medium text-white' : 'border-neutral-300 text-neutral-600 hover:border-red-400 dark:border-neutral-700 dark:text-neutral-300'"
                   :title="t('mergeRowLeftTitle')" :aria-pressed="effectiveRowSide(item.index) === 'left'"
                   @click.stop="decideRow(item.index, 'left')"
-                >{{ t('mergeRowLeft') }}</button>
+                >→</button>
                 <button
-                  type="button" class="rounded border px-1.5 py-0.5 text-[11px] leading-4"
+                  type="button" class="flex h-5 w-6 items-center justify-center rounded border text-sm leading-none"
                   :class="effectiveRowSide(item.index) === 'right' ? 'border-green-600 bg-green-600 font-medium text-white' : 'border-neutral-300 text-neutral-600 hover:border-green-500 dark:border-neutral-700 dark:text-neutral-300'"
                   :title="t('mergeRowRightTitle')" :aria-pressed="effectiveRowSide(item.index) === 'right'"
                   @click.stop="decideRow(item.index, 'right')"
-                >{{ t('mergeRowRight') }}</button>
+                >←</button>
                   </span>
                 </div>
-                <div v-if="item.row.rightText !== null" class="grid grid-cols-[2.75rem_minmax(0,1fr)_5.5rem]" :class="item.row.type === 'change' ? 'diff-row-change-right' : 'diff-row-add'">
+                <div v-if="item.row.rightText !== null" class="grid grid-cols-[2.75rem_minmax(0,1fr)_3.75rem]" :class="item.row.type === 'change' ? 'diff-row-change-right' : 'diff-row-add'">
                   <span class="select-none px-1 text-right">{{ item.row.type === 'change' ? '~' : '+' }} {{ item.row.rightLine }}</span>
                   <span
                     class="diff-line-copyable px-2" :class="[copiedKey === `${item.index}-right` ? 'diff-line-copied' : '', wrapLines ? 'whitespace-pre-wrap break-all' : 'whitespace-pre']"
@@ -764,17 +764,17 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
                   <span v-if="item.row.type === 'change'" />
                   <span v-else class="flex items-start justify-center gap-1 px-1 py-0.5 font-sans">
                 <button
-                  type="button" class="rounded border px-1.5 py-0.5 text-[11px] leading-4"
+                  type="button" class="flex h-5 w-6 items-center justify-center rounded border text-sm leading-none"
                   :class="effectiveRowSide(item.index) === 'left' ? 'border-red-600 bg-red-600 font-medium text-white' : 'border-neutral-300 text-neutral-600 hover:border-red-400 dark:border-neutral-700 dark:text-neutral-300'"
                   :title="t('mergeRowLeftTitle')" :aria-pressed="effectiveRowSide(item.index) === 'left'"
                   @click.stop="decideRow(item.index, 'left')"
-                >{{ t('mergeRowLeft') }}</button>
+                >→</button>
                 <button
-                  type="button" class="rounded border px-1.5 py-0.5 text-[11px] leading-4"
+                  type="button" class="flex h-5 w-6 items-center justify-center rounded border text-sm leading-none"
                   :class="effectiveRowSide(item.index) === 'right' ? 'border-green-600 bg-green-600 font-medium text-white' : 'border-neutral-300 text-neutral-600 hover:border-green-500 dark:border-neutral-700 dark:text-neutral-300'"
                   :title="t('mergeRowRightTitle')" :aria-pressed="effectiveRowSide(item.index) === 'right'"
                   @click.stop="decideRow(item.index, 'right')"
-                >{{ t('mergeRowRight') }}</button>
+                >←</button>
                   </span>
                 </div>
               </template>
