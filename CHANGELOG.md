@@ -9,6 +9,13 @@ dụng nên các mục dưới đây ghi thay đổi tài liệu và quyết đ�
 
 ## [Unreleased]
 
+### Fixed (cache service worker giữ bản cũ, 18/12/2026)
+
+- Bản deploy mới tự thay bản cũ không cần Ctrl+F5: service worker
+  luôn kiểm tra bản mới bỏ qua HTTP cache, tiếp quản ngay và trang tự
+  tải lại một lần; HTML và file URL cố định (ảnh mẫu, manifest) lấy
+  từ mạng trước, cache chỉ làm dự phòng offline.
+
 ### Removed (modal 10 ví dụ mẫu, 18/12/2026)
 
 - Bỏ modal chọn 10 ví dụ mẫu; nút ví dụ mỗi khung nạp một mẫu của

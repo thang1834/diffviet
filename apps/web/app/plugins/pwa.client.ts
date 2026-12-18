@@ -8,10 +8,33 @@ export default defineNuxtPlugin(() => {
   // Respect the deployment base path (GitHub Pages: /diffviet/) so the
   // worker registers under the app scope, not the domain root.
   const baseURL = useRuntimeConfig().app.baseURL
-  const register = () => {
-    navigator.serviceWorker.register(`${baseURL}sw.js`, { scope: baseURL }).catch(() => {
-      // Offline support is progressive enhancement; the tool still works.
+  // When a newly deployed worker takes over a page that was loaded with
+  // the previous bundle, reload once so the user sees the new version
+  // without a hard refresh. Guarded: only when this page already had a
+  // controller (not first install) and at most once per 30 seconds, so
+  // it can never loop but later deploys in the same tab still apply.
+  if (navigator.serviceWorker.controller) {
+    let reloading = false
+    navigator.serviceWorker.addEventListener('controllerchange', () => {
+      if (reloading) return
+      try {
+        const last = Number(sessionStorage.getItem('diffviet-sw-reloaded') ?? 0)
+        if (Date.now() - last < 30_000) return
+        sessionStorage.setItem('diffviet-sw-reloaded', String(Date.now()))
+      } catch { /* storage unavailable: still reload once via flag */ }
+      reloading = true
+      window.location.reload()
     })
+  }
+  const register = () => {
+    // updateViaCache 'none': always fetch sw.js fresh instead of the
+    // HTTP cache (GitHub Pages holds it ~10 minutes), so a deploy is
+    // detected on the next visit rather than after cache expiry.
+    navigator.serviceWorker.register(`${baseURL}sw.js`, { scope: baseURL, updateViaCache: 'none' })
+      .then(registration => registration.update())
+      .catch(() => {
+        // Offline support is progressive enhancement; the tool still works.
+      })
   }
   // Hydration can finish after the window load event (async chunks);
   // waiting for `load` unconditionally would then never register the

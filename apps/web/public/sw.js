@@ -1,8 +1,13 @@
 // DiffViet service worker — offline app shell (feature #4).
-// Strategy: navigations network-first with cache fallback; static assets
-// cache-first with background refresh. User diff content is never fetched
+// Strategy: navigations and non-hashed assets network-first (bypassing the
+// HTTP cache, which on GitHub Pages holds HTML for ~10 minutes and would
+// keep pointing at the previous bundle) with cache fallback; hashed
+// _nuxt assets stale-while-revalidate (immutable names). A new worker
+// skipWaiting + clients.claim and the page reloads once on
+// controllerchange, so a deploy is visible without a hard refresh.
+// User diff content is never fetched
 // over the network, so nothing private can enter this cache.
-const CACHE = 'diffviet-shell-v5'
+const CACHE = 'diffviet-shell-v6'
 // PWA share target (#74): keep in sync with app/utils/share-target.ts.
 const SHARE_CACHE = 'diffviet-share-target-v1'
 const SHARE_CACHE_KEY = '/__share-target/payload'
@@ -74,13 +79,30 @@ self.addEventListener('fetch', (event) => {
   if (request.mode === 'navigate') {
     if (privatePage) return
     event.respondWith(
-      fetch(request)
+      fetch(request, { cache: 'no-cache' })
         .then((response) => {
           const copy = response.clone()
           caches.open(CACHE).then(cache => cache.put(request, copy))
           return response
         })
         .catch(() => caches.match(request).then(cached => cached ?? caches.match(BASE))),
+    )
+    return
+  }
+  const hashedAsset = url.pathname.startsWith(`${BASE}_nuxt/`)
+  if (!hashedAsset) {
+    // Samples/manifest/icons keep stable URLs across deploys, so they must
+    // not be served stale: network-first, cache only as offline fallback.
+    event.respondWith(
+      fetch(request, { cache: 'no-cache' })
+        .then((response) => {
+          if (response.ok) {
+            const copy = response.clone()
+            caches.open(CACHE).then(cache => cache.put(request, copy))
+          }
+          return response
+        })
+        .catch(() => caches.match(request)),
     )
     return
   }
