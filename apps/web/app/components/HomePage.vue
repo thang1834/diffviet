@@ -29,13 +29,6 @@ useHead({ htmlAttrs: { lang: locale.value } })
       <h2 class="text-2xl font-semibold">
         {{ pick('So sánh theo định dạng: JSON, Excel, PDF, Word, ảnh, thư mục', 'Compare by format: JSON, Excel, PDF, Word, images, folders', '按格式对比:JSON、Excel、PDF、Word、图片、文件夹') }}
       </h2>
-      <p class="max-w-3xl text-neutral-600 dark:text-neutral-300">
-        {{ pick(
-          'Kéo-thả file vào đây, DiffViet tự nhận diện định dạng và mở đúng chế độ so sánh. Mọi parser chạy trên máy của bạn, file nặng được xử lý trong Web Worker.',
-          'Drop a file here and DiffViet detects the format and opens the right comparison mode. Every parser runs on your device; heavy files use a Web Worker.',
-          '将文件拖放到此处,DiffViet 会自动识别格式并打开正确的对比模式。所有解析器都在您的设备上运行,大文件在 Web Worker 中处理。',
-        ) }}
-      </p>
       <FormatTool />
     </section>
 

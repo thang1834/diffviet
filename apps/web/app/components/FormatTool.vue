@@ -638,11 +638,6 @@ function loadSample() {
 
 <template>
   <section class="space-y-4" :aria-label="vi ? 'So sánh định dạng' : 'Format comparison'">
-    <p class="flex items-center gap-2 text-sm text-teal-800 dark:text-teal-200">
-      <span aria-hidden="true">🔒</span>
-      {{ vi ? 'File được đọc và so sánh ngay trên máy của bạn — không upload, kể cả Excel/PDF/Word.' : 'Files are read and compared on your device — no upload, including Excel/PDF/Word.' }}
-    </p>
-
     <div class="flex flex-wrap gap-2" role="tablist">
       <UButton
         v-for="item in MODES" :key="item.id" size="sm"
