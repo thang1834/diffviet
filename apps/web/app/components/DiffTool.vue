@@ -1188,7 +1188,6 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
           <button type="button" class="rounded-full bg-red-100 px-2.5 py-1 text-sm font-medium text-red-800 hover:bg-red-200 focus:outline-none focus:ring-2 focus:ring-red-400 dark:bg-red-950 dark:text-red-200" :aria-label="locale === 'vi' ? 'Chi tiết dòng xoá' : 'Removed lines detail'">
             − {{ mainStats.removedLines }} {{ locale === 'vi' ? 'dòng xoá' : 'removed' }}
           </button>
-          <span class="text-sm text-neutral-500">{{ mainStats.leftLines }} {{ locale === 'vi' ? 'dòng' : 'lines' }}</span>
           <IconBtn icon="copy" :label="locale === 'vi' ? 'Copy bản gốc' : 'Copy original'" @click="copySide('left')" />
           <span class="pointer-events-none absolute left-0 top-full z-20 mt-1 hidden w-64 rounded-lg bg-white p-3 text-sm shadow-xl ring-1 ring-neutral-200 group-hover:block group-focus-within:block dark:bg-neutral-900 dark:ring-neutral-700">
             <strong>{{ t('original') }}</strong><br>
@@ -1207,7 +1206,6 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
         </span>
         <span class="group relative inline-flex items-center gap-2">
           <IconBtn icon="copy" :label="locale === 'vi' ? 'Copy bản mới' : 'Copy modified'" @click="copySide('right')" />
-          <span class="text-sm text-neutral-500">{{ mainStats.rightLines }} {{ locale === 'vi' ? 'dòng' : 'lines' }}</span>
           <button type="button" class="rounded-full bg-green-100 px-2.5 py-1 text-sm font-medium text-green-800 hover:bg-green-200 focus:outline-none focus:ring-2 focus:ring-green-400 dark:bg-green-950 dark:text-green-200" :aria-label="locale === 'vi' ? 'Chi tiết dòng thêm' : 'Added lines detail'">
             + {{ mainStats.addedLines }} {{ locale === 'vi' ? 'dòng thêm' : 'added' }}
           </button>

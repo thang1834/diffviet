@@ -46,7 +46,6 @@ useHead({
           <nav class="flex flex-wrap items-center gap-3 text-sm" :aria-label="t('tools')">
             <NuxtLink :to="`${prefix}/tools/text`" class="hover:underline">Text</NuxtLink>
             <NuxtLink :to="`${prefix}/tools/code`" class="hover:underline">Code</NuxtLink>
-            <NuxtLink :to="`${prefix}/tools/json`" class="hover:underline">JSON</NuxtLink>
             <NuxtLink :to="`${prefix}/tools/csv`" class="hover:underline">CSV</NuxtLink>
             <NuxtLink v-if="isDesktopApp" :to="`${prefix}/desktop/sync`" class="hover:underline">{{ t('desktop') }}</NuxtLink>
           </nav>
