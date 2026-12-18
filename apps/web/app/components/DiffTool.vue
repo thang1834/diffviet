@@ -394,10 +394,6 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
 
 <template>
   <section class="space-y-4" :aria-label="t('compare')">
-    <p class="flex items-center gap-2 text-sm text-teal-800 dark:text-teal-200">
-      <span aria-hidden="true">🔒</span> {{ t('privacyLine') }}
-    </p>
-
     <div class="flex flex-wrap items-center gap-2">
       <UButton size="sm" variant="soft" @click="loadSample">{{ t('sample') }}</UButton>
       <UButton size="sm" variant="soft" @click="swap">{{ t('swap') }}</UButton>

@@ -23,19 +23,6 @@ useHead({ htmlAttrs: { lang: locale.value } })
 
 <template>
   <div class="space-y-8">
-    <section>
-      <h1 class="text-3xl font-bold sm:text-4xl">
-        {{ pick('So sánh khác biệt, ngay trên máy của bạn', 'Compare differences, right on your device', '在您的设备上直接对比差异') }}
-      </h1>
-      <p class="mt-3 max-w-3xl text-lg text-neutral-600 dark:text-neutral-300">
-        {{ pick(
-          'Dán hoặc kéo-thả hai bản text/code để thấy dòng thêm, xoá, sửa theo dòng, từ hoặc ký tự. Không cần tài khoản, không giới hạn lượt cho tính năng cốt lõi, và nội dung không bao giờ rời khỏi trình duyệt.',
-          'Paste or drop two versions of text or code to see added, removed and changed lines by line, word or character. No account, no metering of core features, and your content never leaves the browser.',
-          '粘贴或拖放两个版本的文本/代码,按行、词或字符查看新增、删除和修改。无需账户,核心功能不限次数,内容永不离开浏览器。',
-        ) }}
-      </p>
-    </section>
-
     <DiffTool />
 
     <section class="space-y-4">
