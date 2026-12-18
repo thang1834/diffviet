@@ -1028,7 +1028,6 @@ async function loadSample() {
           <DownloadMenu align="right" :label="vi ? 'Tải xuống' : 'Download'" :options="downloadOptions" @select="onDownloadSelect" />
         </span>
       </div>
-      <p v-if="summary" class="font-semibold" aria-live="polite">{{ summary }}</p>
     </div>
 
     <div v-if="mode === 'image' && leftImageUrl" class="order-4 space-y-3">
