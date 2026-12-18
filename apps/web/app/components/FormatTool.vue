@@ -86,7 +86,20 @@ const activeSheet = ref('')
 const workbookCache = ref<{ left: any[], right: any[] } | null>(null)
 
 // Image options/results
-const imageMode = ref<'split' | 'fade' | 'blink' | 'slider' | 'highlight' | 'subtract'>('split')
+const imageMode = ref<'split' | 'fade' | 'blink' | 'slider' | 'highlight' | 'subtract' | 'ocr-rich' | 'ocr-text' | 'details'>('split')
+
+const imageTabs = [
+  { id: 'split', vi: 'Hai ảnh', en: 'Split', icon: '<rect width="18" height="18" x="3" y="3" rx="2"/><path d="M12 3v18"/>' },
+  { id: 'fade', vi: 'Mờ dần', en: 'Fade', icon: '<rect width="18" height="18" x="3" y="3" rx="2"/><path d="M12 3v18" opacity=".4"/><path d="M3 12h18" opacity=".4"/>' },
+  { id: 'blink', vi: 'Nhấp nháy', en: 'Flicker', icon: '<rect width="18" height="18" x="3" y="3" rx="2"/><path d="M8 3v18" opacity=".4"/><path d="M16 3v18"/>' },
+  { id: 'slider', vi: 'Trượt', en: 'Slider', icon: '<rect width="18" height="18" x="3" y="3" rx="2"/><path d="m10 8-2 4 2 4"/><path d="m14 8 2 4-2 4"/>' },
+  { id: 'highlight', vi: 'Tô sáng vùng khác', en: 'Highlight', icon: '<circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/>' },
+  { id: 'subtract', vi: 'Trừ ảnh', en: 'Subtract', icon: '<circle cx="9" cy="12" r="6"/><circle cx="15" cy="12" r="6" opacity=".4"/>' },
+  { id: 'ocr-rich', vi: 'OCR giàu định dạng', en: 'Rich text OCR', icon: '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M8 13h8"/><path d="M8 17h5"/>' },
+  { id: 'ocr-text', vi: 'OCR văn bản', en: 'OCR text', icon: '<path d="M4 7V5a1 1 0 0 1 1-1h14a1 1 0 0 1 1 1v2"/><path d="M12 4v16"/><path d="M9 20h6"/>' },
+  { id: 'details', vi: 'Chi tiết file', en: 'File details', icon: '<path d="M4 6h16"/><path d="M4 12h16"/><path d="M4 18h10"/>' },
+] as const
+const visualImageMode = computed(() => !['ocr-rich', 'ocr-text', 'details'].includes(imageMode.value))
 const sliderPos = ref(50)
 const fadePos = ref(50)
 const blinkOn = ref(true)
@@ -212,6 +225,26 @@ function focusRegion(index: number) {
   imageZoom.value = view.zoom
   imagePan.value = view.pan
 }
+function stepRegion(delta: number) {
+  if (!imageRegions.value.length) return
+  const next = selectedRegion.value < 0
+    ? (delta > 0 ? 0 : imageRegions.value.length - 1)
+    : (selectedRegion.value + delta + imageRegions.value.length) % imageRegions.value.length
+  focusRegion(next)
+  nextTick(() => {
+    document.querySelector(`[data-region-card="${next}"]`)?.scrollIntoView({ block: 'nearest', behavior: 'smooth' })
+  })
+}
+function onRegionArrowKeydown(event: KeyboardEvent) {
+  if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return
+  if (mode.value !== 'image' || !visualImageMode.value || !imageRegions.value.length) return
+  const target = event.target as HTMLElement | null
+  if (target?.closest('input, textarea, select, [contenteditable]')) return
+  event.preventDefault()
+  stepRegion(event.key === 'ArrowDown' ? 1 : -1)
+}
+onMounted(() => window.addEventListener('keydown', onRegionArrowKeydown))
+onBeforeUnmount(() => window.removeEventListener('keydown', onRegionArrowKeydown))
 function cropStyle(url: string, region: { x: number, y: number, width: number, height: number }) {
   const scale = 72 / Math.max(region.height, 1)
   return {
@@ -226,6 +259,64 @@ const alignCenter = ref(false)
 const imageStats = ref('')
 const imageClusters = ref<any[]>([])
 const exifChanges = ref<any[]>([])
+const leftExif = ref<Record<string, string | number>>({})
+const rightExif = ref<Record<string, string | number>>({})
+const ocrState = ref<'idle' | 'running' | 'done' | 'error'>('idle')
+const ocrStatus = ref('')
+const ocrError = ref('')
+const ocrLeft = ref<OcrResult | null>(null)
+const ocrRight = ref<OcrResult | null>(null)
+const ocrKey = ref('')
+const ocrChanged = computed(() => ocrLeft.value && ocrRight.value
+  ? markChangedBlocks(ocrLeft.value.blocks, ocrRight.value.blocks)
+  : { left: [] as boolean[], right: [] as boolean[] })
+const ocrTextDiff = computed(() => ocrLeft.value && ocrRight.value
+  ? diffOcrText(ocrLeft.value.text, ocrRight.value.text)
+  : { left: [] as OcrToken[], right: [] as OcrToken[] })
+async function ensureOcr() {
+  if (!sides.left.bytes || !sides.right.bytes) return
+  const key = `${sides.left.name}:${sides.left.bytes.length}|${sides.right.name}:${sides.right.bytes.length}`
+  if (ocrState.value === 'running' || (ocrState.value === 'done' && ocrKey.value === key)) return
+  ocrState.value = 'running'
+  ocrError.value = ''
+  ocrStatus.value = vi.value ? 'Đang chuẩn bị OCR tại máy…' : 'Preparing on-device OCR…'
+  try {
+    const statusText = (status: string) => {
+      ocrStatus.value = status === 'loading-engine'
+        ? (vi.value ? 'Đang tải engine OCR (Tesseract, tiếng Việt + Anh) — chỉ tải engine, ảnh xử lý tại máy, không gửi lên máy chủ…' : 'Downloading OCR engine (Tesseract, Vietnamese + English) — engine only, images stay on this device…')
+        : status === 'text-detector'
+          ? (vi.value ? 'Đang nhận diện chữ bằng TextDetector của trình duyệt…' : 'Recognizing text with the browser TextDetector…')
+          : (vi.value ? 'Đang nhận diện chữ tại máy…' : 'Recognizing text on this device…')
+    }
+    ocrLeft.value = await runOcr(sides.left.bytes, statusText)
+    ocrRight.value = await runOcr(sides.right.bytes, statusText)
+    ocrKey.value = key
+    ocrState.value = 'done'
+  } catch (error: any) {
+    ocrState.value = 'error'
+    ocrError.value = error?.message ?? String(error)
+  }
+}
+const detailRows = computed(() => {
+  if (!sides.left.bytes || !sides.right.bytes) return []
+  const left = imageFileDetails(sides.left.bytes, leftImageDims.value.width, leftImageDims.value.height, leftExif.value)
+  const right = imageFileDetails(sides.right.bytes, rightImageDims.value.width, rightImageDims.value.height, rightExif.value)
+  const dpi = (d: typeof left, axis: 'dpiX' | 'dpiY') => d[axis] ? `${d[axis]} dpi` : '—'
+  const rows: { label: string, left: string, right: string }[] = [
+    { label: vi.value ? 'Loại file' : 'File type', left: left.type, right: right.type },
+    { label: vi.value ? 'Dung lượng' : 'Size', left: formatFileSize(left.sizeBytes), right: formatFileSize(right.sizeBytes) },
+    { label: vi.value ? 'Chiều rộng' : 'Width', left: `${left.width}px`, right: `${right.width}px` },
+    { label: vi.value ? 'Chiều cao' : 'Height', left: `${left.height}px`, right: `${right.height}px` },
+    { label: vi.value ? 'Độ phân giải ngang' : 'Horizontal resolution', left: dpi(left, 'dpiX'), right: dpi(right, 'dpiX') },
+    { label: vi.value ? 'Độ phân giải dọc' : 'Vertical resolution', left: dpi(left, 'dpiY'), right: dpi(right, 'dpiY') },
+  ]
+  const exifKeys = [...new Set([...Object.keys(leftExif.value), ...Object.keys(rightExif.value)])].sort()
+  for (const key of exifKeys) {
+    if (['XResolution', 'YResolution', 'ResolutionUnit'].includes(key)) continue
+    rows.push({ label: `EXIF ${key}`, left: String(leftExif.value[key] ?? '—'), right: String(rightExif.value[key] ?? '—') })
+  }
+  return rows
+})
 const leftImageUrl = ref('')
 const rightImageUrl = ref('')
 const overlayUrl = ref('')
@@ -233,6 +324,7 @@ let blinkTimer: ReturnType<typeof setInterval> | null = null
 watch(imageMode, (value) => {
   if (blinkTimer) clearInterval(blinkTimer)
   if (value === 'blink') blinkTimer = setInterval(() => { blinkOn.value = !blinkOn.value }, 700)
+  if (value === 'ocr-rich' || value === 'ocr-text') void ensureOcr()
 })
 onBeforeUnmount(() => { if (blinkTimer) clearInterval(blinkTimer) })
 
@@ -685,7 +777,10 @@ async function compareImage() {
   imageClusters.value = result.clusters
   imageStats.value = `${result.diffPixels.toLocaleString()} / ${result.totalPixels.toLocaleString()} pixel `
     + `(${result.percentDifferent.toFixed(2)}%) · ${leftRaw.width}×${leftRaw.height} ↔ ${rightRaw.width}×${rightRaw.height}`
-  exifChanges.value = image.diffExif(image.parseExif(sides.left.bytes), image.parseExif(sides.right.bytes))
+  leftExif.value = image.parseExif(sides.left.bytes)
+  rightExif.value = image.parseExif(sides.right.bytes)
+  exifChanges.value = image.diffExif(leftExif.value, rightExif.value)
+  if (imageMode.value === 'ocr-rich' || imageMode.value === 'ocr-text') void ensureOcr()
   resultHtml.value = ''
   setReport('DiffViet Image', imageStats.value, [{
     heading: vi.value ? 'Vùng lệch' : 'Change clusters',
@@ -1033,18 +1128,11 @@ async function loadSample() {
     <div v-if="mode === 'image' && leftImageUrl" class="order-4 space-y-3">
       <div class="flex flex-wrap gap-1 rounded-lg bg-neutral-100 p-1 text-sm dark:bg-neutral-900" role="tablist" :aria-label="vi ? 'Chế độ xem ảnh' : 'Image view mode'">
         <button
-          v-for="item in ([
-            { id: 'split', vi: 'Hai ảnh', en: 'Split' },
-            { id: 'fade', vi: 'Mờ dần', en: 'Fade' },
-            { id: 'blink', vi: 'Nhấp nháy', en: 'Flicker' },
-            { id: 'slider', vi: 'Trượt', en: 'Slider' },
-            { id: 'highlight', vi: 'Tô sáng vùng khác', en: 'Highlight' },
-            { id: 'subtract', vi: 'Trừ ảnh', en: 'Subtract' },
-          ] as const)" :key="item.id" type="button" role="tab" :aria-selected="imageMode === item.id"
-          class="flex-1 whitespace-nowrap rounded-md px-3 py-1.5"
+          v-for="item in imageTabs" :key="item.id" type="button" role="tab" :aria-selected="imageMode === item.id"
+          class="flex flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-md px-2 py-1.5"
           :class="imageMode === item.id ? 'bg-white font-medium shadow-sm dark:bg-neutral-800' : 'text-neutral-500 hover:text-neutral-800 dark:hover:text-neutral-200'"
           @click="imageMode = item.id"
-        >{{ vi ? item.vi : item.en }}</button>
+        ><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" v-html="item.icon" />{{ vi ? item.vi : item.en }}</button>
       </div>
       <label v-if="imageMode === 'slider'" class="flex items-center gap-2 text-sm">{{ vi ? 'Vị trí trượt' : 'Slider position' }}
         <input v-model.number="sliderPos" type="range" min="0" max="100" class="flex-1">
@@ -1052,7 +1140,41 @@ async function loadSample() {
       <label v-if="imageMode === 'fade'" class="flex items-center gap-2 text-sm">{{ vi ? 'Độ mờ ảnh mới' : 'Modified image opacity' }}
         <input v-model.number="fadePos" type="range" min="0" max="100" class="flex-1">
       </label>
-      <div class="flex items-start gap-3">
+
+      <div v-if="imageMode === 'details'" class="grid gap-3 md:grid-cols-2">
+        <div v-for="side in (['left', 'right'] as const)" :key="side" class="rounded-lg border border-neutral-200 p-3 dark:border-neutral-800">
+          <img :src="side === 'left' ? leftImageUrl : rightImageUrl" :alt="side === 'left' ? (vi ? 'Ảnh gốc' : 'Original') : (vi ? 'Ảnh mới' : 'Modified')" class="mx-auto mb-3 max-h-56 object-contain">
+          <dl class="text-sm">
+            <div v-for="row in detailRows" :key="row.label" class="flex items-baseline justify-between gap-3 border-b border-neutral-100 py-1.5 last:border-0 dark:border-neutral-800" :class="row.left !== row.right ? 'rounded bg-amber-50 px-1 dark:bg-amber-950' : ''">
+              <dt class="text-neutral-500">{{ row.label }}</dt>
+              <dd class="font-medium">{{ side === 'left' ? row.left : row.right }}</dd>
+            </div>
+          </dl>
+        </div>
+      </div>
+      <div v-if="imageMode === 'ocr-rich' || imageMode === 'ocr-text'" class="space-y-3">
+        <p v-if="ocrState === 'running'" role="status" class="rounded-md bg-teal-50 p-3 text-sm text-teal-900 dark:bg-teal-950 dark:text-teal-100">{{ ocrStatus }}</p>
+        <p v-else-if="ocrState === 'error'" role="alert" class="rounded-md bg-red-50 p-3 text-sm text-red-800 dark:bg-red-950 dark:text-red-200">{{ vi ? 'OCR lỗi:' : 'OCR failed:' }} {{ ocrError }}</p>
+        <template v-else-if="ocrState === 'done' && ocrLeft && ocrRight">
+          <p class="text-xs text-neutral-500">{{ vi ? 'Engine:' : 'Engine:' }} {{ ocrLeft.engine === 'text-detector' ? 'TextDetector' : 'Tesseract (vie+eng)' }} · {{ vi ? 'xử lý tại máy, ảnh không gửi lên máy chủ.' : 'on-device, images never uploaded.' }}</p>
+          <div v-if="imageMode === 'ocr-text'" class="grid gap-3 md:grid-cols-2">
+            <div v-for="side in (['left', 'right'] as const)" :key="side" class="whitespace-pre-wrap rounded-lg border border-neutral-200 p-3 text-sm leading-6 dark:border-neutral-800"><span v-for="(token, i) in ocrTextDiff[side]" :key="i" :class="token.type === 'removed' ? 'rounded bg-red-100 text-red-800 line-through dark:bg-red-950 dark:text-red-200' : token.type === 'added' ? 'rounded bg-green-100 text-green-800 dark:bg-green-950 dark:text-green-200' : ''">{{ token.text }}</span><span v-if="!ocrTextDiff[side].length" class="text-neutral-500">{{ vi ? 'Không nhận diện được chữ.' : 'No text recognized.' }}</span></div>
+          </div>
+          <div v-else class="grid gap-3 md:grid-cols-2">
+            <div v-for="side in (['left', 'right'] as const)" :key="side" class="space-y-2">
+              <div class="relative overflow-hidden rounded-lg border border-neutral-200 dark:border-neutral-800">
+                <img :src="side === 'left' ? leftImageUrl : rightImageUrl" alt="" class="block w-full">
+                <span v-for="(block, i) in (side === 'left' ? ocrLeft : ocrRight).blocks" :key="i" class="pointer-events-none absolute border-2" :class="ocrChanged[side][i] ? 'border-orange-500 bg-orange-400/20' : 'border-teal-500/60'" :style="{ left: `${block.x / (side === 'left' ? leftImageDims.width : rightImageDims.width) * 100}%`, top: `${block.y / (side === 'left' ? leftImageDims.height : rightImageDims.height) * 100}%`, width: `${block.width / (side === 'left' ? leftImageDims.width : rightImageDims.width) * 100}%`, height: `${block.height / (side === 'left' ? leftImageDims.height : rightImageDims.height) * 100}%` }" />
+              </div>
+              <ol class="space-y-1 text-sm">
+                <li v-for="(block, i) in (side === 'left' ? ocrLeft : ocrRight).blocks" :key="i" class="rounded px-2 py-1" :class="ocrChanged[side][i] ? 'bg-amber-50 dark:bg-amber-950' : ''">{{ block.text }}</li>
+                <li v-if="!(side === 'left' ? ocrLeft : ocrRight).blocks.length" class="text-neutral-500">{{ vi ? 'Không nhận diện được khối chữ.' : 'No text blocks recognized.' }}</li>
+              </ol>
+            </div>
+          </div>
+        </template>
+      </div>
+      <div v-if="visualImageMode" class="flex items-start gap-3">
         <div class="min-w-0 flex-1 space-y-2">
           <div
             ref="imageFrame"
@@ -1110,12 +1232,16 @@ async function loadSample() {
         <aside v-if="changePanelOpen" class="w-72 shrink-0 rounded-lg border border-neutral-200 dark:border-neutral-800">
           <div class="flex items-center justify-between border-b border-neutral-200 px-3 py-2 dark:border-neutral-800">
             <h4 class="text-sm font-semibold">{{ vi ? 'Danh sách thay đổi' : 'Change list' }} ({{ imageRegions.length }})</h4>
-            <button type="button" class="px-1 text-neutral-500" :aria-label="vi ? 'Thu gọn panel' : 'Collapse panel'" @click="changePanelOpen = false">»</button>
+            <span class="flex items-center gap-0.5">
+              <button type="button" class="px-1 text-neutral-500 hover:text-teal-700 disabled:opacity-30 dark:hover:text-teal-300" :disabled="!imageRegions.length" :title="vi ? 'Vùng trước (↑)' : 'Previous region (↑)'" :aria-label="vi ? 'Vùng trước' : 'Previous region'" @click="stepRegion(-1)">↑</button>
+              <button type="button" class="px-1 text-neutral-500 hover:text-teal-700 disabled:opacity-30 dark:hover:text-teal-300" :disabled="!imageRegions.length" :title="vi ? 'Vùng sau (↓)' : 'Next region (↓)'" :aria-label="vi ? 'Vùng sau' : 'Next region'" @click="stepRegion(1)">↓</button>
+              <button type="button" class="px-1 text-neutral-500" :aria-label="vi ? 'Thu gọn panel' : 'Collapse panel'" @click="changePanelOpen = false">»</button>
+            </span>
           </div>
           <p v-if="!imageRegions.length" class="p-3 text-sm text-neutral-500">{{ vi ? 'Không có vùng khác biệt.' : 'No differing regions.' }}</p>
           <ol class="max-h-[calc(72vh-2.75rem)] space-y-2 overflow-y-auto p-2">
             <li
-              v-for="(region, i) in imageRegions" :key="i"
+              v-for="(region, i) in imageRegions" :key="i" :data-region-card="i"
               class="cursor-pointer rounded-md border p-2 hover:border-teal-400"
               :class="selectedRegion === i ? 'border-orange-400 bg-orange-50 dark:bg-orange-950' : 'border-neutral-200 dark:border-neutral-800'"
               role="button" tabindex="0" @click="focusRegion(i)" @keydown.enter="focusRegion(i)"

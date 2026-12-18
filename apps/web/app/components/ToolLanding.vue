@@ -27,11 +27,7 @@ useHead({
 </script>
 
 <template>
-  <div class="space-y-6">
-    <div>
-      <h1 class="text-3xl font-bold">{{ title }}</h1>
-      <p class="mt-2 max-w-3xl text-neutral-600 dark:text-neutral-300">{{ intro }}</p>
-    </div>
+  <div>
     <FormatTool v-if="tool.formatMode" :initial-mode="tool.formatMode" :initial-kind="tool.formatKind" />
     <DiffTool v-else :preset-language="tool.language" :sample-left="tool.sampleLeft" :sample-right="tool.sampleRight" />
   </div>

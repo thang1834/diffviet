@@ -9,6 +9,21 @@ dụng nên các mục dưới đây ghi thay đổi tài liệu và quyết đ�
 
 ## [Unreleased]
 
+### Added (OCR + chi tiết file khung Ảnh, chuyển vùng, 18/12/2026)
+
+- Thanh chế độ ảnh thành 9 tab kèm icon: Hai ảnh / Mờ dần / Nhấp nháy /
+  Trượt / Tô sáng vùng khác / Trừ ảnh / OCR giàu định dạng / OCR văn
+  bản / Chi tiết file.
+- Chi tiết file: hai cột ảnh thu nhỏ + loại file, dung lượng, chiều
+  rộng/cao, độ phân giải dpi (PNG pHYs, JPEG JFIF, EXIF) và EXIF; giá
+  trị khác nhau tô sáng.
+- OCR tại trình duyệt (TextDetector nếu có, không thì Tesseract.js
+  vie+eng nạp lazy từ CDN khi mở tab OCR lần đầu; ảnh không gửi lên
+  máy chủ): OCR văn bản diff chữ hai cột, OCR giàu định dạng tô sáng
+  khối chữ khác trên ảnh kèm danh sách khối.
+- Danh sách thay đổi thêm nút ↑/↓ và phím mũi tên lên/xuống chuyển
+  vùng trước/sau, thẻ đang chọn cuộn vào tầm nhìn.
+
 ### Fixed (cache service worker giữ bản cũ, 18/12/2026)
 
 - Bản deploy mới tự thay bản cũ không cần Ctrl+F5: service worker
