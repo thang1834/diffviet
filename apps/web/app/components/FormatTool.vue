@@ -4,6 +4,8 @@
 // text/code frame (DiffTool structural compare, Walter 18/12).
 // Heavy parsers are lazy-loaded per format and run in a worker.
 type Mode = 'table' | 'document' | 'image' | 'archive'
+import { sampleById, sampleXlsx } from '../utils/samples'
+import { localizedPath } from '../utils/i18n'
 type Side = 'left' | 'right'
 
 const props = withDefaults(defineProps<{ initialMode?: Mode, initialKind?: string }>(), {
@@ -35,6 +37,7 @@ const mode = ref<Mode>(props.initialMode)
 // diffs against the first. Extra side state survives config changes.
 const versionCount = ref(2)
 const showOptions = ref(false)
+const showSamples = ref(false)
 function onOptionsKeydown(event: KeyboardEvent) {
   if (event.key === 'Escape' && showOptions.value) { event.preventDefault(); showOptions.value = false }
 }
@@ -898,19 +901,51 @@ async function sampleImage(name: string): Promise<File> {
   return new File([await response.blob()], name, { type: 'image/jpeg' })
 }
 
-async function loadSample() {
-  if (mode.value === 'table') {
-    sides.left.text = 'ma,ten,gia\nA01,Áo thun,150000\nA02,Quần jean,350000\n'
-    sides.right.text = 'ma,ten,gia\nA01,Áo thun,165000\nA03,Mũ lưỡi trai,90000\n'
-    sides.left.kind = 'csv'
-    sides.right.kind = 'csv'
-    sides.left.name = 'sample-left.csv'
-    sides.right.name = 'sample-right.csv'
+// Ten built-in samples (Walter 18/12): file samples load here, text
+// samples navigate to the text frame with ?sample= so it loads there.
+async function loadSampleById(id: string) {
+  const sample = sampleById(id)
+  if (!sample) return
+  showSamples.value = false
+  if (sample.frame !== 'format') {
+    void navigateTo(`${localizedPath(`/tools/${sample.slug}`, locale.value)}?sample=${sample.id}`)
+    return
+  }
+  versionCount.value = 2
+  if (sample.id === 'csv') {
+    mode.value = 'table'
+    sides.left.text = 'ma,ten,gia\nA01,Áo thun,150000\nA02,Quần jean,350000\nA04,Áo khoác,520000\n'
+    sides.right.text = 'ma,ten,gia\nA01,Áo thun,165000\nA02,Quần jean,350000\nA03,Mũ lưỡi trai,90000\n'
+    for (const side of ['left', 'right'] as const) {
+      sides[side].kind = 'csv'
+      sides[side].name = `bang-gia-${side === 'left' ? 'goc' : 'moi'}.csv`
+      sides[side].bytes = null
+      sides[side].folderFiles = []
+    }
     workbookCache.value = null
-  } else if (mode.value === 'document') {
-    await loadFile(new File([samplePdf(['Bao cao thang 11', 'Doanh thu 120 trieu.', 'Chi phi 45 trieu.']) as BlobPart], 'sample-left.pdf', { type: 'application/pdf' }), sides.left)
-    await loadFile(new File([samplePdf(['Bao cao thang 12', 'Doanh thu 138 trieu.', 'Chi phi 45 trieu.', 'Ghi chu: da ra soat.']) as BlobPart], 'sample-right.pdf', { type: 'application/pdf' }), sides.right)
-  } else if (mode.value === 'image') {
+  } else if (sample.id === 'excel') {
+    mode.value = 'table'
+    const left = sampleXlsx([
+      ['Tháng', 'Doanh thu', 'Chi phí'],
+      ['Tháng 10', 98000000, 41000000],
+      ['Tháng 11', 120000000, 45000000],
+      ['Tháng 12', 131000000, 47000000],
+    ])
+    const right = sampleXlsx([
+      ['Tháng', 'Doanh thu', 'Chi phí'],
+      ['Tháng 10', 98000000, 41000000],
+      ['Tháng 11', 124000000, 45000000],
+      ['Tháng 12', 138000000, 49000000],
+      ['Tháng 1', 142000000, 50000000],
+    ])
+    await loadFile(new File([left as BlobPart], 'doanh-thu-goc.xlsx'), sides.left)
+    await loadFile(new File([right as BlobPart], 'doanh-thu-moi.xlsx'), sides.right)
+  } else if (sample.id === 'tai-lieu') {
+    mode.value = 'document'
+    await loadFile(new File([samplePdf(['Bao cao thang 11', 'Doanh thu 120 trieu.', 'Chi phi 45 trieu.']) as BlobPart], 'bao-cao-thang-11.pdf', { type: 'application/pdf' }), sides.left)
+    await loadFile(new File([samplePdf(['Bao cao thang 12', 'Doanh thu 138 trieu.', 'Chi phi 45 trieu.', 'Ghi chu: da ra soat.']) as BlobPart], 'bao-cao-thang-12.pdf', { type: 'application/pdf' }), sides.right)
+  } else if (sample.id === 'anh') {
+    mode.value = 'image'
     try {
       const [original, modified] = await Promise.all([sampleImage('sample-anh-goc.jpg'), sampleImage('sample-anh-moi.jpg')])
       await loadFile(original, sides.left)
@@ -920,27 +955,45 @@ async function loadSample() {
       return
     }
   } else {
+    mode.value = 'archive'
     const enc = new TextEncoder()
     const sampleTree = (files: Record<string, string>) =>
       Object.entries(files).map(([path, text]) => ({ path, bytes: enc.encode(text) }))
-    sides.left.folderFiles = sampleTree({ 'README.md': '# Du an\nBan 1.0\n', 'src/app.txt': 'xin chao\n', 'cu.txt': 'file cu\n' })
-    sides.right.folderFiles = sampleTree({ 'README.md': '# Du an\nBan 1.1\n', 'src/app.txt': 'xin chao\n', 'moi.txt': 'file moi\n' })
+    sides.left.folderFiles = sampleTree({
+      'README.md': '# Dự án DiffViet\nBản 1.0\n',
+      'src/app.txt': 'xin chào\n',
+      'docs/huong-dan.txt': 'Bước 1: mở trang.\n',
+      'cu.txt': 'file cũ sẽ bị xoá\n',
+    })
+    sides.right.folderFiles = sampleTree({
+      'README.md': '# Dự án DiffViet\nBản 1.1\n',
+      'src/app.txt': 'xin chào\n',
+      'docs/huong-dan.txt': 'Bước 1: mở trang.\nBước 2: chọn ví dụ mẫu.\n',
+      'moi.txt': 'file mới thêm\n',
+    })
     for (const side of ['left', 'right'] as const) {
       sides[side].name = `${sides[side].folderFiles.length} file (ví dụ mẫu)`
       sides[side].kind = 'archive'
       sides[side].label = vi.value ? 'Thư mục' : 'Folder'
       sides[side].bytes = null
+      sides[side].text = ''
     }
   }
   scheduleCompare()
 }
+
+onMounted(() => {
+  const querySample = useRoute().query.sample
+  if (typeof querySample === 'string' && sampleById(querySample)) void loadSampleById(querySample)
+})
 
 </script>
 
 <template>
   <section class="flex flex-col gap-4" :aria-label="vi ? 'So sánh định dạng' : 'Format comparison'">
     <div class="order-0 flex flex-wrap gap-2">
-      <IconBtn icon="sample" :label="vi ? 'Ví dụ mẫu' : 'Load sample'" @click="loadSample" />
+      <IconBtn icon="sample" :label="vi ? 'Ví dụ mẫu' : 'Load sample'" @click="showSamples = true" />
+      <SamplePicker v-if="showSamples" @close="showSamples = false" @select="loadSampleById" />
       <IconBtn icon="settings" :active="showOptions" :label="vi ? 'Tuỳ chọn so sánh' : 'Comparison options'" @click="showOptions = true" />
       <span v-if="running" role="status" class="flex items-center gap-2 text-sm text-neutral-500">
         <span class="h-4 w-4 animate-spin rounded-full border-2 border-teal-600 border-t-transparent" aria-hidden="true" />

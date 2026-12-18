@@ -9,6 +9,13 @@ dụng nên các mục dưới đây ghi thay đổi tài liệu và quyết đ�
 
 ## [Unreleased]
 
+### Added (10 ví dụ mẫu chọn được, 18/12/2026)
+
+- Nút ví dụ mở modal chọn 10 mẫu: hợp đồng text, code, JSON, CSV,
+  log, ảnh thumbnail, Excel (XLSX sinh trong trình duyệt), tài liệu
+  PDF, thư mục/ZIP và 3 bản hợp đồng nhiều bản. Mẫu khác khung tự
+  chuyển đúng trang công cụ và tự so sánh.
+
 ### Fixed (Tới vùng ảnh lệch, Space fit, 18/12/2026)
 
 - Nút "Tới vùng" trong Danh sách thay đổi đưa tâm vùng đúng vào giữa
