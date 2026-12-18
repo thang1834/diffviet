@@ -770,8 +770,8 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
                 <span class="font-normal text-neutral-500">({{ hunkSummary(item.row.hunkId) }})</span>
               </span>
               <span class="ml-auto flex flex-wrap gap-2">
-                <IconBtn icon="arrow-right" danger :active="hunkState(item.row.hunkId) === 'left'" :label="t('acceptLeft')" @click="decide(item.row.hunkId, 'left')" />
-                <IconBtn icon="arrow-left" :active="hunkState(item.row.hunkId) === 'right'" :label="t('acceptRight')" @click="decide(item.row.hunkId, 'right')" />
+                <IconBtn icon="arrow-left" danger :active="hunkState(item.row.hunkId) === 'left'" :label="t('acceptLeft')" @click="decide(item.row.hunkId, 'left')" />
+                <IconBtn icon="arrow-right" :active="hunkState(item.row.hunkId) === 'right'" :label="t('acceptRight')" @click="decide(item.row.hunkId, 'right')" />
               </span>
             </div>
             <div v-if="viewMode === 'side'" class="grid grid-cols-[2.75rem_minmax(0,1fr)_2.75rem_minmax(0,1fr)]">
@@ -786,7 +786,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
                   :class="effectiveRowSide(item.index) === 'left' ? 'border-red-600 bg-red-600 font-medium text-white' : 'border-neutral-300 bg-white/70 text-neutral-600 hover:border-red-400 dark:border-neutral-700 dark:bg-neutral-900/70 dark:text-neutral-300'"
                   :title="t('mergeRowLeftTitle')" :aria-pressed="effectiveRowSide(item.index) === 'left'"
                   @click.stop="decideRow(item.index, 'left')"
-                >→</button></span>
+                >←</button></span>
               <span class="select-none px-1 text-right text-neutral-500">{{ rowSign(item.row, 'right') }} {{ item.row.rightLine ?? '' }}</span>
               <span
                 class="relative px-2" :class="[item.row.type === 'add' ? 'diff-row-add' : item.row.type === 'change' ? 'diff-row-change-right' : item.row.rightText === null ? 'diff-row-empty' : '', item.row.rightText !== null ? 'diff-line-copyable' : '', item.row.type !== 'equal' ? 'pl-9' : '', copiedKey === `${item.index}-right` ? 'diff-line-copied' : '', wrapLines ? 'whitespace-pre-wrap break-all' : 'whitespace-pre']"
@@ -798,7 +798,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
                   :class="effectiveRowSide(item.index) === 'right' ? 'border-green-600 bg-green-600 font-medium text-white' : 'border-neutral-300 bg-white/70 text-neutral-600 hover:border-green-500 dark:border-neutral-700 dark:bg-neutral-900/70 dark:text-neutral-300'"
                   :title="t('mergeRowRightTitle')" :aria-pressed="effectiveRowSide(item.index) === 'right'"
                   @click.stop="decideRow(item.index, 'right')"
-                >←</button></span>
+                >→</button></span>
             </div>
             <template v-else>
               <div v-if="item.row.type === 'equal'" class="grid grid-cols-[2.75rem_minmax(0,1fr)]">
@@ -822,13 +822,13 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
                   :class="effectiveRowSide(item.index) === 'left' ? 'border-red-600 bg-red-600 font-medium text-white' : 'border-neutral-300 bg-white/70 text-neutral-600 hover:border-red-400 dark:border-neutral-700 dark:bg-neutral-900/70 dark:text-neutral-300'"
                   :title="t('mergeRowLeftTitle')" :aria-pressed="effectiveRowSide(item.index) === 'left'"
                   @click.stop="decideRow(item.index, 'left')"
-                >→</button><button
+                >←</button><button
                   v-if="item.row.type === 'remove'" type="button"
                   class="absolute right-8 top-0.5 flex h-5 w-6 items-center justify-center rounded border font-sans text-sm leading-none"
                   :class="effectiveRowSide(item.index) === 'right' ? 'border-green-600 bg-green-600 font-medium text-white' : 'border-neutral-300 bg-white/70 text-neutral-600 hover:border-green-500 dark:border-neutral-700 dark:bg-neutral-900/70 dark:text-neutral-300'"
                   :title="t('mergeRowRightTitle')" :aria-pressed="effectiveRowSide(item.index) === 'right'"
                   @click.stop="decideRow(item.index, 'right')"
-                >←</button></span>
+                >→</button></span>
                 </div>
                 <div v-if="item.row.rightText !== null" class="grid grid-cols-[2.75rem_minmax(0,1fr)]" :class="item.row.type === 'change' ? 'diff-row-change-right' : 'diff-row-add'">
                   <span class="select-none px-1 text-right">{{ item.row.type === 'change' ? '~' : '+' }} {{ item.row.rightLine }}</span>
@@ -842,13 +842,13 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
                   :class="effectiveRowSide(item.index) === 'right' ? 'border-green-600 bg-green-600 font-medium text-white' : 'border-neutral-300 bg-white/70 text-neutral-600 hover:border-green-500 dark:border-neutral-700 dark:bg-neutral-900/70 dark:text-neutral-300'"
                   :title="t('mergeRowRightTitle')" :aria-pressed="effectiveRowSide(item.index) === 'right'"
                   @click.stop="decideRow(item.index, 'right')"
-                >←</button><button
+                >→</button><button
                   v-if="item.row.type === 'add'" type="button"
                   class="absolute right-8 top-0.5 flex h-5 w-6 items-center justify-center rounded border font-sans text-sm leading-none"
                   :class="effectiveRowSide(item.index) === 'left' ? 'border-red-600 bg-red-600 font-medium text-white' : 'border-neutral-300 bg-white/70 text-neutral-600 hover:border-red-400 dark:border-neutral-700 dark:bg-neutral-900/70 dark:text-neutral-300'"
                   :title="t('mergeRowLeftTitle')" :aria-pressed="effectiveRowSide(item.index) === 'left'"
                   @click.stop="decideRow(item.index, 'left')"
-                >→</button></span>
+                >←</button></span>
                 </div>
               </template>
             </template>
@@ -860,8 +860,8 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
       </UButton>
 
       <div class="flex flex-wrap gap-2">
-        <IconBtn icon="arrow-left" :label="t('acceptAll')" @click="decideAll('right')" />
-        <IconBtn icon="arrow-right" danger :label="t('rejectAll')" @click="decideAll('left')" />
+        <IconBtn icon="arrow-right" :label="t('acceptAll')" @click="decideAll('right')" />
+        <IconBtn icon="arrow-left" danger :label="t('rejectAll')" @click="decideAll('left')" />
         <IconBtn icon="undo" :disabled="!undoStack.length" :label="t('undo')" @click="undoMerge" />
         <IconBtn icon="copy" :label="t('copyPatch')" @click="exportPatch(false)" />
         <DownloadMenu :label="t('download')" :options="downloadOptions" @select="onDownloadSelect" />
