@@ -260,6 +260,15 @@ export function parseXmlValue(text: string): unknown {
   return { [root.local]: xmlToValue(root) }
 }
 
+/** Canonical text for structural compare: parse, then sorted-key JSON. */
+export function canonicalStructuredText(
+  kind: 'json' | 'yaml' | 'xml',
+  text: string,
+): string {
+  const parse = kind === 'json' ? parseJson : kind === 'yaml' ? parseYaml : parseXmlValue
+  return canonicalJson(parse(text))
+}
+
 export function diffStructuredText(
   kind: 'json' | 'yaml' | 'xml',
   leftText: string,

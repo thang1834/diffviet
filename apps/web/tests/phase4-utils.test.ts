@@ -141,3 +141,73 @@ test('classifyDiffLink: GitHub links vs public URLs vs junk', () => {
   assert.equal(classifyDiffLink('https://localhost/x'), null)
   assert.equal(classifyDiffLink(''), null)
 })
+
+import { fetchChangedFile, fetchDiffLink, LinkFetchError } from '../app/utils/link-fetch.ts'
+
+const okText = (body: string) => async () => new Response(body, { status: 200 })
+
+test('link-fetch: GitHub file link loads content + file name', async () => {
+  const seen: string[] = []
+  const result = await fetchDiffLink('https://github.com/o/r/blob/main/docs/readme.md', '', {
+    fetchPublic: null,
+    fetchFn: (async (url: string) => { seen.push(url); return new Response('hello', { status: 200 }) }) as typeof fetch,
+  })
+  assert.deepEqual(seen, ['https://raw.githubusercontent.com/o/r/main/docs/readme.md'])
+  assert.equal(result.type, 'content')
+  if (result.type === 'content') {
+    assert.equal(result.text, 'hello')
+    assert.equal(result.name, 'readme.md')
+  }
+})
+
+test('link-fetch: commit link lists files, picked file loads', async () => {
+  const payload = { files: [{ filename: 'src/a.ts', raw_url: 'https://raw.example/a.ts', status: 'modified' }] }
+  const result = await fetchDiffLink('https://github.com/o/r/commit/abc123', '', {
+    fetchPublic: null,
+    fetchFn: (async () => Response.json(payload)) as typeof fetch,
+  })
+  assert.equal(result.type, 'files')
+  if (result.type === 'files') {
+    const picked = await fetchChangedFile(result.files[0]!, '', okText('code') as typeof fetch)
+    assert.equal(picked.text, 'code')
+    assert.equal(picked.name, 'a.ts')
+  }
+})
+
+test('link-fetch: public URL needs backend, bad link rejected', async () => {
+  await assert.rejects(
+    fetchDiffLink('https://example.com/file.txt', '', { fetchPublic: null }),
+    (err: unknown) => err instanceof LinkFetchError && err.code === 'url-fetch-disabled',
+  )
+  const viaServer = await fetchDiffLink('https://example.com/file.txt', '', {
+    fetchPublic: async url => ({ content: 'srv', finalUrl: url, size: 3 }),
+  })
+  assert.equal(viaServer.type === 'content' && viaServer.name, 'file.txt')
+  await assert.rejects(
+    fetchDiffLink('not a url', '', { fetchPublic: null }),
+    (err: unknown) => err instanceof LinkFetchError && err.code === 'bad-link',
+  )
+})
+
+import { detectStructuredKind } from '../app/utils/structured-compare.ts'
+import { canonicalStructuredText } from '../../../packages/format-core/src/structured.ts'
+
+test('structural: kind from language, file name, then content', () => {
+  assert.equal(detectStructuredKind({ language: 'yaml', leftName: 'a.txt', rightName: '', left: '', right: '' }), 'yaml')
+  assert.equal(detectStructuredKind({ language: 'plain', leftName: 'a.yml', rightName: '', left: '', right: '' }), 'yaml')
+  assert.equal(detectStructuredKind({ language: 'auto', leftName: 'original.txt', rightName: '', left: '{"a":1}', right: '' }), 'json')
+  assert.equal(detectStructuredKind({ language: 'auto', leftName: '', rightName: '', left: '<root/>', right: '' }), 'xml')
+  assert.equal(detectStructuredKind({ language: 'plain', leftName: 'a.txt', rightName: '', left: 'hello', right: '' }), null)
+})
+
+test('structural: canonical ignores key order and formatting', () => {
+  assert.equal(
+    canonicalStructuredText('json', '{"b":2,"a":{"y":1,"x":2}}'),
+    canonicalStructuredText('json', '{\n  "a": { "x": 2, "y": 1 },\n  "b": 2\n}'),
+  )
+  assert.equal(
+    canonicalStructuredText('yaml', 'b: 2\na: 1\n'),
+    canonicalStructuredText('yaml', 'a: 1\nb: 2\n'),
+  )
+  assert.throws(() => canonicalStructuredText('json', '{oops'))
+})

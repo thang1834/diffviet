@@ -11,7 +11,7 @@ export interface ToolPage {
   guideEn: string[]
   sampleLeft: string
   sampleRight: string
-  formatMode?: 'structured' | 'table' | 'document' | 'image' | 'archive'
+  formatMode?: 'table' | 'document' | 'image' | 'archive'
   formatKind?: string
 }
 
@@ -39,12 +39,12 @@ export const TOOL_PAGES: ToolPage[] = [
     sampleRight: 'function total(items, taxRate = 0.1) {\n  let sum = 0\n  for (const item of items) sum += item.price * item.qty\n  return sum * (1 + taxRate)\n}',
   },
   {
-    slug: 'json', language: 'json', formatMode: 'structured', formatKind: 'json',
+    slug: 'json', language: 'json',
     titleVi: 'So sánh JSON online', titleEn: 'Compare JSON online',
     introVi: 'So hai tài liệu JSON theo cấu trúc ngay trong trình duyệt: bỏ qua thứ tự key, báo khác theo đường dẫn $.path.',
     introEn: 'Compare two JSON documents structurally in your browser: key order ignored, changes reported by $.path.',
-    guideVi: ['Dán JSON hai phía; nên format đẹp (pretty-print) trước để diff theo dòng dễ đọc.', 'Bỏ qua khoảng trắng nếu hai bản format khác nhau.', 'Mẫu bỏ qua regex giúp loại timestamp/id thay đổi mỗi lần xuất.'],
-    guideEn: ['Paste JSON on both sides; pretty-print first for readable line diffs.', 'Ignore whitespace if the two copies are formatted differently.', 'Custom regex ignore rules can skip timestamps and volatile ids.'],
+    guideVi: ['Dán JSON hai phía; "So sánh theo cấu trúc" trong tuỳ chọn chuẩn hoá sắp xếp key nên đổi thứ tự key/format không tính là khác.', 'Tắt so sánh cấu trúc nếu muốn diff text nguyên văn.', 'Mẫu bỏ qua regex giúp loại timestamp/id thay đổi mỗi lần xuất.'],
+    guideEn: ['Paste JSON on both sides; "Structural compare" in options canonicalizes key order/formatting so they never count as changes.', 'Turn structural compare off for a verbatim text diff.', 'Custom regex ignore rules can skip timestamps and volatile ids.'],
     sampleLeft: '{\n  "name": "DiffViet",\n  "version": "1.0.0",\n  "private": true\n}',
     sampleRight: '{\n  "name": "DiffViet",\n  "version": "1.1.0",\n  "private": false,\n  "license": "UNLICENSED"\n}',
   },
@@ -79,7 +79,7 @@ export const TOOL_PAGES: ToolPage[] = [
     sampleRight: '# Hướng dẫn\n\n## Cài đặt\nChạy npm install rồi npm run dev.\n\n## Sử dụng\nMở trang, dán nội dung và bấm So sánh.',
   },
   {
-    slug: 'yaml', language: 'yaml', formatMode: 'structured', formatKind: 'yaml',
+    slug: 'yaml', language: 'yaml',
     titleVi: 'So sánh YAML online', titleEn: 'Compare YAML online',
     introVi: 'Diff YAML theo cấu trúc, bỏ qua thứ tự key, báo khác theo đường dẫn nút. Chạy 100% tại trình duyệt.',
     introEn: 'Structural YAML diff ignoring key order, changes by node path. Runs 100% in your browser.',
@@ -88,7 +88,7 @@ export const TOOL_PAGES: ToolPage[] = [
     sampleLeft: 'name: DiffViet\nserver:\n  port: 8080', sampleRight: 'server:\n  port: 9090\nname: DiffViet',
   },
   {
-    slug: 'xml', language: 'xml', formatMode: 'structured', formatKind: 'xml',
+    slug: 'xml', language: 'xml',
     titleVi: 'So sánh XML online', titleEn: 'Compare XML online',
     introVi: 'Diff XML theo cấu trúc nút và thuộc tính, không resolve entity ngoài (XXE-safe), tại trình duyệt.',
     introEn: 'XML diff by node structure and attributes, XXE-safe, in your browser.',

@@ -1,13 +1,14 @@
 <script setup lang="ts">
-// Phase 2 format tool: structured data, spreadsheets, documents,
-// images and folders — all parsed and compared on this device.
+// Phase 2 format tool: spreadsheets, documents, images and folders —
+// all parsed and compared on this device. JSON/YAML/XML live in the
+// text/code frame (DiffTool structural compare, Walter 18/12).
 // Heavy parsers are lazy-loaded per format and run in a worker.
-type Mode = 'structured' | 'table' | 'document' | 'image' | 'archive'
+type Mode = 'table' | 'document' | 'image' | 'archive'
 type Side = 'left' | 'right'
 
 const props = withDefaults(defineProps<{ initialMode?: Mode, initialKind?: string }>(), {
-  initialMode: 'structured',
-  initialKind: 'json',
+  initialMode: 'table',
+  initialKind: 'csv',
 })
 
 const { locale } = useLocale()
@@ -48,7 +49,6 @@ function paneLabel(index: number): string {
 const panesGridCls = computed(() => ({
   2: 'lg:grid-cols-2', 3: 'lg:grid-cols-3', 4: 'lg:grid-cols-2 xl:grid-cols-4',
 }[versionCount.value] ?? 'lg:grid-cols-2'))
-const structuredKind = ref(props.initialKind === 'yaml' || props.initialKind === 'xml' ? props.initialKind : 'json')
 const sides = reactive<Record<Side, SideState>>({ left: emptySide(), right: emptySide() })
 const errorMessage = ref('')
 const notice = ref('')
@@ -136,7 +136,6 @@ async function renderPdfVector() {
 watch(pdfVectorPage, renderPdfVector)
 
 const MODES: { id: Mode, vi: string, en: string }[] = [
-  { id: 'structured', vi: 'JSON / YAML / XML', en: 'JSON / YAML / XML' },
   { id: 'table', vi: 'CSV / Excel / ODS', en: 'CSV / Excel / ODS' },
   { id: 'document', vi: 'PDF / Word / PowerPoint', en: 'PDF / Word / PowerPoint' },
   { id: 'image', vi: 'Ảnh', en: 'Images' },
@@ -144,7 +143,6 @@ const MODES: { id: Mode, vi: string, en: string }[] = [
 ]
 
 const ACCEPT: Record<Mode, string> = {
-  structured: '.json,.yaml,.yml,.xml,.txt',
   table: '.csv,.tsv,.xlsx,.xlsm,.xls,.ods',
   document: '.pdf,.docx,.pptx',
   image: 'image/*',
@@ -158,7 +156,6 @@ function esc(text: unknown): string {
 }
 
 function modeForKind(kind: string): Mode | null {
-  if (kind === 'json' || kind === 'yaml' || kind === 'xml') return 'structured'
   if (kind === 'csv' || kind === 'spreadsheet') return 'table'
   if (kind === 'pdf' || kind === 'docx' || kind === 'pptx') return 'document'
   if (kind === 'image') return 'image'
@@ -196,9 +193,11 @@ async function loadFile(file: File, state: SideState) {
     state.lineEndings = ''
   }
   const targetMode = modeForKind(detected.kind)
-  if (targetMode) {
-    mode.value = targetMode
-    if (targetMode === 'structured') structuredKind.value = detected.kind
+  if (targetMode) mode.value = targetMode
+  else if (['json', 'yaml', 'xml'].includes(detected.kind)) {
+    errorMessage.value = vi.value
+      ? 'JSON/YAML/XML so ở khung text/code (trang JSON trên header) với tuỳ chọn so sánh theo cấu trúc.'
+      : 'JSON/YAML/XML are compared in the text/code frame (JSON page in the header) with structural compare.'
   }
   if (assessment.messageVi) notice.value = vi.value ? assessment.messageVi : assessment.messageEn
 }
@@ -304,31 +303,6 @@ function setReport(title: string, summaryText: string, sections: any[]) {
 
 const changeClass = (type: string) => type === 'added' ? 'diff-row-add' : type === 'removed' ? 'diff-row-remove' : 'diff-row-change-right'
 const changeSign = (type: string) => type === 'added' ? '+' : type === 'removed' ? '−' : '~'
-
-async function compareStructured() {
-  const structured = await import('@diffviet/format-core/structured')
-  const result = structured.diffStructuredText(
-    structuredKind.value as 'json' | 'yaml' | 'xml', sides.left.text, sides.right.text,
-  )
-  const summaryText = `+${result.stats.added} / −${result.stats.removed} / ~${result.stats.changed}`
-  const rows = result.changes.map(change => `
-    <tr class="${changeClass(change.type)}"><td>${changeSign(change.type)}</td>
-    <td class="font-mono">${esc(change.path)}</td>
-    <td class="font-mono">${esc(change.left === undefined ? '' : JSON.stringify(change.left))}</td>
-    <td class="font-mono">${esc(change.right === undefined ? '' : JSON.stringify(change.right))}</td></tr>`).join('')
-  resultHtml.value = result.changes.length
-    ? `<table class="w-full text-sm"><thead><tr><th></th><th class="text-left">Path</th><th class="text-left">${vi.value ? 'Bản gốc' : 'Original'}</th><th class="text-left">${vi.value ? 'Bản mới' : 'Modified'}</th></tr></thead><tbody>${rows}</tbody></table>
-       <details class="mt-3" open><summary class="cursor-pointer text-sm font-medium">${vi.value ? 'Bản chuẩn hoá (sắp xếp key)' : 'Canonical form (sorted keys)'}</summary>
-       <div class="grid gap-3 lg:grid-cols-2 mt-2"><pre class="overflow-auto rounded border p-3 text-xs">${esc(result.leftCanonical)}</pre><pre class="overflow-auto rounded border p-3 text-xs">${esc(result.rightCanonical)}</pre></div></details>`
-    : `<p class="rounded-md bg-green-50 p-3 text-green-900 dark:bg-green-950 dark:text-green-100">${vi.value ? 'Không có khác biệt cấu trúc (thứ tự key không tính).' : 'No structural differences (key order ignored).'}</p>`
-  setReport(`DiffViet ${structuredKind.value.toUpperCase()}`, summaryText, [{
-    heading: structuredKind.value.toUpperCase(),
-    lines: result.changes.map(c => ({
-      type: c.type,
-      text: `${c.path}: ${c.left === undefined ? '' : JSON.stringify(c.left)} → ${c.right === undefined ? '' : JSON.stringify(c.right)}`,
-    })),
-  }])
-}
 
 async function loadWorkbookSide(side: Side): Promise<any[]> {
   const state = sides[side]
@@ -571,8 +545,7 @@ async function compareArchive() {
 }
 
 async function runComparePair() {
-  if (mode.value === 'structured') await compareStructured()
-  else if (mode.value === 'table') await compareTable()
+  if (mode.value === 'table') await compareTable()
   else if (mode.value === 'document') await compareDocument()
   else if (mode.value === 'image') await compareImage()
   else await compareArchive()
@@ -740,18 +713,7 @@ async function samplePng(variant: 'left' | 'right'): Promise<Uint8Array> {
 }
 
 async function loadSample() {
-  if (mode.value === 'structured') {
-    if (structuredKind.value === 'json') {
-      sides.left.text = '{\n  "name": "DiffViet",\n  "price": 10,\n  "tags": ["a"]\n}'
-      sides.right.text = '{\n  "price": 12,\n  "name": "DiffViet",\n  "tags": ["a", "b"]\n}'
-    } else if (structuredKind.value === 'yaml') {
-      sides.left.text = 'name: DiffViet\nserver:\n  port: 8080\n'
-      sides.right.text = 'server:\n  port: 9090\nname: DiffViet\n'
-    } else {
-      sides.left.text = '<root><item id="1">một</item></root>'
-      sides.right.text = '<root><item id="1">một sửa</item><item id="2">hai</item></root>'
-    }
-  } else if (mode.value === 'table') {
+  if (mode.value === 'table') {
     sides.left.text = 'ma,ten,gia\nA01,Áo thun,150000\nA02,Quần jean,350000\n'
     sides.right.text = 'ma,ten,gia\nA01,Áo thun,165000\nA03,Mũ lưỡi trai,90000\n'
     sides.left.kind = 'csv'
@@ -794,13 +756,6 @@ async function loadSample() {
       >
         {{ vi ? item.vi : item.en }}
       </UButton>
-      <label v-if="mode === 'structured'" class="text-sm">
-        <select v-model="structuredKind" class="rounded-md border border-neutral-300 bg-transparent px-2 py-1 dark:border-neutral-700">
-          <option value="json">JSON</option>
-          <option value="yaml">YAML</option>
-          <option value="xml">XML</option>
-        </select>
-      </label>
       <label class="text-sm">{{ vi ? 'Số bản so sánh' : 'Versions to compare' }}
         <select v-model.number="versionCount" class="ml-1 rounded-md border border-neutral-300 bg-transparent px-2 py-1 dark:border-neutral-700">
           <option v-for="n in [2, 3, 4]" :key="n" :value="n">{{ n }}</option>
@@ -817,7 +772,7 @@ async function loadSample() {
         @dragover.prevent="dragSide = pane.key" @dragleave="dragSide = null" @drop="onDrop($event, pane)"
       >
         <EditorPane
-          v-if="mode === 'structured' || mode === 'table'"
+          v-if="mode === 'table'"
           v-model="pane.state.text" :rows="10" :vi="vi" :accept="ACCEPT[mode]"
           :label="paneLabel(pane.index)"
           :sublabel="pane.state.name ? `${pane.state.name}${pane.state.label ? ` · ${pane.state.label}` : ''}${pane.state.encoding ? ` · ${pane.state.encoding} · ${pane.state.lineEndings}` : ''}` : ''"
@@ -853,7 +808,7 @@ async function loadSample() {
             </span>
           </div>
         </template>
-        <p v-if="mode !== 'structured' && mode !== 'table'" class="py-8 text-center text-sm text-neutral-500">
+        <p v-if="mode !== 'table'" class="py-8 text-center text-sm text-neutral-500">
           {{ pane.state.name || (vi ? 'Kéo-thả file vào đây hoặc bấm icon upload' : 'Drop a file here or click the upload icon') }}
         </p>
       </div>

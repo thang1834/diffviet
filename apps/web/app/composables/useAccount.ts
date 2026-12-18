@@ -27,6 +27,7 @@ export interface DiffDefaults {
   algorithm?: 'myers' | 'patience' | 'histogram'
   /** How many versions DiffTool compares (2-5, default 2). */
   versionCount?: number
+  structuralCompare?: boolean
 }
 
 export interface AccountSettings {

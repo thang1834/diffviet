@@ -43,7 +43,6 @@ test('seo: sitemap lists exactly the public routes in vi/en/zh', () => {
   const publicPaths = [
     '',
     ...TOOL_PAGES.map(tool => `/tools/${tool.slug}`),
-    '/tools/github-diff',
     '/terms',
     '/desktop/sync',
     '/desktop/large',

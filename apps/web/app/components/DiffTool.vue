@@ -10,6 +10,7 @@ import type { HistoryEntry } from '../utils/idb'
 import type { DiffAlgorithm, EngineChoice } from '../utils/wasm-diff'
 import type { DiffDefaults } from '../composables/useAccount'
 import { clampVersionCount, extraVersionIndexes } from '../utils/multi-compare'
+import { detectStructuredKind } from '../utils/structured-compare'
 
 const props = withDefaults(defineProps<{
   presetLanguage?: Language
@@ -63,6 +64,17 @@ const versionCount = ref(2)
 const extraVersions = reactive([3, 4, 5].map(n => ({ text: '', name: `version-${n}.txt` })))
 const extraResults = ref<(DiffResult | null)[]>([null, null, null])
 const visibleExtras = computed(() => extraVersionIndexes(versionCount.value))
+// Structural compare (Walter 18/12): JSON/YAML/XML canonicalized before
+// diff (sorted keys) so key order/formatting is not a change. Default on
+// for the json/yaml/xml tool pages (preset language), off elsewhere.
+const structuralCompare = ref(['json', 'yaml', 'xml'].includes(props.presetLanguage))
+const structuralError = ref('')
+const canonicalPair = ref<{ left: string, right: string } | null>(null)
+const structuredKind = computed(() => detectStructuredKind({
+  language: effectiveLanguage.value,
+  leftName: leftName.value, rightName: rightName.value,
+  left: left.value, right: right.value,
+}))
 function versionLabel(n: number): string {
   return n === 1 ? t('original') : n === 2 ? t('modified') : t('versionN').replace('{n}', String(n))
 }
@@ -87,6 +99,23 @@ const showShortcuts = ref(false)
 const showOptions = ref(false)
 const dragSide = ref<'left' | 'right' | number | null>(null)
 const expandedSide = ref<'left' | 'right' | null>(null)
+// Link import (Walter 18/12): link icon per pane opens a modal that
+// loads a GitHub/public URL into that pane (formerly /tools/github-diff).
+const linkImportSide = ref<'left' | 'right' | number | null>(null)
+function linkImportLabel(): string {
+  if (linkImportSide.value === 'left') return t('original')
+  if (linkImportSide.value === 'right') return t('modified')
+  return versionLabel((linkImportSide.value ?? 0) + 1)
+}
+function onLinkLoaded(payload: { text: string, name: string }) {
+  const side = linkImportSide.value
+  if (side === 'left') { left.value = payload.text; leftName.value = payload.name }
+  else if (side === 'right') { right.value = payload.text; rightName.value = payload.name }
+  else if (typeof side === 'number') {
+    extraVersions[side - 2]!.text = payload.text
+    extraVersions[side - 2]!.name = payload.name
+  }
+}
 // Line-number gutter scroll offsets, kept in sync with each textarea.
 const gutterScroll = ref<Record<'left' | 'right', number>>({ left: 0, right: 0 })
 const textareaRefs: Partial<Record<'left' | 'right', HTMLTextAreaElement>> = {}
@@ -135,7 +164,33 @@ async function runDiff() {
       errorMessage.value = validation.errors.map(e => `${e.pattern}: ${e.message}`).join(' · ')
       return
     }
-    const outcome = await compute(left.value, right.value, options.value, engine.value, algorithm.value)
+    // Structural compare: canonicalize JSON/YAML/XML before diffing;
+    // a parse error is reported and the raw text is compared instead.
+    let diffLeft = left.value
+    let diffRight = right.value
+    let diffExtras = extraVersions.map(v => v.text)
+    canonicalPair.value = null
+    structuralError.value = ''
+    if (structuralCompare.value && structuredKind.value) {
+      try {
+        const structured = await import('@diffviet/format-core/structured')
+        const canon = (text: string) => text.trim()
+          ? structured.canonicalStructuredText(structuredKind.value!, text)
+          : text
+        diffLeft = canon(left.value)
+        diffRight = canon(right.value)
+        diffExtras = extraVersions.map(v => canon(v.text))
+        canonicalPair.value = { left: diffLeft, right: diffRight }
+      } catch (err) {
+        structuralError.value = (locale.value === 'vi'
+          ? `Không parse được ${structuredKind.value.toUpperCase()} để so sánh cấu trúc (${err instanceof Error ? err.message : String(err)}) — đã so text thường.`
+          : `Could not parse ${structuredKind.value.toUpperCase()} for structural compare (${err instanceof Error ? err.message : String(err)}) — compared raw text instead.`)
+        diffLeft = left.value
+        diffRight = right.value
+        diffExtras = extraVersions.map(v => v.text)
+      }
+    }
+    const outcome = await compute(diffLeft, diffRight, options.value, engine.value, algorithm.value)
     result.value = outcome.result
     rowDecisions.value = {}
     undoStack.value = []
@@ -152,7 +207,7 @@ async function runDiff() {
     for (const index of visibleExtras.value) {
       const extra = extraVersions[index - 2]!
       if (left.value || extra.text) {
-        extras[index - 2] = (await compute(left.value, extra.text, options.value, engine.value, algorithm.value)).result
+        extras[index - 2] = (await compute(diffLeft, diffExtras[index - 2]!, options.value, engine.value, algorithm.value)).result
       }
     }
     extraResults.value = extras
@@ -168,7 +223,7 @@ function scheduleDiff() {
   debounceTimer = setTimeout(runDiff, 350)
 }
 
-watch([left, right, () => extraVersions.map(v => v.text), versionCount, options, engine, algorithm], scheduleDiff, { deep: true })
+watch([left, right, () => extraVersions.map(v => v.text), versionCount, options, engine, algorithm, structuralCompare], scheduleDiff, { deep: true })
 
 function scheduleHistorySave() {
   if (!left.value || !right.value) return
@@ -208,7 +263,8 @@ const visibleItems = computed(() => displayItems.value.slice(0, renderLimit.valu
 
 const mergedText = computed(() => {
   if (!result.value) return ''
-  return applyMerge(left.value, right.value, result.value, { rows: rowDecisions.value })
+  const pair = canonicalPair.value ?? { left: left.value, right: right.value }
+  return applyMerge(pair.left, pair.right, result.value, { rows: rowDecisions.value })
 })
 
 // Download name follows the detected/chosen language so the merged file
@@ -415,7 +471,8 @@ async function copyText(text: string, message: string) {
 
 async function exportPatch(downloadIt: boolean) {
   const core = await import('@diffviet/diff-core')
-  const patch = core.createUnifiedPatch(left.value, right.value, {
+  const pair = canonicalPair.value ?? { left: left.value, right: right.value }
+  const patch = core.createUnifiedPatch(pair.left, pair.right, {
     leftName: leftName.value,
     rightName: rightName.value,
     contextLines: contextLines.value,
@@ -465,6 +522,7 @@ function currentDefaults(): DiffDefaults {
     engine: engine.value,
     algorithm: algorithm.value,
     versionCount: versionCount.value,
+    structuralCompare: structuralCompare.value,
   }
 }
 
@@ -485,6 +543,7 @@ function applyDefaults(defaults: DiffDefaults) {
   if (defaults.engine) engine.value = defaults.engine
   if (defaults.algorithm) algorithm.value = defaults.algorithm
   versionCount.value = clampVersionCount(defaults.versionCount, 2, 5)
+  if (typeof defaults.structuralCompare === 'boolean') structuralCompare.value = defaults.structuralCompare
 }
 
 async function saveDefaults() {
@@ -513,7 +572,7 @@ async function saveDefaults() {
 
 watch(
   [viewMode, granularity, ignoreWhitespace, ignoreCase, ignoreBlank, ignoreDiacritics,
-    customPatternsText, foldEnabled, wrapLines, language, contextLines, engine, algorithm, versionCount],
+    customPatternsText, foldEnabled, wrapLines, language, contextLines, engine, algorithm, versionCount, structuralCompare],
   () => {
     if (!defaultsReady || acct.state.value.status !== 'authed') return
     if (defaultsSaveTimer) clearTimeout(defaultsSaveTimer)
@@ -538,7 +597,8 @@ function rowSign(row: DiffRow, side: 'left' | 'right'): string {
 }
 
 function onKeydown(event: KeyboardEvent) {
-  if (event.key === 'Escape' && showShortcuts.value) { event.preventDefault(); showShortcuts.value = false }
+  if (event.key === 'Escape' && showHistory.value) { event.preventDefault(); showHistory.value = false }
+  else if (event.key === 'Escape' && showShortcuts.value) { event.preventDefault(); showShortcuts.value = false }
   else if (event.key === 'Escape' && showOptions.value) { event.preventDefault(); showOptions.value = false }
   else if (event.altKey && event.key === 'ArrowDown') { event.preventDefault(); goToHunk(1) }
   else if (event.altKey && event.key === 'ArrowUp') { event.preventDefault(); goToHunk(-1) }
@@ -625,17 +685,39 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
       <IconBtn icon="settings" :active="showOptions" :label="locale === 'vi' ? 'Tuỳ chọn so sánh' : 'Comparison options'" @click="showOptions = true" />
     </div>
 
-    <div v-if="showHistory" class="rounded-lg border border-neutral-200 p-3 dark:border-neutral-800">
-      <div v-if="showHistory" class="space-y-2">
-        <p v-if="!history.length" class="text-sm">{{ t('historyEmpty') }}</p>
-        <div v-for="entry in history" :key="entry.id" class="flex items-center gap-2 text-sm">
-          <button class="underline" @click="restoreHistory(entry)">{{ entry.title }}</button>
-          <span class="text-neutral-500">{{ new Date(entry.createdAt).toLocaleString(locale === 'vi' ? 'vi-VN' : 'en-US') }}</span>
-          <UButton size="xs" color="error" variant="ghost" @click="deleteHistory(entry.id).then(async () => history = await listHistory())">×</UButton>
+    <Teleport to="body">
+      <div
+        v-if="showHistory"
+        class="fixed inset-0 z-[60] flex items-start justify-center bg-neutral-950/40 p-4 backdrop-blur-sm"
+        @click.self="showHistory = false"
+      >
+        <div
+          role="dialog" aria-modal="true" :aria-label="t('history')"
+          class="mt-[8vh] max-h-[84vh] w-full min-w-0 max-w-xl overflow-x-hidden overflow-y-auto rounded-xl bg-white shadow-2xl ring-1 ring-neutral-200 dark:bg-neutral-900 dark:ring-neutral-700"
+        >
+          <div class="flex items-center justify-between gap-3 border-b border-neutral-200 px-4 py-3 dark:border-neutral-700">
+            <h2 class="font-semibold">{{ t('history') }} ({{ history.length }})</h2>
+            <button
+              type="button"
+              class="shrink-0 rounded-md p-1.5 text-neutral-500 hover:bg-neutral-100 hover:text-neutral-800 dark:hover:bg-neutral-800 dark:hover:text-neutral-100"
+              :title="locale === 'vi' ? 'Đóng (Esc)' : 'Close (Esc)'" :aria-label="locale === 'vi' ? 'Đóng' : 'Close'"
+              @click="showHistory = false"
+            >
+              <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+            </button>
+          </div>
+          <div class="space-y-2 px-4 py-4">
+            <p v-if="!history.length" class="text-sm">{{ t('historyEmpty') }}</p>
+            <div v-for="entry in history" :key="entry.id" class="flex items-center gap-2 text-sm">
+              <button class="min-w-0 flex-1 truncate text-left underline" @click="restoreHistory(entry)">{{ entry.title }}</button>
+              <span class="shrink-0 text-neutral-500">{{ new Date(entry.createdAt).toLocaleString(locale === 'vi' ? 'vi-VN' : 'en-US') }}</span>
+              <UButton size="xs" color="error" variant="ghost" :aria-label="locale === 'vi' ? 'Xoá mục này' : 'Delete this entry'" @click="deleteHistory(entry.id).then(async () => history = await listHistory())">×</UButton>
+            </div>
+            <IconBtn v-if="history.length" icon="trash" danger :label="t('deleteAll')" @click="clearHistory().then(() => history = [])" />
+          </div>
         </div>
-        <IconBtn v-if="history.length" icon="trash" danger :label="t('deleteAll')" @click="clearHistory().then(() => history = [])" />
       </div>
-    </div>
+    </Teleport>
 
     <Teleport to="body">
       <div
@@ -705,6 +787,10 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
         <label class="flex min-w-0 items-center gap-2 text-sm"><input v-model="ignoreDiacritics" type="checkbox"> {{ t('ignoreDiacritics') }}</label>
         <label class="flex min-w-0 items-center gap-2 text-sm"><input v-model="foldEnabled" type="checkbox"> {{ t('fold') }}</label>
         <label class="flex min-w-0 items-center gap-2 text-sm"><input v-model="wrapLines" type="checkbox"> {{ t('wrap') }}</label>
+        <label v-if="structuredKind" class="flex min-w-0 items-center gap-2 text-sm">
+          <input v-model="structuralCompare" type="checkbox">
+          {{ locale === 'vi' ? `So sánh theo cấu trúc (${structuredKind.toUpperCase()}, bỏ qua thứ tự khoá/format)` : `Structural compare (${structuredKind.toUpperCase()}, ignore key order/formatting)` }}
+        </label>
         <label class="block min-w-0 text-sm sm:col-span-2">{{ t('customIgnore') }}
           <textarea v-model="customPatternsText" rows="2" class="mt-1 w-full rounded-md border border-neutral-300 bg-transparent p-2 font-mono text-xs dark:border-neutral-700" placeholder="\d{4}-\d{2}-\d{2}T[\d:]+&#10;build-\d+" />
         </label>
@@ -729,6 +815,9 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
           <span class="flex items-center gap-1">
           <button type="button" class="rounded-md p-1.5 text-neutral-500 hover:bg-neutral-100 hover:text-teal-700 dark:hover:bg-neutral-800 dark:hover:text-teal-300" :title="locale === 'vi' ? 'Phóng to để xem' : 'Expand to view'" :aria-label="locale === 'vi' ? 'Phóng to để xem' : 'Expand to view'" @click="expandedSide = side">
             <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" x2="14" y1="3" y2="10"/><line x1="3" x2="10" y1="21" y2="14"/></svg>
+          </button>
+          <button type="button" class="rounded-md p-1.5 text-neutral-500 hover:bg-neutral-100 hover:text-teal-700 dark:hover:bg-neutral-800 dark:hover:text-teal-300" :title="locale === 'vi' ? 'Nhập từ link GitHub / URL' : 'Import from GitHub / URL link'" :aria-label="locale === 'vi' ? 'Nhập từ link GitHub / URL' : 'Import from GitHub / URL link'" @click="linkImportSide = side">
+            <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
           </button>
           <label class="cursor-pointer rounded-md p-1.5 text-neutral-500 hover:bg-neutral-100 hover:text-teal-700 dark:hover:bg-neutral-800 dark:hover:text-teal-300" :title="t('openFile')" :aria-label="t('openFile')">
             <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" x2="12" y1="3" y2="15"/></svg>
@@ -756,7 +845,13 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
             v-model="extraVersions[index - 2]!.text" :label="versionLabel(index + 1)"
             :sublabel="displayFileName(extraVersions[index - 2]!.name)" accept="" :rows="12"
             :vi="locale === 'vi'" :placeholder="t('pasteHere')" @pick="onPick($event, index)"
-          />
+          >
+            <template #actions>
+              <button type="button" class="rounded-md p-1.5 text-neutral-500 hover:bg-neutral-100 hover:text-teal-700 dark:hover:bg-neutral-800 dark:hover:text-teal-300" :title="locale === 'vi' ? 'Nhập từ link GitHub / URL' : 'Import from GitHub / URL link'" :aria-label="locale === 'vi' ? 'Nhập từ link GitHub / URL' : 'Import from GitHub / URL link'" @click="linkImportSide = index">
+                <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
+              </button>
+            </template>
+          </EditorPane>
         </div>
       </div>
     </div>
@@ -776,6 +871,9 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
           <span class="flex items-center gap-1">
           <button type="button" class="rounded-md p-1.5 text-neutral-500 hover:bg-neutral-100 hover:text-teal-700 dark:hover:bg-neutral-800 dark:hover:text-teal-300" :title="locale === 'vi' ? 'Phóng to để xem' : 'Expand to view'" :aria-label="locale === 'vi' ? 'Phóng to để xem' : 'Expand to view'" @click="expandedSide = side">
             <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" x2="14" y1="3" y2="10"/><line x1="3" x2="10" y1="21" y2="14"/></svg>
+          </button>
+          <button type="button" class="rounded-md p-1.5 text-neutral-500 hover:bg-neutral-100 hover:text-teal-700 dark:hover:bg-neutral-800 dark:hover:text-teal-300" :title="locale === 'vi' ? 'Nhập từ link GitHub / URL' : 'Import from GitHub / URL link'" :aria-label="locale === 'vi' ? 'Nhập từ link GitHub / URL' : 'Import from GitHub / URL link'" @click="linkImportSide = side">
+            <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
           </button>
           <label class="cursor-pointer rounded-md p-1.5 text-neutral-500 hover:bg-neutral-100 hover:text-teal-700 dark:hover:bg-neutral-800 dark:hover:text-teal-300" :title="t('openFile')" :aria-label="t('openFile')">
             <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" x2="12" y1="3" y2="15"/></svg>
@@ -818,9 +916,20 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
           v-model="extraVersions[index - 2]!.text" :label="versionLabel(index + 1)"
           :sublabel="displayFileName(extraVersions[index - 2]!.name)" accept="" :rows="12"
           :vi="locale === 'vi'" :placeholder="t('pasteHere')" @pick="onPick($event, index)"
-        />
+        >
+          <template #actions>
+            <button type="button" class="rounded-md p-1.5 text-neutral-500 hover:bg-neutral-100 hover:text-teal-700 dark:hover:bg-neutral-800 dark:hover:text-teal-300" :title="locale === 'vi' ? 'Nhập từ link GitHub / URL' : 'Import from GitHub / URL link'" :aria-label="locale === 'vi' ? 'Nhập từ link GitHub / URL' : 'Import from GitHub / URL link'" @click="linkImportSide = index">
+              <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
+            </button>
+          </template>
+        </EditorPane>
       </div>
     </div>
+
+    <LinkImportModal
+      v-if="linkImportSide !== null" :label="linkImportLabel()" :vi="locale === 'vi'"
+      @close="linkImportSide = null" @loaded="onLinkLoaded"
+    />
 
     <div v-if="expandedSide" class="fixed inset-0 z-50 flex flex-col bg-white p-4 dark:bg-neutral-950" role="dialog" aria-modal="true" :aria-label="expandedSide === 'left' ? t('original') : t('modified')">
       <div class="mb-3 flex items-center justify-between gap-2">
@@ -852,6 +961,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
     </div>
 
     <p v-if="errorMessage" role="alert" class="rounded-md bg-red-50 p-3 text-sm text-red-800 dark:bg-red-950 dark:text-red-200">{{ errorMessage }}</p>
+    <p v-if="structuralError" role="alert" class="rounded-md bg-amber-50 p-3 text-sm text-amber-900 dark:bg-amber-950 dark:text-amber-100">{{ structuralError }}</p>
     <p v-if="notice" role="status" class="rounded-md bg-teal-50 p-3 text-sm text-teal-900 dark:bg-teal-950 dark:text-teal-100">{{ notice }}</p>
 
     <div v-if="result" class="space-y-3">
@@ -981,13 +1091,6 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
         {{ t('showMore') }} ({{ displayItems.length - renderLimit }})
       </UButton>
 
-      <div class="flex flex-wrap gap-2">
-        <IconBtn icon="undo" :disabled="!undoStack.length" :label="t('undo')" @click="undoMerge" />
-        <IconBtn icon="copy" :label="t('copyPatch')" @click="exportPatch(false)" />
-        <DownloadMenu :label="t('download')" :options="downloadOptions" @select="onDownloadSelect" />
-        <IconBtn icon="share" primary :label="t('share')" @click="shareLink" />
-        <IconBtn icon="lock" :active="showShareCreate" :label="t('shareLink')" @click="showShareCreate = !showShareCreate" />
-      </div>
       <AiSummaryPanel :result="result" :left-name="leftName" :right-name="rightName" />
       <LazyShareCreateForm
         v-if="showShareCreate"
@@ -997,12 +1100,16 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
         :initial-right-name="rightName"
       />
 
-      <div v-if="result.stats.hunks" class="rounded-lg border border-neutral-200 p-3 dark:border-neutral-800">
+      <div class="rounded-lg border border-neutral-200 p-3 dark:border-neutral-800">
         <EditorPane
           :model-value="mergedText" :label="t('mergedResult')" :sublabel="mergedFileName" :rows="10" readonly copy-all-on-click
           :vi="locale === 'vi'"
         >
           <template #actions>
+            <IconBtn icon="undo" :disabled="!undoStack.length" :label="t('undo')" @click="undoMerge" />
+            <IconBtn icon="copy" :label="t('copyPatch')" @click="exportPatch(false)" />
+            <IconBtn icon="share" primary :label="t('share')" @click="shareLink" />
+            <IconBtn icon="lock" :active="showShareCreate" :label="t('shareLink')" @click="showShareCreate = !showShareCreate" />
             <IconBtn icon="copy" :label="locale === 'vi' ? 'Copy toàn bộ kết quả' : 'Copy whole result'" @click="copyMerged" />
             <DownloadMenu align="right" :label="t('download')" :options="downloadOptions" @select="onDownloadSelect" />
           </template>
