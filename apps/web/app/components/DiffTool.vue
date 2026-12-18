@@ -541,7 +541,6 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
       <span class="mx-1 hidden h-6 w-px bg-neutral-300 dark:bg-neutral-700 sm:block" />
       <IconBtn icon="type" :active="editorMode === 'textarea'" :label="t('editorTextarea')" @click="editorMode = 'textarea'" />
       <IconBtn icon="code" :active="editorMode === 'codemirror'" :label="t('editorCodeMirror')" @click="editorMode = 'codemirror'" />
-      <IconBtn icon="keyboard" :active="showShortcuts" :label="`${t('shortcuts')} (Ctrl+K)`" @click="showShortcuts = true" />
       <label class="text-sm">{{ t('granularity') }}
         <select v-model="granularity" class="ml-1 rounded-md border border-neutral-300 bg-transparent px-2 py-1 dark:border-neutral-700">
           <option value="line">{{ t('line') }}</option>
