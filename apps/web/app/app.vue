@@ -3,6 +3,19 @@ const { t, prefix, locale } = useLocale()
 const colorMode = useColorMode()
 const route = useRoute()
 // Folder sync is a desktop-app feature: only show its nav link inside Tauri.
+const toolTabs = computed(() => [
+  { slug: 'text', label: 'Text', match: ['text', 'code', 'json', 'yaml', 'xml', 'log', 'markdown'] },
+  { slug: 'image', label: locale.value === 'vi' ? 'Ảnh' : locale.value === 'zh' ? '图片' : 'Images', match: ['image'] },
+  { slug: 'pdf', label: locale.value === 'vi' ? 'Tài liệu' : locale.value === 'zh' ? '文档' : 'Documents', match: ['pdf', 'word', 'powerpoint'] },
+  { slug: 'excel', label: 'Excel', match: ['excel', 'csv'] },
+  { slug: 'folder', label: locale.value === 'vi' ? 'Thư mục' : locale.value === 'zh' ? '文件夹' : 'Folders', match: ['folder'] },
+])
+function isActiveTab(tab: { match: string[] }): boolean {
+  const path = route.path.replace(/^\/(en|zh)(?=\/|$)/, '')
+  if (path === '/' || path === '') return tab.match.includes('text')
+  const slug = path.match(/^\/tools\/([^/]+)/)?.[1]
+  return !!slug && tab.match.includes(slug)
+}
 const isDesktopApp = ref(false)
 onMounted(() => { isDesktopApp.value = isDesktop() })
 const siteUrl = useRuntimeConfig().public.siteUrl as string
@@ -43,10 +56,13 @@ useHead({
           <NuxtLink :to="prefix || '/'" class="text-xl font-bold text-teal-700 dark:text-teal-300">
             DiffViet
           </NuxtLink>
-          <nav class="flex flex-wrap items-center gap-3 text-sm" :aria-label="t('tools')">
-            <NuxtLink :to="`${prefix}/tools/text`" class="hover:underline">Text</NuxtLink>
-            <NuxtLink :to="`${prefix}/tools/csv`" class="hover:underline">{{ locale === 'vi' ? 'Định dạng file' : locale === 'zh' ? '文件格式' : 'File formats' }}</NuxtLink>
-            <NuxtLink v-if="isDesktopApp" :to="`${prefix}/desktop/sync`" class="hover:underline">{{ t('desktop') }}</NuxtLink>
+          <nav class="flex flex-wrap items-center gap-1 text-sm" :aria-label="t('tools')">
+            <NuxtLink
+              v-for="tab in toolTabs" :key="tab.slug" :to="`${prefix}/tools/${tab.slug}`"
+              class="rounded-md px-3 py-1.5 hover:bg-neutral-100 dark:hover:bg-neutral-800"
+              :class="isActiveTab(tab) ? 'bg-teal-100 font-medium text-teal-800 dark:bg-teal-900 dark:text-teal-100' : ''"
+            >{{ tab.label }}</NuxtLink>
+            <NuxtLink v-if="isDesktopApp" :to="`${prefix}/desktop/sync`" class="rounded-md px-3 py-1.5 hover:bg-neutral-100 dark:hover:bg-neutral-800">{{ t('desktop') }}</NuxtLink>
           </nav>
           <nav class="ml-auto flex flex-wrap items-center gap-3 text-sm">
             <NuxtLink :to="`${prefix}/team`" class="hover:underline">{{ t('team') }}</NuxtLink>
