@@ -39,11 +39,11 @@ const csp = [
   "default-src 'self'",
   // 'wasm-unsafe-eval' lets the Rust/WASM diff core (#68) compile; it does
   // not allow eval() of JavaScript strings.
-  "script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'",
+  "script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' https://cdn.jsdelivr.net",
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data: blob:",
   "font-src 'self' data:",
-  `connect-src 'self' https://api.github.com https://raw.githubusercontent.com https://github.com${apiOrigin ? ` ${apiOrigin}` : ''}${aiOrigin ? ` ${aiOrigin}` : ''}`,
+  `connect-src 'self' https://api.github.com https://raw.githubusercontent.com https://github.com https://cdn.jsdelivr.net${apiOrigin ? ` ${apiOrigin}` : ''}${aiOrigin ? ` ${aiOrigin}` : ''}`,
   "worker-src 'self' blob:",
   "object-src 'none'",
   "base-uri 'self'",
@@ -102,7 +102,7 @@ export default defineNuxtConfig({
       routes: [
         '/', '/tools/text', '/tools/code', '/tools/json', '/tools/csv', '/tools/log', '/tools/markdown',
         '/tools/yaml', '/tools/xml', '/tools/excel', '/tools/pdf', '/tools/word', '/tools/powerpoint', '/tools/image', '/tools/folder',
-        '/terms', '/account', '/share/new', '/team', '/admin',
+        '/terms', '/cong-cu', '/account', '/share/new', '/team', '/admin',
         // Desktop-only pages (#66/#67): prerendered so the Tauri shell
         // can load them offline; on plain web they explain the app is needed.
         '/desktop/sync', '/desktop/large',
@@ -133,7 +133,7 @@ export default defineNuxtConfig({
           'X-Content-Type-Options': 'nosniff',
           'Referrer-Policy': 'no-referrer',
           'X-Frame-Options': 'DENY',
-          'Permissions-Policy': 'camera=(), microphone=(), geolocation=()',
+          'Permissions-Policy': 'camera=(self), microphone=(self), geolocation=()',
         },
       },
     },

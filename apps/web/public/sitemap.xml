@@ -383,4 +383,429 @@
     <xhtml:link rel="alternate" hreflang="zh" href="https://thang1834.github.io/diffviet/zh/desktop/large/"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://thang1834.github.io/diffviet/desktop/large/"/>
   </url>
+  <url>
+    <loc>https://thang1834.github.io/diffviet/cong-cu/</loc>
+    <xhtml:link rel="alternate" hreflang="vi" href="https://thang1834.github.io/diffviet/cong-cu/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://thang1834.github.io/diffviet/cong-cu/"/>
+  </url>
+  <url>
+    <loc>https://thang1834.github.io/diffviet/cong-cu/ascii-text-drawer/</loc>
+    <xhtml:link rel="alternate" hreflang="vi" href="https://thang1834.github.io/diffviet/cong-cu/ascii-text-drawer/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://thang1834.github.io/diffviet/cong-cu/ascii-text-drawer/"/>
+  </url>
+  <url>
+    <loc>https://thang1834.github.io/diffviet/cong-cu/base64-file-converter/</loc>
+    <xhtml:link rel="alternate" hreflang="vi" href="https://thang1834.github.io/diffviet/cong-cu/base64-file-converter/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://thang1834.github.io/diffviet/cong-cu/base64-file-converter/"/>
+  </url>
+  <url>
+    <loc>https://thang1834.github.io/diffviet/cong-cu/base64-string-converter/</loc>
+    <xhtml:link rel="alternate" hreflang="vi" href="https://thang1834.github.io/diffviet/cong-cu/base64-string-converter/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://thang1834.github.io/diffviet/cong-cu/base64-string-converter/"/>
+  </url>
+  <url>
+    <loc>https://thang1834.github.io/diffviet/cong-cu/basic-auth-generator/</loc>
+    <xhtml:link rel="alternate" hreflang="vi" href="https://thang1834.github.io/diffviet/cong-cu/basic-auth-generator/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://thang1834.github.io/diffviet/cong-cu/basic-auth-generator/"/>
+  </url>
+  <url>
+    <loc>https://thang1834.github.io/diffviet/cong-cu/bcrypt/</loc>
+    <xhtml:link rel="alternate" hreflang="vi" href="https://thang1834.github.io/diffviet/cong-cu/bcrypt/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://thang1834.github.io/diffviet/cong-cu/bcrypt/"/>
+  </url>
+  <url>
+    <loc>https://thang1834.github.io/diffviet/cong-cu/benchmark-builder/</loc>
+    <xhtml:link rel="alternate" hreflang="vi" href="https://thang1834.github.io/diffviet/cong-cu/benchmark-builder/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://thang1834.github.io/diffviet/cong-cu/benchmark-builder/"/>
+  </url>
+  <url>
+    <loc>https://thang1834.github.io/diffviet/cong-cu/bip39-generator/</loc>
+    <xhtml:link rel="alternate" hreflang="vi" href="https://thang1834.github.io/diffviet/cong-cu/bip39-generator/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://thang1834.github.io/diffviet/cong-cu/bip39-generator/"/>
+  </url>
+  <url>
+    <loc>https://thang1834.github.io/diffviet/cong-cu/camera-recorder/</loc>
+    <xhtml:link rel="alternate" hreflang="vi" href="https://thang1834.github.io/diffviet/cong-cu/camera-recorder/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://thang1834.github.io/diffviet/cong-cu/camera-recorder/"/>
+  </url>
+  <url>
+    <loc>https://thang1834.github.io/diffviet/cong-cu/case-converter/</loc>
+    <xhtml:link rel="alternate" hreflang="vi" href="https://thang1834.github.io/diffviet/cong-cu/case-converter/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://thang1834.github.io/diffviet/cong-cu/case-converter/"/>
+  </url>
+  <url>
+    <loc>https://thang1834.github.io/diffviet/cong-cu/chmod-calculator/</loc>
+    <xhtml:link rel="alternate" hreflang="vi" href="https://thang1834.github.io/diffviet/cong-cu/chmod-calculator/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://thang1834.github.io/diffviet/cong-cu/chmod-calculator/"/>
+  </url>
+  <url>
+    <loc>https://thang1834.github.io/diffviet/cong-cu/chronometer/</loc>
+    <xhtml:link rel="alternate" hreflang="vi" href="https://thang1834.github.io/diffviet/cong-cu/chronometer/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://thang1834.github.io/diffviet/cong-cu/chronometer/"/>
+  </url>
+  <url>
+    <loc>https://thang1834.github.io/diffviet/cong-cu/color-converter/</loc>
+    <xhtml:link rel="alternate" hreflang="vi" href="https://thang1834.github.io/diffviet/cong-cu/color-converter/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://thang1834.github.io/diffviet/cong-cu/color-converter/"/>
+  </url>
+  <url>
+    <loc>https://thang1834.github.io/diffviet/cong-cu/crontab-generator/</loc>
+    <xhtml:link rel="alternate" hreflang="vi" href="https://thang1834.github.io/diffviet/cong-cu/crontab-generator/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://thang1834.github.io/diffviet/cong-cu/crontab-generator/"/>
+  </url>
+  <url>
+    <loc>https://thang1834.github.io/diffviet/cong-cu/date-time-converter/</loc>
+    <xhtml:link rel="alternate" hreflang="vi" href="https://thang1834.github.io/diffviet/cong-cu/date-time-converter/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://thang1834.github.io/diffviet/cong-cu/date-time-converter/"/>
+  </url>
+  <url>
+    <loc>https://thang1834.github.io/diffviet/cong-cu/device-information/</loc>
+    <xhtml:link rel="alternate" hreflang="vi" href="https://thang1834.github.io/diffviet/cong-cu/device-information/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://thang1834.github.io/diffviet/cong-cu/device-information/"/>
+  </url>
+  <url>
+    <loc>https://thang1834.github.io/diffviet/cong-cu/docker-run-to-docker-compose-converter/</loc>
+    <xhtml:link rel="alternate" hreflang="vi" href="https://thang1834.github.io/diffviet/cong-cu/docker-run-to-docker-compose-converter/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://thang1834.github.io/diffviet/cong-cu/docker-run-to-docker-compose-converter/"/>
+  </url>
+  <url>
+    <loc>https://thang1834.github.io/diffviet/cong-cu/email-normalizer/</loc>
+    <xhtml:link rel="alternate" hreflang="vi" href="https://thang1834.github.io/diffviet/cong-cu/email-normalizer/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://thang1834.github.io/diffviet/cong-cu/email-normalizer/"/>
+  </url>
+  <url>
+    <loc>https://thang1834.github.io/diffviet/cong-cu/emoji-picker/</loc>
+    <xhtml:link rel="alternate" hreflang="vi" href="https://thang1834.github.io/diffviet/cong-cu/emoji-picker/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://thang1834.github.io/diffviet/cong-cu/emoji-picker/"/>
+  </url>
+  <url>
+    <loc>https://thang1834.github.io/diffviet/cong-cu/encryption/</loc>
+    <xhtml:link rel="alternate" hreflang="vi" href="https://thang1834.github.io/diffviet/cong-cu/encryption/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://thang1834.github.io/diffviet/cong-cu/encryption/"/>
+  </url>
+  <url>
+    <loc>https://thang1834.github.io/diffviet/cong-cu/eta-calculator/</loc>
+    <xhtml:link rel="alternate" hreflang="vi" href="https://thang1834.github.io/diffviet/cong-cu/eta-calculator/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://thang1834.github.io/diffviet/cong-cu/eta-calculator/"/>
+  </url>
+  <url>
+    <loc>https://thang1834.github.io/diffviet/cong-cu/git-memo/</loc>
+    <xhtml:link rel="alternate" hreflang="vi" href="https://thang1834.github.io/diffviet/cong-cu/git-memo/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://thang1834.github.io/diffviet/cong-cu/git-memo/"/>
+  </url>
+  <url>
+    <loc>https://thang1834.github.io/diffviet/cong-cu/hash-text/</loc>
+    <xhtml:link rel="alternate" hreflang="vi" href="https://thang1834.github.io/diffviet/cong-cu/hash-text/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://thang1834.github.io/diffviet/cong-cu/hash-text/"/>
+  </url>
+  <url>
+    <loc>https://thang1834.github.io/diffviet/cong-cu/hmac-generator/</loc>
+    <xhtml:link rel="alternate" hreflang="vi" href="https://thang1834.github.io/diffviet/cong-cu/hmac-generator/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://thang1834.github.io/diffviet/cong-cu/hmac-generator/"/>
+  </url>
+  <url>
+    <loc>https://thang1834.github.io/diffviet/cong-cu/html-entities/</loc>
+    <xhtml:link rel="alternate" hreflang="vi" href="https://thang1834.github.io/diffviet/cong-cu/html-entities/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://thang1834.github.io/diffviet/cong-cu/html-entities/"/>
+  </url>
+  <url>
+    <loc>https://thang1834.github.io/diffviet/cong-cu/html-wysiwyg-editor/</loc>
+    <xhtml:link rel="alternate" hreflang="vi" href="https://thang1834.github.io/diffviet/cong-cu/html-wysiwyg-editor/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://thang1834.github.io/diffviet/cong-cu/html-wysiwyg-editor/"/>
+  </url>
+  <url>
+    <loc>https://thang1834.github.io/diffviet/cong-cu/http-status-codes/</loc>
+    <xhtml:link rel="alternate" hreflang="vi" href="https://thang1834.github.io/diffviet/cong-cu/http-status-codes/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://thang1834.github.io/diffviet/cong-cu/http-status-codes/"/>
+  </url>
+  <url>
+    <loc>https://thang1834.github.io/diffviet/cong-cu/iban-validator-and-parser/</loc>
+    <xhtml:link rel="alternate" hreflang="vi" href="https://thang1834.github.io/diffviet/cong-cu/iban-validator-and-parser/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://thang1834.github.io/diffviet/cong-cu/iban-validator-and-parser/"/>
+  </url>
+  <url>
+    <loc>https://thang1834.github.io/diffviet/cong-cu/integer-base-converter/</loc>
+    <xhtml:link rel="alternate" hreflang="vi" href="https://thang1834.github.io/diffviet/cong-cu/integer-base-converter/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://thang1834.github.io/diffviet/cong-cu/integer-base-converter/"/>
+  </url>
+  <url>
+    <loc>https://thang1834.github.io/diffviet/cong-cu/ipv4-address-converter/</loc>
+    <xhtml:link rel="alternate" hreflang="vi" href="https://thang1834.github.io/diffviet/cong-cu/ipv4-address-converter/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://thang1834.github.io/diffviet/cong-cu/ipv4-address-converter/"/>
+  </url>
+  <url>
+    <loc>https://thang1834.github.io/diffviet/cong-cu/ipv4-range-expander/</loc>
+    <xhtml:link rel="alternate" hreflang="vi" href="https://thang1834.github.io/diffviet/cong-cu/ipv4-range-expander/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://thang1834.github.io/diffviet/cong-cu/ipv4-range-expander/"/>
+  </url>
+  <url>
+    <loc>https://thang1834.github.io/diffviet/cong-cu/ipv4-subnet-calculator/</loc>
+    <xhtml:link rel="alternate" hreflang="vi" href="https://thang1834.github.io/diffviet/cong-cu/ipv4-subnet-calculator/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://thang1834.github.io/diffviet/cong-cu/ipv4-subnet-calculator/"/>
+  </url>
+  <url>
+    <loc>https://thang1834.github.io/diffviet/cong-cu/ipv6-ula-generator/</loc>
+    <xhtml:link rel="alternate" hreflang="vi" href="https://thang1834.github.io/diffviet/cong-cu/ipv6-ula-generator/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://thang1834.github.io/diffviet/cong-cu/ipv6-ula-generator/"/>
+  </url>
+  <url>
+    <loc>https://thang1834.github.io/diffviet/cong-cu/json-minify/</loc>
+    <xhtml:link rel="alternate" hreflang="vi" href="https://thang1834.github.io/diffviet/cong-cu/json-minify/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://thang1834.github.io/diffviet/cong-cu/json-minify/"/>
+  </url>
+  <url>
+    <loc>https://thang1834.github.io/diffviet/cong-cu/json-to-csv/</loc>
+    <xhtml:link rel="alternate" hreflang="vi" href="https://thang1834.github.io/diffviet/cong-cu/json-to-csv/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://thang1834.github.io/diffviet/cong-cu/json-to-csv/"/>
+  </url>
+  <url>
+    <loc>https://thang1834.github.io/diffviet/cong-cu/json-to-toml/</loc>
+    <xhtml:link rel="alternate" hreflang="vi" href="https://thang1834.github.io/diffviet/cong-cu/json-to-toml/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://thang1834.github.io/diffviet/cong-cu/json-to-toml/"/>
+  </url>
+  <url>
+    <loc>https://thang1834.github.io/diffviet/cong-cu/json-to-xml/</loc>
+    <xhtml:link rel="alternate" hreflang="vi" href="https://thang1834.github.io/diffviet/cong-cu/json-to-xml/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://thang1834.github.io/diffviet/cong-cu/json-to-xml/"/>
+  </url>
+  <url>
+    <loc>https://thang1834.github.io/diffviet/cong-cu/json-to-yaml-converter/</loc>
+    <xhtml:link rel="alternate" hreflang="vi" href="https://thang1834.github.io/diffviet/cong-cu/json-to-yaml-converter/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://thang1834.github.io/diffviet/cong-cu/json-to-yaml-converter/"/>
+  </url>
+  <url>
+    <loc>https://thang1834.github.io/diffviet/cong-cu/json-viewer/</loc>
+    <xhtml:link rel="alternate" hreflang="vi" href="https://thang1834.github.io/diffviet/cong-cu/json-viewer/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://thang1834.github.io/diffviet/cong-cu/json-viewer/"/>
+  </url>
+  <url>
+    <loc>https://thang1834.github.io/diffviet/cong-cu/jwt-parser/</loc>
+    <xhtml:link rel="alternate" hreflang="vi" href="https://thang1834.github.io/diffviet/cong-cu/jwt-parser/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://thang1834.github.io/diffviet/cong-cu/jwt-parser/"/>
+  </url>
+  <url>
+    <loc>https://thang1834.github.io/diffviet/cong-cu/keycode-info/</loc>
+    <xhtml:link rel="alternate" hreflang="vi" href="https://thang1834.github.io/diffviet/cong-cu/keycode-info/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://thang1834.github.io/diffviet/cong-cu/keycode-info/"/>
+  </url>
+  <url>
+    <loc>https://thang1834.github.io/diffviet/cong-cu/list-converter/</loc>
+    <xhtml:link rel="alternate" hreflang="vi" href="https://thang1834.github.io/diffviet/cong-cu/list-converter/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://thang1834.github.io/diffviet/cong-cu/list-converter/"/>
+  </url>
+  <url>
+    <loc>https://thang1834.github.io/diffviet/cong-cu/lorem-ipsum-generator/</loc>
+    <xhtml:link rel="alternate" hreflang="vi" href="https://thang1834.github.io/diffviet/cong-cu/lorem-ipsum-generator/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://thang1834.github.io/diffviet/cong-cu/lorem-ipsum-generator/"/>
+  </url>
+  <url>
+    <loc>https://thang1834.github.io/diffviet/cong-cu/mac-address-generator/</loc>
+    <xhtml:link rel="alternate" hreflang="vi" href="https://thang1834.github.io/diffviet/cong-cu/mac-address-generator/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://thang1834.github.io/diffviet/cong-cu/mac-address-generator/"/>
+  </url>
+  <url>
+    <loc>https://thang1834.github.io/diffviet/cong-cu/mac-address-lookup/</loc>
+    <xhtml:link rel="alternate" hreflang="vi" href="https://thang1834.github.io/diffviet/cong-cu/mac-address-lookup/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://thang1834.github.io/diffviet/cong-cu/mac-address-lookup/"/>
+  </url>
+  <url>
+    <loc>https://thang1834.github.io/diffviet/cong-cu/markdown-to-html/</loc>
+    <xhtml:link rel="alternate" hreflang="vi" href="https://thang1834.github.io/diffviet/cong-cu/markdown-to-html/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://thang1834.github.io/diffviet/cong-cu/markdown-to-html/"/>
+  </url>
+  <url>
+    <loc>https://thang1834.github.io/diffviet/cong-cu/math-evaluator/</loc>
+    <xhtml:link rel="alternate" hreflang="vi" href="https://thang1834.github.io/diffviet/cong-cu/math-evaluator/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://thang1834.github.io/diffviet/cong-cu/math-evaluator/"/>
+  </url>
+  <url>
+    <loc>https://thang1834.github.io/diffviet/cong-cu/meta-tag-generator/</loc>
+    <xhtml:link rel="alternate" hreflang="vi" href="https://thang1834.github.io/diffviet/cong-cu/meta-tag-generator/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://thang1834.github.io/diffviet/cong-cu/meta-tag-generator/"/>
+  </url>
+  <url>
+    <loc>https://thang1834.github.io/diffviet/cong-cu/mime-types/</loc>
+    <xhtml:link rel="alternate" hreflang="vi" href="https://thang1834.github.io/diffviet/cong-cu/mime-types/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://thang1834.github.io/diffviet/cong-cu/mime-types/"/>
+  </url>
+  <url>
+    <loc>https://thang1834.github.io/diffviet/cong-cu/numeronym-generator/</loc>
+    <xhtml:link rel="alternate" hreflang="vi" href="https://thang1834.github.io/diffviet/cong-cu/numeronym-generator/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://thang1834.github.io/diffviet/cong-cu/numeronym-generator/"/>
+  </url>
+  <url>
+    <loc>https://thang1834.github.io/diffviet/cong-cu/otp-code-generator-and-validator/</loc>
+    <xhtml:link rel="alternate" hreflang="vi" href="https://thang1834.github.io/diffviet/cong-cu/otp-code-generator-and-validator/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://thang1834.github.io/diffviet/cong-cu/otp-code-generator-and-validator/"/>
+  </url>
+  <url>
+    <loc>https://thang1834.github.io/diffviet/cong-cu/password-strength-analyser/</loc>
+    <xhtml:link rel="alternate" hreflang="vi" href="https://thang1834.github.io/diffviet/cong-cu/password-strength-analyser/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://thang1834.github.io/diffviet/cong-cu/password-strength-analyser/"/>
+  </url>
+  <url>
+    <loc>https://thang1834.github.io/diffviet/cong-cu/pdf-signature-checker/</loc>
+    <xhtml:link rel="alternate" hreflang="vi" href="https://thang1834.github.io/diffviet/cong-cu/pdf-signature-checker/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://thang1834.github.io/diffviet/cong-cu/pdf-signature-checker/"/>
+  </url>
+  <url>
+    <loc>https://thang1834.github.io/diffviet/cong-cu/percentage-calculator/</loc>
+    <xhtml:link rel="alternate" hreflang="vi" href="https://thang1834.github.io/diffviet/cong-cu/percentage-calculator/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://thang1834.github.io/diffviet/cong-cu/percentage-calculator/"/>
+  </url>
+  <url>
+    <loc>https://thang1834.github.io/diffviet/cong-cu/phone-parser-and-formatter/</loc>
+    <xhtml:link rel="alternate" hreflang="vi" href="https://thang1834.github.io/diffviet/cong-cu/phone-parser-and-formatter/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://thang1834.github.io/diffviet/cong-cu/phone-parser-and-formatter/"/>
+  </url>
+  <url>
+    <loc>https://thang1834.github.io/diffviet/cong-cu/qr-code-generator/</loc>
+    <xhtml:link rel="alternate" hreflang="vi" href="https://thang1834.github.io/diffviet/cong-cu/qr-code-generator/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://thang1834.github.io/diffviet/cong-cu/qr-code-generator/"/>
+  </url>
+  <url>
+    <loc>https://thang1834.github.io/diffviet/cong-cu/random-port-generator/</loc>
+    <xhtml:link rel="alternate" hreflang="vi" href="https://thang1834.github.io/diffviet/cong-cu/random-port-generator/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://thang1834.github.io/diffviet/cong-cu/random-port-generator/"/>
+  </url>
+  <url>
+    <loc>https://thang1834.github.io/diffviet/cong-cu/regex-memo/</loc>
+    <xhtml:link rel="alternate" hreflang="vi" href="https://thang1834.github.io/diffviet/cong-cu/regex-memo/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://thang1834.github.io/diffviet/cong-cu/regex-memo/"/>
+  </url>
+  <url>
+    <loc>https://thang1834.github.io/diffviet/cong-cu/regex-tester/</loc>
+    <xhtml:link rel="alternate" hreflang="vi" href="https://thang1834.github.io/diffviet/cong-cu/regex-tester/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://thang1834.github.io/diffviet/cong-cu/regex-tester/"/>
+  </url>
+  <url>
+    <loc>https://thang1834.github.io/diffviet/cong-cu/roman-numeral-converter/</loc>
+    <xhtml:link rel="alternate" hreflang="vi" href="https://thang1834.github.io/diffviet/cong-cu/roman-numeral-converter/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://thang1834.github.io/diffviet/cong-cu/roman-numeral-converter/"/>
+  </url>
+  <url>
+    <loc>https://thang1834.github.io/diffviet/cong-cu/rsa-key-pair-generator/</loc>
+    <xhtml:link rel="alternate" hreflang="vi" href="https://thang1834.github.io/diffviet/cong-cu/rsa-key-pair-generator/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://thang1834.github.io/diffviet/cong-cu/rsa-key-pair-generator/"/>
+  </url>
+  <url>
+    <loc>https://thang1834.github.io/diffviet/cong-cu/safelink-decoder/</loc>
+    <xhtml:link rel="alternate" hreflang="vi" href="https://thang1834.github.io/diffviet/cong-cu/safelink-decoder/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://thang1834.github.io/diffviet/cong-cu/safelink-decoder/"/>
+  </url>
+  <url>
+    <loc>https://thang1834.github.io/diffviet/cong-cu/slugify-string/</loc>
+    <xhtml:link rel="alternate" hreflang="vi" href="https://thang1834.github.io/diffviet/cong-cu/slugify-string/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://thang1834.github.io/diffviet/cong-cu/slugify-string/"/>
+  </url>
+  <url>
+    <loc>https://thang1834.github.io/diffviet/cong-cu/sql-prettify/</loc>
+    <xhtml:link rel="alternate" hreflang="vi" href="https://thang1834.github.io/diffviet/cong-cu/sql-prettify/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://thang1834.github.io/diffviet/cong-cu/sql-prettify/"/>
+  </url>
+  <url>
+    <loc>https://thang1834.github.io/diffviet/cong-cu/string-obfuscator/</loc>
+    <xhtml:link rel="alternate" hreflang="vi" href="https://thang1834.github.io/diffviet/cong-cu/string-obfuscator/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://thang1834.github.io/diffviet/cong-cu/string-obfuscator/"/>
+  </url>
+  <url>
+    <loc>https://thang1834.github.io/diffviet/cong-cu/svg-placeholder-generator/</loc>
+    <xhtml:link rel="alternate" hreflang="vi" href="https://thang1834.github.io/diffviet/cong-cu/svg-placeholder-generator/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://thang1834.github.io/diffviet/cong-cu/svg-placeholder-generator/"/>
+  </url>
+  <url>
+    <loc>https://thang1834.github.io/diffviet/cong-cu/temperature-converter/</loc>
+    <xhtml:link rel="alternate" hreflang="vi" href="https://thang1834.github.io/diffviet/cong-cu/temperature-converter/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://thang1834.github.io/diffviet/cong-cu/temperature-converter/"/>
+  </url>
+  <url>
+    <loc>https://thang1834.github.io/diffviet/cong-cu/text-statistics/</loc>
+    <xhtml:link rel="alternate" hreflang="vi" href="https://thang1834.github.io/diffviet/cong-cu/text-statistics/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://thang1834.github.io/diffviet/cong-cu/text-statistics/"/>
+  </url>
+  <url>
+    <loc>https://thang1834.github.io/diffviet/cong-cu/text-to-binary/</loc>
+    <xhtml:link rel="alternate" hreflang="vi" href="https://thang1834.github.io/diffviet/cong-cu/text-to-binary/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://thang1834.github.io/diffviet/cong-cu/text-to-binary/"/>
+  </url>
+  <url>
+    <loc>https://thang1834.github.io/diffviet/cong-cu/text-to-nato-alphabet/</loc>
+    <xhtml:link rel="alternate" hreflang="vi" href="https://thang1834.github.io/diffviet/cong-cu/text-to-nato-alphabet/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://thang1834.github.io/diffviet/cong-cu/text-to-nato-alphabet/"/>
+  </url>
+  <url>
+    <loc>https://thang1834.github.io/diffviet/cong-cu/text-to-unicode/</loc>
+    <xhtml:link rel="alternate" hreflang="vi" href="https://thang1834.github.io/diffviet/cong-cu/text-to-unicode/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://thang1834.github.io/diffviet/cong-cu/text-to-unicode/"/>
+  </url>
+  <url>
+    <loc>https://thang1834.github.io/diffviet/cong-cu/token-generator/</loc>
+    <xhtml:link rel="alternate" hreflang="vi" href="https://thang1834.github.io/diffviet/cong-cu/token-generator/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://thang1834.github.io/diffviet/cong-cu/token-generator/"/>
+  </url>
+  <url>
+    <loc>https://thang1834.github.io/diffviet/cong-cu/toml-to-json/</loc>
+    <xhtml:link rel="alternate" hreflang="vi" href="https://thang1834.github.io/diffviet/cong-cu/toml-to-json/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://thang1834.github.io/diffviet/cong-cu/toml-to-json/"/>
+  </url>
+  <url>
+    <loc>https://thang1834.github.io/diffviet/cong-cu/toml-to-yaml/</loc>
+    <xhtml:link rel="alternate" hreflang="vi" href="https://thang1834.github.io/diffviet/cong-cu/toml-to-yaml/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://thang1834.github.io/diffviet/cong-cu/toml-to-yaml/"/>
+  </url>
+  <url>
+    <loc>https://thang1834.github.io/diffviet/cong-cu/ulid-generator/</loc>
+    <xhtml:link rel="alternate" hreflang="vi" href="https://thang1834.github.io/diffviet/cong-cu/ulid-generator/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://thang1834.github.io/diffviet/cong-cu/ulid-generator/"/>
+  </url>
+  <url>
+    <loc>https://thang1834.github.io/diffviet/cong-cu/url-encoder/</loc>
+    <xhtml:link rel="alternate" hreflang="vi" href="https://thang1834.github.io/diffviet/cong-cu/url-encoder/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://thang1834.github.io/diffviet/cong-cu/url-encoder/"/>
+  </url>
+  <url>
+    <loc>https://thang1834.github.io/diffviet/cong-cu/url-parser/</loc>
+    <xhtml:link rel="alternate" hreflang="vi" href="https://thang1834.github.io/diffviet/cong-cu/url-parser/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://thang1834.github.io/diffviet/cong-cu/url-parser/"/>
+  </url>
+  <url>
+    <loc>https://thang1834.github.io/diffviet/cong-cu/user-agent-parser/</loc>
+    <xhtml:link rel="alternate" hreflang="vi" href="https://thang1834.github.io/diffviet/cong-cu/user-agent-parser/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://thang1834.github.io/diffviet/cong-cu/user-agent-parser/"/>
+  </url>
+  <url>
+    <loc>https://thang1834.github.io/diffviet/cong-cu/uuid-generator/</loc>
+    <xhtml:link rel="alternate" hreflang="vi" href="https://thang1834.github.io/diffviet/cong-cu/uuid-generator/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://thang1834.github.io/diffviet/cong-cu/uuid-generator/"/>
+  </url>
+  <url>
+    <loc>https://thang1834.github.io/diffviet/cong-cu/wifi-qr-code-generator/</loc>
+    <xhtml:link rel="alternate" hreflang="vi" href="https://thang1834.github.io/diffviet/cong-cu/wifi-qr-code-generator/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://thang1834.github.io/diffviet/cong-cu/wifi-qr-code-generator/"/>
+  </url>
+  <url>
+    <loc>https://thang1834.github.io/diffviet/cong-cu/xml-formatter/</loc>
+    <xhtml:link rel="alternate" hreflang="vi" href="https://thang1834.github.io/diffviet/cong-cu/xml-formatter/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://thang1834.github.io/diffviet/cong-cu/xml-formatter/"/>
+  </url>
+  <url>
+    <loc>https://thang1834.github.io/diffviet/cong-cu/xml-to-json/</loc>
+    <xhtml:link rel="alternate" hreflang="vi" href="https://thang1834.github.io/diffviet/cong-cu/xml-to-json/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://thang1834.github.io/diffviet/cong-cu/xml-to-json/"/>
+  </url>
+  <url>
+    <loc>https://thang1834.github.io/diffviet/cong-cu/yaml-to-json-converter/</loc>
+    <xhtml:link rel="alternate" hreflang="vi" href="https://thang1834.github.io/diffviet/cong-cu/yaml-to-json-converter/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://thang1834.github.io/diffviet/cong-cu/yaml-to-json-converter/"/>
+  </url>
+  <url>
+    <loc>https://thang1834.github.io/diffviet/cong-cu/yaml-to-toml/</loc>
+    <xhtml:link rel="alternate" hreflang="vi" href="https://thang1834.github.io/diffviet/cong-cu/yaml-to-toml/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://thang1834.github.io/diffviet/cong-cu/yaml-to-toml/"/>
+  </url>
+  <url>
+    <loc>https://thang1834.github.io/diffviet/cong-cu/yaml-viewer/</loc>
+    <xhtml:link rel="alternate" hreflang="vi" href="https://thang1834.github.io/diffviet/cong-cu/yaml-viewer/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://thang1834.github.io/diffviet/cong-cu/yaml-viewer/"/>
+  </url>
 </urlset>

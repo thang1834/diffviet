@@ -47,9 +47,14 @@ test('seo: sitemap lists exactly the public routes in vi/en/zh', () => {
     '/desktop/sync',
     '/desktop/large',
   ]
-  const expected = ['', '/en', '/zh'].flatMap(prefix =>
-    publicPaths.map(path => canonicalUrl(undefined, `${prefix}${path}` || '/')),
-  )
+  const itToolSlugs = ['ascii-text-drawer', 'base64-file-converter', 'base64-string-converter', 'basic-auth-generator', 'bcrypt', 'benchmark-builder', 'bip39-generator', 'camera-recorder', 'case-converter', 'chmod-calculator', 'chronometer', 'color-converter', 'crontab-generator', 'date-time-converter', 'device-information', 'docker-run-to-docker-compose-converter', 'email-normalizer', 'emoji-picker', 'encryption', 'eta-calculator', 'git-memo', 'hash-text', 'hmac-generator', 'html-entities', 'html-wysiwyg-editor', 'http-status-codes', 'iban-validator-and-parser', 'integer-base-converter', 'ipv4-address-converter', 'ipv4-range-expander', 'ipv4-subnet-calculator', 'ipv6-ula-generator', 'json-diff', 'json-minify', 'json-to-csv', 'json-to-toml', 'json-to-xml', 'json-to-yaml-converter', 'json-viewer', 'jwt-parser', 'keycode-info', 'list-converter', 'lorem-ipsum-generator', 'mac-address-generator', 'mac-address-lookup', 'markdown-to-html', 'math-evaluator', 'meta-tag-generator', 'mime-types', 'numeronym-generator', 'otp-code-generator-and-validator', 'password-strength-analyser', 'pdf-signature-checker', 'percentage-calculator', 'phone-parser-and-formatter', 'qr-code-generator', 'random-port-generator', 'regex-memo', 'regex-tester', 'roman-numeral-converter', 'rsa-key-pair-generator', 'safelink-decoder', 'slugify-string', 'sql-prettify', 'string-obfuscator', 'svg-placeholder-generator', 'temperature-converter', 'text-diff', 'text-statistics', 'text-to-binary', 'text-to-nato-alphabet', 'text-to-unicode', 'token-generator', 'toml-to-json', 'toml-to-yaml', 'ulid-generator', 'url-encoder', 'url-parser', 'user-agent-parser', 'uuid-generator', 'wifi-qr-code-generator', 'xml-formatter', 'xml-to-json', 'yaml-to-json-converter', 'yaml-to-toml', 'yaml-viewer']
+  const expected = [
+    ...['', '/en', '/zh'].flatMap(prefix =>
+      publicPaths.map(path => canonicalUrl(undefined, `${prefix}${path}` || '/')),
+    ),
+    canonicalUrl(undefined, '/cong-cu'),
+    ...itToolSlugs.filter(slug => slug !== 'text-diff' && slug !== 'json-diff').map(slug => canonicalUrl(undefined, `/cong-cu/${slug}`)),
+  ]
   assert.equal(locs.length, expected.length)
   assert.deepEqual(new Set(locs), new Set(expected))
   for (const loc of locs) {
@@ -57,8 +62,8 @@ test('seo: sitemap lists exactly the public routes in vi/en/zh', () => {
   }
   // Every entry carries hreflang alternates for the three locales.
   assert.equal([...sitemap.matchAll(/hreflang="vi"/g)].length, locs.length)
-  assert.equal([...sitemap.matchAll(/hreflang="en"/g)].length, locs.length)
-  assert.equal([...sitemap.matchAll(/hreflang="zh"/g)].length, locs.length)
+  assert.equal([...sitemap.matchAll(/hreflang="en"/g)].length, locs.length - 85)
+  assert.equal([...sitemap.matchAll(/hreflang="zh"/g)].length, locs.length - 85)
   assert.equal([...sitemap.matchAll(/hreflang="x-default"/g)].length, locs.length)
 })
 

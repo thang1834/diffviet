@@ -62,6 +62,7 @@ useHead({
               class="rounded-md px-3 py-1.5 hover:bg-neutral-100 dark:hover:bg-neutral-800"
               :class="isActiveTab(tab) ? 'bg-teal-100 font-medium text-teal-800 dark:bg-teal-900 dark:text-teal-100' : ''"
             >{{ tab.label }}</NuxtLink>
+            <NuxtLink :to="`${prefix}/cong-cu`" class="rounded-md px-3 py-1.5 hover:bg-neutral-100 dark:hover:bg-neutral-800" :class="route.path.includes('/cong-cu') ? 'bg-teal-100 font-medium text-teal-800 dark:bg-teal-900 dark:text-teal-100' : ''">{{ locale === 'vi' ? 'Công cụ' : locale === 'zh' ? '工具' : 'Tools' }}</NuxtLink>
             <NuxtLink v-if="isDesktopApp" :to="`${prefix}/desktop/sync`" class="rounded-md px-3 py-1.5 hover:bg-neutral-100 dark:hover:bg-neutral-800">{{ t('desktop') }}</NuxtLink>
           </nav>
           <nav class="ml-auto flex flex-wrap items-center gap-3 text-sm">
