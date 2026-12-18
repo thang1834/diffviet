@@ -45,7 +45,6 @@ useHead({
             <NuxtLink :to="`${prefix}/tools/github-diff`" class="hover:underline">{{ t('githubDiff') }}</NuxtLink>
             <NuxtLink :to="`${prefix}/team`" class="hover:underline">{{ t('team') }}</NuxtLink>
             <NuxtLink :to="`${prefix}/account`" class="hover:underline">{{ t('account') }}</NuxtLink>
-            <NuxtLink :to="`${prefix}/about`" class="hover:underline">{{ t('about') }}</NuxtLink>
             <NuxtLink :to="`${prefix}/privacy`" class="hover:underline">{{ t('privacy') }}</NuxtLink>
             <span class="flex items-center gap-2" aria-label="Language">
               <NuxtLink
