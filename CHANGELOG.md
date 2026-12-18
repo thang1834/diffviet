@@ -42,7 +42,8 @@ dụng nên các mục dưới đây ghi thay đổi tài liệu và quyết đ�
   giữa số.
 - Nút ví dụ khung Ảnh nạp hai ảnh mẫu thật đóng gói sẵn
   (`public/samples/sample-anh-goc.jpg` / `sample-anh-moi.jpg`, bản mới
-  có một nét đỏ nhỏ) thay mẫu vẽ canvas.
+  vẽ thêm 10 điểm khác nhau tách biệt, danh sách thay đổi ra đúng
+  10 vùng) thay mẫu vẽ canvas.
 - Bỏ nút copy patch (tải patch vẫn trong menu tải xuống) và nhãn
   "Thay đổi x/y" trên hàng badge/bảng kết quả.
 

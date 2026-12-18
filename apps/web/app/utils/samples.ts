@@ -80,7 +80,7 @@ export const SAMPLES: SampleDef[] = [
   {
     id: 'anh', frame: 'format', slug: 'image',
     titleVi: 'Ảnh thumbnail', titleEn: 'Thumbnail image',
-    descVi: 'Hai ảnh thật, khác một nét đỏ nhỏ.', descEn: 'Two real images differing by one small red stroke.',
+    descVi: 'Hai ảnh thật, 10 điểm khác nhau để xem danh sách thay đổi.', descEn: 'Two real images with 10 differences for the change list.',
   },
   {
     id: 'excel', frame: 'format', slug: 'excel',
