@@ -1,8 +1,8 @@
 // Công cụ phát triển / mạng / toán / văn bản — tự viết sạch (clean-room),
 // chỉ lấy ý tưởng tính năng, không sao chép mã nguồn hay nội dung của IT-Tools (GPL-3.0).
-// Mọi tính toán chạy phía client; riêng QR tải thư viện qrcode từ CDN khi cần.
+// Mọi tính toán chạy phía client; QR dùng thư viện qrcode vendor (vendor/README.md).
 import type { ItTool, ToolResult } from './types.ts'
-import { esc, loadScript, randomBytes } from './types.ts'
+import { esc, randomBytes } from './types.ts'
 
 const ok = (output: string, extra: Partial<ToolResult> = {}): ToolResult => ({ output, ...extra })
 const loi = (msg: string): ToolResult => ({ output: `Lỗi: ${msg}` })
@@ -32,17 +32,15 @@ const gioDongHo = (d: Date): string =>
   d.toLocaleString('vi-VN', { weekday: 'short', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit', second: '2-digit' })
 
 /* ---------------- QR dùng chung ---------------- */
-const QR_CDN = 'https://cdn.jsdelivr.net/npm/qrcode@1.5.3/build/qrcode.min.js'
 async function taoQr(noiDung: string, kichThuoc: number, mucSuaLoi: string, mauDen: string, mauNen: string): Promise<string> {
-  await loadScript(QR_CDN)
-  const lib = (window as unknown as { QRCode?: { toDataURL: (t: string, o: object) => Promise<string> } }).QRCode
-  if (!lib) throw new Error('Thư viện QR chưa sẵn sàng, thử lại sau ít giây')
-  return lib.toDataURL(noiDung, {
+  const mod = await import('./vendor/qrcode/browser.cjs') as { default: { toString: (t: string, o: object) => Promise<string> } }
+  const svg = await mod.default.toString(noiDung, {
     width: kep(kichThuoc || 320, 128, 1024),
     margin: 2,
     errorCorrectionLevel: ['L', 'M', 'Q', 'H'].includes(mucSuaLoi) ? mucSuaLoi : 'M',
     color: { dark: mauDen || '#000000', light: mauNen || '#ffffff' },
   })
+  return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`
 }
 const truongQr = [
   { key: 'size', label: 'Kích thước ảnh (px)', type: 'number' as const, default: '320' },
@@ -1943,5 +1941,86 @@ export const devTools: ItTool[] = [
       '',
       'Nếu cần quay ngay, hãy dùng ứng dụng Camera của hệ điều hành; tính năng quay trong trang sẽ được bổ sung khi giao diện công cụ hỗ trợ thành phần tương tác riêng.',
     ].join('\n')),
+  },
+  {
+    slug: 'typing-svg-generator', name: 'Tạo SVG chữ gõ (typing animation)', category: 'Hình ảnh & media',
+    desc: 'Tạo ảnh SVG động gõ từng dòng chữ như đang đánh máy để nhúng vào README GitHub hoặc trang web; xem trước trực tiếp, tải SVG và copy markdown.',
+    keywords: 'typing svg animation chu go readme github banner dong',
+    actionLabel: 'Tạo SVG',
+    fields: [
+      { key: 'lines', label: 'Các dòng chữ (mỗi dòng một câu)', type: 'textarea', default: 'Xin chào, tôi là Walter\nTôi xây dựng DiffViet\nSo sánh file ngay trong trình duyệt' },
+      { key: 'font', label: 'Font chữ', type: 'select', default: 'monospace', options: [
+        { value: 'monospace', label: 'Monospace (mặc định)' },
+        { value: 'Fira Code, monospace', label: 'Fira Code' },
+        { value: 'JetBrains Mono, monospace', label: 'JetBrains Mono' },
+        { value: 'Arial, Helvetica, sans-serif', label: 'Arial' },
+        { value: 'Georgia, serif', label: 'Georgia' },
+      ] },
+      { key: 'size', label: 'Cỡ chữ (px)', type: 'number', default: '24' },
+      { key: 'color', label: 'Màu chữ', type: 'color', default: '#0d9488' },
+      { key: 'bg', label: 'Màu nền', type: 'color', default: '#ffffff' },
+      { key: 'transparent', label: 'Nền trong suốt', type: 'checkbox', default: 'true' },
+      { key: 'speed', label: 'Tốc độ gõ (ms/ký tự)', type: 'number', default: '70' },
+      { key: 'pause', label: 'Dừng giữa các dòng (ms)', type: 'number', default: '1200' },
+      { key: 'center', label: 'Căn giữa', type: 'checkbox', default: 'true' },
+      { key: 'width', label: 'Chiều rộng (px)', type: 'number', default: '640' },
+      { key: 'height', label: 'Chiều cao (px)', type: 'number', default: '60' },
+    ],
+    compute: v => {
+      const lines = (v.lines ?? '').split('\n').map(x => x.trim()).filter(Boolean).slice(0, 10)
+      if (!lines.length) return loi('Nhập ít nhất một dòng chữ.')
+      const size = kep(soNguyen(v.size, 24), 8, 120)
+      const width = kep(soNguyen(v.width, 640), 100, 2000)
+      const height = kep(soNguyen(v.height, 60), 24, 600)
+      const speed = kep(soNguyen(v.speed, 70), 10, 1000)
+      const pause = kep(soNguyen(v.pause, 1200), 0, 10000)
+      const center = bat(v.center)
+      const font = (v.font || 'monospace').replace(/[<>"']/g, '')
+      const color = /^#[0-9a-fA-F]{6}$/.test(v.color || '') ? v.color! : '#0d9488'
+      const bg = /^#[0-9a-fA-F]{6}$/.test(v.bg || '') ? v.bg! : '#ffffff'
+      const charW = size * 0.6
+      const spans = lines.map(line => ({ line, typeMs: Math.max(speed, line.length * speed) }))
+      const total = spans.reduce((sum, x) => sum + x.typeMs + pause, 0)
+      let cursor = 0
+      const parts: string[] = []
+      spans.forEach(({ line, typeMs }, i) => {
+        const textW = Math.min(width - 16, line.length * charW)
+        const x = center ? (width - textW) / 2 : 8
+        const start = cursor
+        const typed = start + typeMs
+        const end = typed + pause
+        cursor = end
+        const f = (ms: number) => Math.min(1, Math.max(0, ms / total)).toFixed(5)
+        const y = height / 2
+        parts.push(
+          `<clipPath id="c${i}"><rect x="${x.toFixed(1)}" y="0" width="0" height="${height}">`
+          + `<animate attributeName="width" values="0;0;${textW.toFixed(1)};${textW.toFixed(1)};0" keyTimes="0;${f(start)};${f(typed)};${f(end)};1" dur="${total}ms" repeatCount="indefinite"/>`
+          + `</rect></clipPath>`
+          + `<g clip-path="url(#c${i})" opacity="0">`
+          + `<animate attributeName="opacity" values="0;0;1;1;0;0" keyTimes="0;${f(start)};${f(start + 1)};${f(end - 1)};${f(end)};1" dur="${total}ms" repeatCount="indefinite"/>`
+          + `<text x="${x.toFixed(1)}" y="${y}" font-family="${esc(font)}" font-size="${size}" fill="${color}" dominant-baseline="middle" xml:space="preserve">${esc(line)}</text>`
+          + `<rect x="${x.toFixed(1)}" y="${(y - size / 2).toFixed(1)}" width="${Math.max(2, size / 10).toFixed(1)}" height="${size}" fill="${color}">`
+          + `<animate attributeName="x" values="${x.toFixed(1)};${x.toFixed(1)};${(x + textW).toFixed(1)};${(x + textW).toFixed(1)};${x.toFixed(1)}" keyTimes="0;${f(start)};${f(typed)};${f(end)};1" dur="${total}ms" repeatCount="indefinite"/>`
+          + `<animate attributeName="opacity" values="1;0;1" dur="800ms" repeatCount="indefinite"/>`
+          + `</rect></g>`,
+        )
+      })
+      const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" role="img" aria-label="${esc(lines.join(' '))}">`
+        + (bat(v.transparent) ? '' : `<rect width="100%" height="100%" fill="${bg}"/>`)
+        + parts.join('') + `</svg>`
+      const dataUrl = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`
+      return ok([
+        `SVG chữ gõ ${lines.length} dòng, vòng lặp ${(total / 1000).toFixed(1)} giây — xem trước bên dưới, sửa nội dung là cập nhật ngay.`,
+        '',
+        'Nhúng vào README (lưu file typing.svg vào repo rồi dán):',
+        `![Typing SVG](typing.svg)`,
+        '',
+        'Hoặc nhúng thẳng bằng data URI trong HTML:',
+        `<img src="${dataUrl}" alt="Typing SVG" width="${width}" height="${height}">`,
+        '',
+        'Mã SVG:',
+        svg,
+      ].join('\n'), { image: dataUrl, download: { name: 'typing.svg', href: dataUrl } })
+    },
   },
 ]

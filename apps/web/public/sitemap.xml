@@ -739,6 +739,11 @@
     <xhtml:link rel="alternate" hreflang="x-default" href="https://thang1834.github.io/diffviet/cong-cu/text-to-unicode/"/>
   </url>
   <url>
+    <loc>https://thang1834.github.io/diffviet/cong-cu/typing-svg-generator/</loc>
+    <xhtml:link rel="alternate" hreflang="vi" href="https://thang1834.github.io/diffviet/cong-cu/typing-svg-generator/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://thang1834.github.io/diffviet/cong-cu/typing-svg-generator/"/>
+  </url>
+  <url>
     <loc>https://thang1834.github.io/diffviet/cong-cu/token-generator/</loc>
     <xhtml:link rel="alternate" hreflang="vi" href="https://thang1834.github.io/diffviet/cong-cu/token-generator/"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://thang1834.github.io/diffviet/cong-cu/token-generator/"/>

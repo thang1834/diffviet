@@ -1,9 +1,9 @@
 // Công cụ mã hoá & bảo mật — tự triển khai sạch (clean-room) cho DiffViet.
 // Chỉ học ý tưởng tính năng từ các bộ công cụ IT phổ biến, không sao chép mã nguồn.
 // Mọi tính toán chạy phía trình duyệt (WebCrypto); bcrypt và danh sách từ BIP39
-// được tải lười từ CDN khi người dùng thật sự bấm chạy.
+// là thư viện vendor trong repo (xem vendor/README.md), nạp lười khi bấm chạy.
 import type { ItTool, ToolResult } from './types.ts'
-import { base64ToBytes, bytesToBase64, bytesToHex, dec, enc, loadScript, randomBytes } from './types.ts'
+import { base64ToBytes, bytesToBase64, bytesToHex, dec, enc, randomBytes } from './types.ts'
 
 const CATEGORY = 'Mã hoá & bảo mật'
 
@@ -344,7 +344,7 @@ const basicAuthGenerator: ItTool = {
 }
 
 // ---------------------------------------------------------------------------
-// 4. bcrypt (tải lười bcryptjs từ CDN)
+// 4. bcrypt (bcryptjs vendor, nạp lười)
 // ---------------------------------------------------------------------------
 
 interface BcryptGlobal {
@@ -354,10 +354,8 @@ interface BcryptGlobal {
 }
 
 async function loadBcrypt(): Promise<BcryptGlobal> {
-  await loadScript('https://cdn.jsdelivr.net/npm/bcryptjs@2.4.3/dist/bcrypt.min.js')
-  const bcrypt = (globalThis as { dcodeIO?: { bcrypt?: BcryptGlobal } }).dcodeIO?.bcrypt
-  if (!bcrypt) throw new Error('Không tải được thư viện bcrypt từ CDN.')
-  return bcrypt
+  const mod = await import('./vendor/bcrypt.cjs') as { default: BcryptGlobal }
+  return mod.default
 }
 
 const bcryptTool: ItTool = {
@@ -411,25 +409,9 @@ const bcryptTool: ItTool = {
 // 5. BIP39 — cụm từ ghi nhớ (mnemonic)
 // ---------------------------------------------------------------------------
 
-let bip39WordlistCache: string[] | null = null
-
 async function loadBip39Wordlist(): Promise<string[]> {
-  if (bip39WordlistCache) return bip39WordlistCache
-  const url = 'https://cdn.jsdelivr.net/npm/bip39@3.1.0/src/wordlists/english.json'
-  let response: Response
-  try {
-    response = await fetch(url)
-  }
-  catch {
-    throw new Error('Không tải được danh sách từ BIP39 từ CDN. Kiểm tra kết nối mạng rồi thử lại.')
-  }
-  if (!response.ok) throw new Error(`Không tải được danh sách từ BIP39 từ CDN (HTTP ${response.status}).`)
-  const words = (await response.json()) as unknown
-  if (!Array.isArray(words) || words.length !== 2048 || words.some(w => typeof w !== 'string')) {
-    throw new Error('Danh sách từ BIP39 tải về không hợp lệ (cần đúng 2048 từ).')
-  }
-  bip39WordlistCache = words as string[]
-  return bip39WordlistCache
+  const mod = await import('./vendor/bip39-english.ts') as { default: string[] }
+  return mod.default
 }
 
 function bytesToBitString(bytes: Uint8Array): string {

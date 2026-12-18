@@ -21,8 +21,24 @@ dụng nên các mục dưới đây ghi thay đổi tài liệu và quyết đ�
   và json-diff dùng khung diff sẵn có.
 - Catalog/plan tại `docs/01-product/it-tools-catalog.md`; issue từng nhóm
   qua `scripts/create_it_tools_issues.py` + workflow `tao-issue-cong-cu.yml`.
-- CSP mở thêm cdn.jsdelivr.net cho thư viện lazy (bcrypt/QR/BIP39/OCR) và
-  camera/micro (self) cho camera recorder.
+- CSP mở thêm cdn.jsdelivr.net cho thư viện lazy (OCR) và camera/micro
+  (self) cho camera recorder.
+
+### Changed (rà soát công cụ IT + SVG chữ gõ, 19/12/2026)
+
+- Khung trang Công cụ (danh mục/chi tiết/nút bấm) theo locale vi/en/zh,
+  link danh mục và link quay lại giữ locale; nội dung công cụ tiếng Việt.
+- Bỏ phụ thuộc CDN jsdelivr cho bcrypt/BIP39/QR: vendor thư viện vào repo
+  (`apps/web/app/utils/it-tools/vendor/`, bcryptjs BSD-3, bip39 ISC,
+  qrcode + dijkstrajs + encode-utf8 MIT, kèm LICENSE/attribution), nạp
+  lazy, chạy offline 100% tại trình duyệt. CSP vẫn giữ cdn.jsdelivr.net
+  vì OCR ảnh (Tesseract) còn nạp từ CDN.
+- Smoke test cả 85 compute công cụ với dữ liệu mẫu
+  (`apps/web/tests/it-tools.test.ts`).
+- Thêm công cụ `typing-svg-generator` (tham khảo tính năng
+  denvercoder1/readme-typing-svg, tự viết SMIL): nhiều dòng chữ gõ,
+  font/cỡ/màu/nền/tốc độ/căn giữa, xem trước trực tiếp, tải SVG +
+  markdown nhúng README. Tổng 87 công cụ.
 
 ### Added (UI Tài liệu + Excel kiểu khung Ảnh, sample hợp đồng/sổ đăng ký, 18/12/2026)
 

@@ -27,7 +27,3 @@ export function bytesToBase64(b: Uint8Array): string { let s = ''; b.forEach(x =
 export function base64ToBytes(s: string): Uint8Array { const bin = atob(s.replace(/\s/g, '')); return Uint8Array.from(bin, c => c.charCodeAt(0)) }
 export function randomBytes(n: number): Uint8Array { return crypto.getRandomValues(new Uint8Array(n)) }
 export function esc(s: string): string { return s.replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]!)) }
-export async function loadScript(src: string): Promise<void> {
-  if (document.querySelector(`script[src="${src}"]`)) return
-  await new Promise<void>((resolve, reject) => { const el = document.createElement('script'); el.src = src; el.onload = () => resolve(); el.onerror = () => reject(new Error('Không tải được thư viện từ CDN')); document.head.appendChild(el) })
-}

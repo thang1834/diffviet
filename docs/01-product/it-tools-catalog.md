@@ -9,14 +9,18 @@ chép code, giao diện hay văn bản của upstream.
 
 1. Trang danh mục `/cong-cu` + tìm kiếm không dấu, nhóm theo loại.
 2. Mỗi công cụ route riêng `/cong-cu/<slug>` (SEO title/description), chạy
-   100% client-side; thư viện nặng nạp lazy từ CDN khi mở công cụ
-   (bcrypt, QR, wordlist BIP39, OCR), dữ liệu người dùng không gửi máy chủ.
+   100% client-side; bcrypt/QR/wordlist BIP39 là thư viện vendor trong repo
+   (`apps/web/app/utils/it-tools/vendor/`, giấy phép BSD-3/ISC/MIT, nạp lazy)
+   nên chạy offline; riêng OCR ảnh vẫn nạp Tesseract từ CDN khi mở.
+   Dữ liệu người dùng không gửi máy chủ.
+   Khung trang danh mục/chi tiết theo locale vi/en/zh (link giữ locale),
+   nội dung từng công cụ tiếng Việt.
 3. `text-diff`/`json-diff` dùng khung diff sẵn có của DiffViet.
 4. Kiểm chứng: typecheck, web test, generate base `/diffviet/`, Pages live.
 5. Issue từng nhóm qua `scripts/create_it_tools_issues.py` +
    workflow `tao-issue-cong-cu.yml` (idempotent); Project #15 sync sau.
 
-## Danh mục (86 công cụ)
+## Danh mục (87 công cụ)
 
 | # | Slug tham khảo | Route DiffViet |
 |---|---|---|
@@ -106,6 +110,7 @@ chép code, giao diện hay văn bản của upstream.
 | 84 | `yaml-to-json-converter` | `/cong-cu/yaml-to-json-converter` |
 | 85 | `yaml-to-toml` | `/cong-cu/yaml-to-toml` |
 | 86 | `yaml-viewer` | `/cong-cu/yaml-viewer` |
+| 87 | `typing-svg-generator` | `/cong-cu/typing-svg-generator` |
 
 ## Giới hạn đã biết
 
@@ -113,4 +118,7 @@ chép code, giao diện hay văn bản của upstream.
 - Phone parser: mã quốc gia phổ biến + Việt Nam, không thay libphonenumber.
 - YAML/TOML/XML: subset cấu trúc dữ liệu thông dụng.
 - Camera recorder cần quyền camera/micro của trình duyệt và HTTPS.
-- BIP39/bcrypt/QR cần mạng lần đầu để tải thư viện/dữ liệu từ CDN.
+- BIP39/bcrypt/QR dùng thư viện vendor, chạy offline.
+- `typing-svg-generator` (tham khảo tính năng denvercoder1/readme-typing-svg,
+  tự viết SMIL): SVG động gõ từng dòng, font/cỡ/màu/nền/tốc độ/căn giữa,
+  xem trước trực tiếp, tải SVG + markdown nhúng README.
