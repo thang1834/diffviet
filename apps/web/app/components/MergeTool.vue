@@ -2,7 +2,7 @@
 // 3-way merge page (phase 4, feature 58): base / ours / theirs, per-
 // conflict choice, export. Runs entirely in the browser via the merge3
 // adapter (diff-core merge3 when it ships, local fallback until then).
-import { hasCoreMerge3, runMerge3, runResolveMerge } from '../utils/merge3'
+import { runMerge3, runResolveMerge } from '../utils/merge3'
 import type { Merge3Result, MergeChoice } from '../utils/merge3'
 
 const { locale, prefix } = useLocale()
@@ -17,11 +17,9 @@ useHead({ htmlAttrs: { lang: locale.value } })
 
 const L = computed(() => locale.value === 'vi' ? {
   title: 'Merge 3 chiều',
-  intro: 'Dán bản gốc chung (base) và hai bản đã sửa (ours/theirs). Phần chỉ một phía sửa được gộp tự động; phần cả hai cùng sửa khác nhau thành xung đột để bạn chọn từng khối. Mọi thứ chạy trên trình duyệt, không gửi lên máy chủ.',
+  intro: 'Dán bản gốc chung (base) và hai bản đã sửa (ours/theirs). Phần chỉ một phía sửa được gộp tự động; phần cả hai cùng sửa khác nhau thành xung đột để bạn chọn từng khối.',
   base: 'Base (bản gốc chung)', ours: 'Ours (bản của mình)', theirs: 'Theirs (bản của họ)',
   sample: 'Ví dụ mẫu', clear: 'Xoá hết', run: 'Chạy merge',
-  engineCore: 'Engine: merge3 từ @diffviet/diff-core.',
-  engineFallback: 'Engine: bản merge3 tích hợp trong web (diff-core chưa xuất merge3; khi có sẽ tự dùng).',
   conflicts: 'xung đột', noConflicts: 'Không có xung đột — hai phía gộp sạch.',
   unresolved: 'chưa chọn (giữ dấu <<<<<<< trong kết quả)',
   chooseOurs: 'Lấy ours', chooseTheirs: 'Lấy theirs', chooseBase: 'Giữ base',
@@ -33,8 +31,6 @@ const L = computed(() => locale.value === 'vi' ? {
   intro: 'Paste the common ancestor (base) and two edited versions (ours/theirs). Changes made by only one side merge automatically; overlapping different changes become conflicts you resolve block by block. Everything runs in your browser.',
   base: 'Base (common ancestor)', ours: 'Ours', theirs: 'Theirs',
   sample: 'Load sample', clear: 'Clear all', run: 'Run merge',
-  engineCore: 'Engine: merge3 from @diffviet/diff-core.',
-  engineFallback: 'Engine: built-in web merge3 (diff-core does not export merge3 yet; it will be used automatically once it does).',
   conflicts: 'conflicts', noConflicts: 'No conflicts — both sides merged cleanly.',
   unresolved: 'unresolved (<<<<<<< markers kept in the result)',
   chooseOurs: 'Take ours', chooseTheirs: 'Take theirs', chooseBase: 'Keep base',
@@ -90,7 +86,18 @@ function downloadResult() {
   URL.revokeObjectURL(url)
 }
 
-const paneCls = 'mt-1 w-full rounded-md border border-neutral-300 bg-transparent p-2 font-mono text-sm dark:border-neutral-700'
+async function onPick(side: 'base' | 'ours' | 'theirs', event: Event) {
+  const file = (event.target as HTMLInputElement).files?.[0]
+  if (!file) return
+  const text = await file.text()
+  if (side === 'base') base.value = text
+  else if (side === 'ours') ours.value = text
+  else theirs.value = text
+  ;(event.target as HTMLInputElement).value = ''
+}
+
+const { copiedKey, onLinePointerDown, onLineClick } = useLineCopy()
+
 </script>
 
 <template>
@@ -102,19 +109,12 @@ const paneCls = 'mt-1 w-full rounded-md border border-neutral-300 bg-transparent
         <NuxtLink :to="`${prefix}/tools/github-diff`" class="underline">{{ L.githubLink }}</NuxtLink>
         <NuxtLink :to="`${prefix}/team`" class="underline">Team</NuxtLink>
       </p>
-      <p class="mt-1 text-xs text-neutral-500">{{ hasCoreMerge3 ? L.engineCore : L.engineFallback }}</p>
     </div>
 
     <div class="grid gap-4 lg:grid-cols-3">
-      <label class="text-sm font-medium">{{ L.base }}
-        <textarea v-model="base" rows="12" spellcheck="false" :class="paneCls" />
-      </label>
-      <label class="text-sm font-medium">{{ L.ours }}
-        <textarea v-model="ours" rows="12" spellcheck="false" :class="paneCls" />
-      </label>
-      <label class="text-sm font-medium">{{ L.theirs }}
-        <textarea v-model="theirs" rows="12" spellcheck="false" :class="paneCls" />
-      </label>
+      <EditorPane v-model="base" :label="L.base" :vi="locale === 'vi'" accept="" @pick="onPick('base', $event)" />
+      <EditorPane v-model="ours" :label="L.ours" :vi="locale === 'vi'" accept="" @pick="onPick('ours', $event)" />
+      <EditorPane v-model="theirs" :label="L.theirs" :vi="locale === 'vi'" accept="" @pick="onPick('theirs', $event)" />
     </div>
 
     <div class="flex flex-wrap gap-2">
@@ -131,19 +131,19 @@ const paneCls = 'mt-1 w-full rounded-md border border-neutral-300 bg-transparent
       </p>
 
       <div v-for="(conflict, index) in result.conflicts" :key="conflict.id" class="space-y-3 rounded-lg border border-amber-300 p-4 dark:border-amber-800">
-        <h2 class="font-semibold">{{ L.conflicts }} #{{ index + 1 }}</h2>
+        <h2 class="font-semibold">{{ L.conflicts }} #{{ index + 1 }} <span v-if="copiedKey.startsWith(`conflict-${index}-`)" role="status" class="ml-2 rounded bg-teal-600 px-1.5 py-0.5 text-xs font-normal text-white">{{ locale === 'vi' ? 'Đã copy.' : 'Copied.' }}</span></h2>
         <div class="grid gap-3 lg:grid-cols-3">
           <div>
             <h3 class="text-sm font-medium">{{ L.base }}</h3>
-            <pre class="mt-1 overflow-x-auto rounded-md bg-neutral-100 p-2 font-mono text-sm dark:bg-neutral-900">{{ conflict.base || L.emptySide }}</pre>
+            <pre class="diff-line-copyable mt-1 overflow-x-auto rounded-md bg-neutral-100 p-2 font-mono text-sm dark:bg-neutral-900" :title="locale === 'vi' ? 'Click để copy' : 'Click to copy'" @pointerdown="onLinePointerDown" @click="onLineClick($event, `conflict-${index}-base`, conflict.base)">{{ conflict.base || L.emptySide }}</pre>
           </div>
           <div>
             <h3 class="text-sm font-medium">{{ L.ours }}</h3>
-            <pre class="mt-1 overflow-x-auto rounded-md bg-teal-50 p-2 font-mono text-sm dark:bg-teal-950">{{ conflict.ours || L.emptySide }}</pre>
+            <pre class="diff-line-copyable mt-1 overflow-x-auto rounded-md bg-teal-50 p-2 font-mono text-sm dark:bg-teal-950" :title="locale === 'vi' ? 'Click để copy' : 'Click to copy'" @pointerdown="onLinePointerDown" @click="onLineClick($event, `conflict-${index}-ours`, conflict.ours)">{{ conflict.ours || L.emptySide }}</pre>
           </div>
           <div>
             <h3 class="text-sm font-medium">{{ L.theirs }}</h3>
-            <pre class="mt-1 overflow-x-auto rounded-md bg-sky-50 p-2 font-mono text-sm dark:bg-sky-950">{{ conflict.theirs || L.emptySide }}</pre>
+            <pre class="diff-line-copyable mt-1 overflow-x-auto rounded-md bg-sky-50 p-2 font-mono text-sm dark:bg-sky-950" :title="locale === 'vi' ? 'Click để copy' : 'Click to copy'" @pointerdown="onLinePointerDown" @click="onLineClick($event, `conflict-${index}-theirs`, conflict.theirs)">{{ conflict.theirs || L.emptySide }}</pre>
           </div>
         </div>
         <div class="flex flex-wrap gap-2" role="radiogroup" :aria-label="`${L.conflicts} #${index + 1}`">
@@ -160,8 +160,7 @@ const paneCls = 'mt-1 w-full rounded-md border border-neutral-300 bg-transparent
       </div>
 
       <div class="space-y-2">
-        <h2 class="font-semibold">{{ L.result }}</h2>
-        <textarea :value="resolvedText" readonly rows="14" spellcheck="false" :class="paneCls" :aria-label="L.result" />
+        <EditorPane :model-value="resolvedText" :label="L.result" :rows="14" readonly :vi="locale === 'vi'" />
         <div class="flex flex-wrap items-center gap-2">
           <UButton size="sm" variant="soft" @click="copyResult">{{ L.copy }}</UButton>
           <UButton size="sm" variant="soft" @click="downloadResult">{{ L.download }}</UButton>

@@ -256,7 +256,6 @@ async function saveMerge() {
   }
 }
 
-const paneCls = 'mt-1 w-full rounded-md border border-neutral-300 bg-transparent p-2 font-mono text-sm dark:border-neutral-700'
 </script>
 
 <template>
@@ -335,10 +334,10 @@ const paneCls = 'mt-1 w-full rounded-md border border-neutral-300 bg-transparent
         </template>
 
         <div v-if="chunk" class="space-y-2">
-          <p class="text-sm font-medium">
-            {{ L.previewOf(pathBasename(chunkPath), chunk.start_line, chunk.lines.length) }}
-          </p>
-          <pre class="max-h-96 overflow-auto rounded-lg border border-neutral-200 p-4 font-mono text-sm dark:border-neutral-800">{{ chunk.lines.join('\n') }}</pre>
+          <EditorPane
+            :model-value="chunk.lines.join('\n')" readonly :rows="14" :vi="locale === 'vi'"
+            :label="L.previewOf(pathBasename(chunkPath), chunk.start_line, chunk.lines.length)"
+          />
           <div class="flex gap-2">
             <UButton
               size="sm" variant="soft"
@@ -381,10 +380,7 @@ const paneCls = 'mt-1 w-full rounded-md border border-neutral-300 bg-transparent
           <p role="status" class="text-sm font-medium">
             {{ mergeResult.clean ? L.mergeClean : L.mergeConflicts(mergeResult.conflicts) }}
           </p>
-          <textarea
-            :value="mergeResult.text" readonly rows="14" spellcheck="false"
-            :class="paneCls" :aria-label="L.mergeTitle"
-          />
+          <EditorPane :model-value="mergeResult.text" :label="L.mergeTitle" :rows="14" readonly :vi="locale === 'vi'" />
           <UButton variant="soft" @click="saveMerge">{{ L.saveResult }}</UButton>
         </template>
       </div>

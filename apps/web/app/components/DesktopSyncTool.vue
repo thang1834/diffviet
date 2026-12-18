@@ -150,6 +150,8 @@ async function apply() {
   }
 }
 
+const { copiedKey, onLinePointerDown, onLineClick } = useLineCopy()
+
 function actionLabel(action: SyncPlan['actions'][number]): string {
   if (action.action === 'copy_left_to_right') return L.value.copyL2R
   if (action.action === 'copy_right_to_left') return L.value.copyR2L
@@ -209,8 +211,9 @@ function actionLabel(action: SyncPlan['actions'][number]): string {
           {{ L.summary(summary.copyLeftToRight, summary.copyRightToLeft, summary.conflicts, summary.unchanged) }}
         </p>
         <p v-if="plan.actions.length === 0" class="text-sm">{{ L.noop }}</p>
+        <p v-if="copiedKey" role="status" class="text-sm text-teal-700 dark:text-teal-300">{{ locale === 'vi' ? 'Đã copy đường dẫn.' : 'Path copied.' }}</p>
         <ul v-else class="max-h-96 space-y-1 overflow-y-auto rounded-lg border border-neutral-200 p-4 font-mono text-sm dark:border-neutral-800">
-          <li v-for="action in plan.actions" :key="`${action.action}:${action.path}`" class="break-all">
+          <li v-for="action in plan.actions" :key="`${action.action}:${action.path}`" class="diff-line-copyable break-all" :class="{ 'diff-line-copied': copiedKey === `plan-${action.path}` }" :title="locale === 'vi' ? 'Click để copy đường dẫn' : 'Click to copy path'" @pointerdown="onLinePointerDown" @click="onLineClick($event, `plan-${action.path}`, action.path)">
             <span
               class="mr-2 rounded px-1.5 py-0.5 text-xs font-semibold"
               :class="action.action === 'conflict'
@@ -236,11 +239,11 @@ function actionLabel(action: SyncPlan['actions'][number]): string {
         <p v-if="report.dry_run">{{ L.dryRun }}</p>
         <p>{{ L.copied }}: {{ report.copied.length }}</p>
         <ul v-if="report.copied.length" class="list-disc pl-5 font-mono">
-          <li v-for="path in report.copied" :key="path" class="break-all">{{ path }}</li>
+          <li v-for="path in report.copied" :key="path" class="diff-line-copyable break-all" :class="{ 'diff-line-copied': copiedKey === 'copied-' + path }" :title="locale === 'vi' ? 'Click để copy đường dẫn' : 'Click to copy path'" @pointerdown="onLinePointerDown" @click="onLineClick($event, 'copied-' + path, path)">{{ path }}</li>
         </ul>
         <p>{{ L.backups }}: {{ report.backups.length }}</p>
         <ul v-if="report.backups.length" class="list-disc pl-5 font-mono">
-          <li v-for="path in report.backups" :key="path" class="break-all">{{ path }}</li>
+          <li v-for="path in report.backups" :key="path" class="diff-line-copyable break-all" :class="{ 'diff-line-copied': copiedKey === 'backups-' + path }" :title="locale === 'vi' ? 'Click để copy đường dẫn' : 'Click to copy path'" @pointerdown="onLinePointerDown" @click="onLineClick($event, 'backups-' + path, path)">{{ path }}</li>
         </ul>
         <p>{{ L.skipped }}: {{ report.skipped_conflicts.length }}</p>
         <ul v-if="report.skipped_conflicts.length" class="list-disc pl-5 font-mono">

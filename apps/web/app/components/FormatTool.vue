@@ -36,6 +36,16 @@ const notice = ref('')
 const running = ref(false)
 const dragSide = ref<Side | null>(null)
 const resultHtml = ref('')
+const resultExpanded = ref(false)
+const { copiedKey, onLinePointerDown, onLineClick } = useLineCopy()
+
+// Click a result table row to copy its text (plain click only).
+function onResultClick(event: MouseEvent) {
+  const row = (event.target as HTMLElement).closest('tr')
+  if (!row) return
+  const cells = [...row.querySelectorAll('td, th')].map(cell => cell.textContent?.trim() ?? '')
+  void onLineClick(event, `row-${cells.join('|')}`, cells.join('\t'))
+}
 const reportData = ref<any>(null)
 const summary = ref('')
 
@@ -668,33 +678,45 @@ function loadSample() {
         :class="dragSide === side ? 'border-teal-500' : 'border-neutral-200 dark:border-neutral-800'"
         @dragover.prevent="dragSide = side" @dragleave="dragSide = null" @drop="onDrop($event, side)"
       >
-        <div class="mb-2 flex flex-wrap items-center justify-between gap-2">
-          <span class="font-medium">
-            {{ side === 'left' ? (vi ? 'Bản gốc' : 'Original') : (vi ? 'Bản mới' : 'Modified') }}
-            <span v-if="sides[side].name" class="text-sm font-normal text-neutral-500">
-              ({{ sides[side].name }}<template v-if="sides[side].label"> · {{ sides[side].label }}</template><template v-if="sides[side].encoding"> · {{ sides[side].encoding }} · {{ sides[side].lineEndings }}</template>)
-            </span>
-          </span>
-          <span class="flex gap-3 text-sm">
-            <label class="cursor-pointer underline">
-              {{ vi ? 'Mở file' : 'Open file' }}
-              <input type="file" class="sr-only" :accept="ACCEPT[mode]" @change="onPick($event, side)">
-            </label>
-            <label v-if="mode === 'archive'" class="cursor-pointer underline">
-              {{ vi ? 'Chọn thư mục' : 'Choose folder' }}
-              <input type="file" class="sr-only" webkitdirectory @change="onPickFolder($event, side)">
-            </label>
-          </span>
-        </div>
-        <textarea
+        <EditorPane
           v-if="mode === 'structured' || mode === 'table'"
-          v-model="sides[side].text" rows="10" spellcheck="false"
-          class="w-full resize-y rounded-md border border-neutral-300 bg-transparent p-3 font-mono text-sm leading-6 dark:border-neutral-700"
+          v-model="sides[side].text" :rows="10" :vi="vi" :accept="ACCEPT[mode]"
+          :label="side === 'left' ? (vi ? 'Bản gốc' : 'Original') : (vi ? 'Bản mới' : 'Modified')"
+          :sublabel="sides[side].name ? `${sides[side].name}${sides[side].label ? ` · ${sides[side].label}` : ''}${sides[side].encoding ? ` · ${sides[side].encoding} · ${sides[side].lineEndings}` : ''}` : ''"
           :placeholder="vi ? 'Dán nội dung hoặc kéo-thả file vào đây…' : 'Paste content or drop a file here…'"
-          @input="workbookCache = null"
+          @pick="onPick($event, side)" @input="workbookCache = null"
         />
-        <p v-else class="py-8 text-center text-sm text-neutral-500">
-          {{ sides[side].name || (vi ? 'Kéo-thả file vào đây hoặc bấm Mở file' : 'Drop a file here or click Open file') }}
+        <template v-else>
+          <div class="mb-2 flex flex-wrap items-center justify-between gap-2">
+            <span class="font-medium">
+              {{ side === 'left' ? (vi ? 'Bản gốc' : 'Original') : (vi ? 'Bản mới' : 'Modified') }}
+              <span v-if="sides[side].name" class="text-sm font-normal text-neutral-500">
+                ({{ sides[side].name }}<template v-if="sides[side].label"> · {{ sides[side].label }}</template><template v-if="sides[side].encoding"> · {{ sides[side].encoding }} · {{ sides[side].lineEndings }}</template>)
+              </span>
+            </span>
+            <span class="flex items-center gap-1">
+              <label
+                v-if="mode === 'archive'"
+                class="cursor-pointer rounded-md p-1.5 text-neutral-500 hover:bg-neutral-100 hover:text-teal-700 dark:hover:bg-neutral-800 dark:hover:text-teal-300"
+                :title="vi ? 'Chọn thư mục' : 'Choose folder'" :aria-label="vi ? 'Chọn thư mục' : 'Choose folder'"
+              >
+                <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z" /></svg>
+                <span class="sr-only">{{ vi ? 'Chọn thư mục' : 'Choose folder' }}</span>
+                <input type="file" class="sr-only" webkitdirectory @change="onPickFolder($event, side)">
+              </label>
+              <label
+                class="cursor-pointer rounded-md p-1.5 text-neutral-500 hover:bg-neutral-100 hover:text-teal-700 dark:hover:bg-neutral-800 dark:hover:text-teal-300"
+                :title="vi ? 'Mở file' : 'Open file'" :aria-label="vi ? 'Mở file' : 'Open file'"
+              >
+                <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" /><polyline points="17 8 12 3 7 8" /><line x1="12" x2="12" y1="3" y2="15" /></svg>
+                <span class="sr-only">{{ vi ? 'Mở file' : 'Open file' }}</span>
+                <input type="file" class="sr-only" :accept="ACCEPT[mode]" @change="onPick($event, side)">
+              </label>
+            </span>
+          </div>
+        </template>
+        <p v-if="mode !== 'structured' && mode !== 'table'" class="py-8 text-center text-sm text-neutral-500">
+          {{ sides[side].name || (vi ? 'Kéo-thả file vào đây hoặc bấm icon upload' : 'Drop a file here or click the upload icon') }}
         </p>
       </div>
     </div>
@@ -773,7 +795,22 @@ function loadSample() {
     </div>
 
     <!-- Result tables are built with escaped content only (esc()). -->
-    <div v-if="resultHtml" class="overflow-auto" v-html="resultHtml" />
+    <div v-if="resultHtml" :class="resultExpanded ? 'fixed inset-0 z-50 overflow-auto bg-white p-4 dark:bg-neutral-950' : ''">
+      <div class="mb-2 flex items-center justify-between gap-2">
+        <span v-if="copiedKey" role="status" class="text-sm text-teal-700 dark:text-teal-300">{{ vi ? 'Đã copy dòng.' : 'Line copied.' }}</span>
+        <span v-else class="text-xs text-neutral-500">{{ vi ? 'Click vào dòng để copy' : 'Click a row to copy it' }}</span>
+        <button
+          type="button"
+          class="rounded-md p-1.5 text-neutral-500 hover:bg-neutral-100 hover:text-teal-700 dark:hover:bg-neutral-800 dark:hover:text-teal-300"
+          :title="resultExpanded ? (vi ? 'Thu nhỏ' : 'Close') : (vi ? 'Phóng to kết quả' : 'Expand result')"
+          :aria-label="resultExpanded ? (vi ? 'Thu nhỏ' : 'Close') : (vi ? 'Phóng to kết quả' : 'Expand result')"
+          @click="resultExpanded = !resultExpanded"
+        >
+          <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 3 21 3 21 9" /><polyline points="9 21 3 21 3 15" /><line x1="21" x2="14" y1="3" y2="10" /><line x1="3" x2="10" y1="21" y2="14" /></svg>
+        </button>
+      </div>
+      <div class="overflow-auto" :title="vi ? 'Click vào dòng để copy' : 'Click a row to copy it'" @pointerdown="onLinePointerDown" @click="onResultClick" v-html="resultHtml" />
+    </div>
 
     <div v-if="mode === 'document' && pdfImageInfo" class="space-y-3">
       <p class="text-sm text-neutral-600 dark:text-neutral-300">{{ pdfImageInfo }}</p>

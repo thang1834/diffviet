@@ -79,6 +79,8 @@ const token = ref('')
 const tokenNotice = ref('')
 const diff = ref<DiffResult | null>(null)
 const renderLimit = ref(1000)
+const resultExpanded = ref(false)
+const { copiedKey, onLinePointerDown, onLineClick } = useLineCopy()
 
 const inputCls = 'mt-1 w-full rounded-md border border-neutral-300 bg-transparent px-3 py-2 dark:border-neutral-700'
 
@@ -258,18 +260,30 @@ const visibleRows = computed(() => diff.value ? diff.value.rows.slice(0, renderL
         <p v-if="errors[side]" role="alert" class="rounded-md bg-red-50 p-3 text-sm text-red-800 dark:bg-red-950 dark:text-red-200">
           {{ errors[side] }}
         </p>
-        <label class="block text-sm">{{ L.content }}
-          <textarea v-model="contents[side]" rows="12" spellcheck="false" :class="`${inputCls} font-mono text-sm`" />
-        </label>
+        <EditorPane v-model="contents[side]" :label="L.content" :vi="locale === 'vi'" />
       </section>
     </div>
 
     <UButton :disabled="!contents.left && !contents.right" @click="compare">{{ L.compare }}</UButton>
 
-    <section v-if="diff" class="space-y-3">
-      <p role="status" class="text-sm font-medium">
-        +{{ diff.stats.added }} {{ L.added }} · −{{ diff.stats.removed }} {{ L.removed }} · ~{{ diff.stats.changed }} {{ L.changed }}
-      </p>
+    <section v-if="diff" class="space-y-3" :class="resultExpanded ? 'fixed inset-0 z-50 overflow-auto bg-white p-4 dark:bg-neutral-950' : ''">
+      <div class="flex items-center justify-between gap-2">
+        <p role="status" class="text-sm font-medium">
+          <span class="text-green-700 dark:text-green-300">+{{ diff.stats.added }} {{ L.added }}</span> ·
+          <span class="text-red-700 dark:text-red-300">−{{ diff.stats.removed }} {{ L.removed }}</span> ·
+          <span class="text-amber-700 dark:text-amber-300">~{{ diff.stats.changed }} {{ L.changed }}</span>
+          <span v-if="copiedKey" role="status" class="ml-2 rounded bg-teal-600 px-1.5 py-0.5 text-xs font-normal text-white">{{ locale === 'vi' ? 'Đã copy dòng.' : 'Line copied.' }}</span>
+        </p>
+        <button
+          type="button"
+          class="rounded-md p-1.5 text-neutral-500 hover:bg-neutral-100 hover:text-teal-700 dark:hover:bg-neutral-800 dark:hover:text-teal-300"
+          :title="resultExpanded ? (locale === 'vi' ? 'Thu nhỏ' : 'Close') : (locale === 'vi' ? 'Phóng to kết quả' : 'Expand result')"
+          :aria-label="resultExpanded ? (locale === 'vi' ? 'Thu nhỏ' : 'Close') : (locale === 'vi' ? 'Phóng to kết quả' : 'Expand result')"
+          @click="resultExpanded = !resultExpanded"
+        >
+          <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 3 21 3 21 9" /><polyline points="9 21 3 21 3 15" /><line x1="21" x2="14" y1="3" y2="10" /><line x1="3" x2="10" y1="21" y2="14" /></svg>
+        </button>
+      </div>
       <p v-if="diff.stats.added + diff.stats.removed + diff.stats.changed === 0" class="text-sm">{{ L.noDiff }}</p>
       <div class="overflow-x-auto rounded-lg border border-neutral-200 font-mono text-sm dark:border-neutral-800">
         <div
@@ -284,7 +298,12 @@ const visibleRows = computed(() => diff.value ? diff.value.rows.slice(0, renderL
           <span class="w-10 shrink-0 text-right text-neutral-400">{{ row.leftLine ?? '' }}</span>
           <span class="w-10 shrink-0 text-right text-neutral-400">{{ row.rightLine ?? '' }}</span>
           <span class="w-4 shrink-0">{{ row.type === 'add' ? '+' : row.type === 'remove' ? '−' : row.type === 'change' ? '~' : ' ' }}</span>
-          <span class="whitespace-pre-wrap break-all">{{ row.type === 'add' ? row.rightText : row.type === 'change' ? `${row.leftText} → ${row.rightText}` : row.leftText }}</span>
+          <span
+            class="diff-line-copyable whitespace-pre-wrap break-all" :class="{ 'diff-line-copied': copiedKey === `row-${index}` }"
+            :title="locale === 'vi' ? 'Click để copy dòng này' : 'Click to copy this line'"
+            @pointerdown="onLinePointerDown"
+            @click="onLineClick($event, `row-${index}`, row.type === 'add' || row.type === 'change' ? row.rightText : row.leftText)"
+          >{{ row.type === 'add' ? row.rightText : row.type === 'change' ? `${row.leftText} → ${row.rightText}` : row.leftText }}</span>
         </div>
       </div>
       <UButton v-if="diff.rows.length > renderLimit" size="sm" variant="soft" @click="renderLimit += 1000">

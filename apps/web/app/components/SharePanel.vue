@@ -48,6 +48,8 @@ const commentLine = ref(1)
 const commentAuthor = ref('')
 const commentBody = ref('')
 const busy = ref(false)
+const resultExpanded = ref(false)
+const { copiedKey, onLinePointerDown, onLineClick } = useLineCopy()
 let shareKey: CryptoKey | null = null
 
 const L = computed(() => locale.value === 'vi' ? {
@@ -230,21 +232,48 @@ onMounted(() => { load() })
       <p class="flex flex-wrap gap-3 text-sm text-neutral-600 dark:text-neutral-300">
         <span><strong class="text-green-700 dark:text-green-300">+{{ diff.stats.added }}</strong> {{ L.added }}</span>
         <span><strong class="text-red-700 dark:text-red-300">−{{ diff.stats.removed }}</strong> {{ L.removed }}</span>
-        <span>{{ diff.stats.changed }} {{ L.changed }}</span>
+        <span class="text-amber-700 dark:text-amber-300"><strong>~{{ diff.stats.changed }}</strong> {{ L.changed }}</span>
         <span v-if="meta?.expiresAt">{{ L.expires }}: {{ new Date(meta.expiresAt).toLocaleString(locale === 'vi' ? 'vi-VN' : 'en-US') }}</span>
         <span v-if="meta?.viewCount !== undefined">{{ meta.viewCount }}{{ meta.maxViews ? `/${meta.maxViews}` : '' }} {{ L.views }}</span>
       </p>
 
-      <div class="overflow-auto rounded-lg border border-neutral-200 font-mono text-[13px] leading-6 dark:border-neutral-800" style="max-height: 70vh">
+      <div class="flex items-center justify-between gap-2">
+        <span v-if="copiedKey" role="status" class="rounded bg-teal-600 px-1.5 py-0.5 text-xs text-white">{{ locale === 'vi' ? 'Đã copy dòng.' : 'Line copied.' }}</span>
+        <span v-else class="text-xs text-neutral-500">{{ locale === 'vi' ? 'Click vào dòng để copy · bấm số dòng để bình luận' : 'Click a line to copy · click a line number to comment' }}</span>
+        <button
+          type="button"
+          class="rounded-md p-1.5 text-neutral-500 hover:bg-neutral-100 hover:text-teal-700 dark:hover:bg-neutral-800 dark:hover:text-teal-300"
+          :title="resultExpanded ? (locale === 'vi' ? 'Thu nhỏ' : 'Close') : (locale === 'vi' ? 'Phóng to kết quả' : 'Expand result')"
+          :aria-label="resultExpanded ? (locale === 'vi' ? 'Thu nhỏ' : 'Close') : (locale === 'vi' ? 'Phóng to kết quả' : 'Expand result')"
+          @click="resultExpanded = !resultExpanded"
+        >
+          <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 3 21 3 21 9" /><polyline points="9 21 3 21 3 15" /><line x1="21" x2="14" y1="3" y2="10" /><line x1="3" x2="10" y1="21" y2="14" /></svg>
+        </button>
+      </div>
+      <div
+        class="overflow-auto rounded-lg border border-neutral-200 font-mono text-[13px] leading-6 dark:border-neutral-800"
+        :class="resultExpanded ? 'fixed inset-0 z-50 bg-white p-4 dark:bg-neutral-950' : ''"
+        :style="resultExpanded ? '' : 'max-height: 70vh'"
+      >
         <div class="grid grid-cols-[2.75rem_minmax(0,1fr)_2.75rem_minmax(0,1fr)] border-b border-neutral-200 bg-neutral-50 font-sans text-xs font-medium dark:border-neutral-800 dark:bg-neutral-900">
           <span /><span class="px-2 py-1">{{ payload.leftName || L.left }}</span>
           <span /><span class="px-2 py-1">{{ payload.rightName || L.right }}</span>
         </div>
         <div v-for="(row, index) in diff.rows.slice(0, renderLimit)" :key="index" class="grid grid-cols-[2.75rem_minmax(0,1fr)_2.75rem_minmax(0,1fr)]">
           <button class="select-none px-1 text-right text-neutral-500 hover:underline" :disabled="row.leftLine === null" @click="pickLine('left', row.leftLine)">{{ row.leftLine ?? '' }}</button>
-          <span class="whitespace-pre-wrap break-all px-2" :class="row.type === 'remove' ? 'diff-row-remove' : row.type === 'change' ? 'diff-row-change-left' : ''">{{ row.leftText ?? '' }}</span>
+          <span
+            class="diff-line-copyable whitespace-pre-wrap break-all px-2"
+            :class="[row.type === 'remove' ? 'diff-row-remove' : row.type === 'change' ? 'diff-row-change-left' : '', copiedKey === `${index}-left` ? 'diff-line-copied' : '']"
+            :title="row.leftText !== null ? (locale === 'vi' ? 'Click để copy dòng này' : 'Click to copy this line') : undefined"
+            @pointerdown="onLinePointerDown" @click="onLineClick($event, `${index}-left`, row.leftText)"
+          >{{ row.leftText ?? '' }}</span>
           <button class="select-none px-1 text-right text-neutral-500 hover:underline" :disabled="row.rightLine === null" @click="pickLine('right', row.rightLine)">{{ row.rightLine ?? '' }}</button>
-          <span class="whitespace-pre-wrap break-all px-2" :class="row.type === 'add' ? 'diff-row-add' : row.type === 'change' ? 'diff-row-change-right' : ''">{{ row.rightText ?? '' }}</span>
+          <span
+            class="diff-line-copyable whitespace-pre-wrap break-all px-2"
+            :class="[row.type === 'add' ? 'diff-row-add' : row.type === 'change' ? 'diff-row-change-right' : '', copiedKey === `${index}-right` ? 'diff-line-copied' : '']"
+            :title="row.rightText !== null ? (locale === 'vi' ? 'Click để copy dòng này' : 'Click to copy this line') : undefined"
+            @pointerdown="onLinePointerDown" @click="onLineClick($event, `${index}-right`, row.rightText)"
+          >{{ row.rightText ?? '' }}</span>
         </div>
       </div>
       <UButton v-if="diff.rows.length > renderLimit" size="sm" variant="soft" @click="renderLimit += 1500">
