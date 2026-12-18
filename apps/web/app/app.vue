@@ -45,7 +45,7 @@ useHead({
           </NuxtLink>
           <nav class="flex flex-wrap items-center gap-3 text-sm" :aria-label="t('tools')">
             <NuxtLink :to="`${prefix}/tools/text`" class="hover:underline">Text</NuxtLink>
-            <NuxtLink :to="`${prefix}/tools/csv`" class="hover:underline">CSV</NuxtLink>
+            <NuxtLink :to="`${prefix}/tools/csv`" class="hover:underline">{{ locale === 'vi' ? 'Định dạng file' : locale === 'zh' ? '文件格式' : 'File formats' }}</NuxtLink>
             <NuxtLink v-if="isDesktopApp" :to="`${prefix}/desktop/sync`" class="hover:underline">{{ t('desktop') }}</NuxtLink>
           </nav>
           <nav class="ml-auto flex flex-wrap items-center gap-3 text-sm">
