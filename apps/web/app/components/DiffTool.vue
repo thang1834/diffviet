@@ -475,13 +475,13 @@ function rowSign(row: DiffRow, side: 'left' | 'right'): string {
 }
 
 function onKeydown(event: KeyboardEvent) {
-  if (event.altKey && event.key === 'ArrowDown') { event.preventDefault(); goToHunk(1) }
+  if (event.key === 'Escape' && showShortcuts.value) { event.preventDefault(); showShortcuts.value = false }
+  else if (event.altKey && event.key === 'ArrowDown') { event.preventDefault(); goToHunk(1) }
   else if (event.altKey && event.key === 'ArrowUp') { event.preventDefault(); goToHunk(-1) }
   else if (event.altKey && event.key === '1' && result.value?.hunks[currentHunk.value]) decide(result.value.hunks[currentHunk.value]!.id, 'left')
   else if (event.altKey && event.key === '2' && result.value?.hunks[currentHunk.value]) decide(result.value.hunks[currentHunk.value]!.id, 'right')
   else if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
     event.preventDefault()
-    optionsOpen.value = true
     showShortcuts.value = !showShortcuts.value
   }
   else if ((event.ctrlKey || event.metaKey) && event.key === 'Enter') { event.preventDefault(); runDiff() }
@@ -551,6 +551,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
       <span class="mx-1 hidden h-6 w-px bg-neutral-300 dark:bg-neutral-700 sm:block" />
       <IconBtn icon="type" :active="editorMode === 'textarea'" :label="t('editorTextarea')" @click="editorMode = 'textarea'" />
       <IconBtn icon="code" :active="editorMode === 'codemirror'" :label="t('editorCodeMirror')" @click="editorMode = 'codemirror'" />
+      <IconBtn icon="keyboard" :active="showShortcuts" :label="`${t('shortcuts')} (Ctrl+K)`" @click="showShortcuts = true" />
       <label class="text-sm">{{ t('granularity') }}
         <select v-model="granularity" class="ml-1 rounded-md border border-neutral-300 bg-transparent px-2 py-1 dark:border-neutral-700">
           <option value="line">{{ t('line') }}</option>
@@ -601,10 +602,6 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
       <div class="mt-3 flex flex-wrap gap-2">
         <IconBtn icon="save" :label="t('saveProfile')" @click="saveProfile" />
         <IconBtn icon="history" :active="showHistory" :label="`${t('history')} (${history.length})`" @click="showHistory = !showHistory"><span class="text-xs">{{ history.length }}</span></IconBtn>
-        <IconBtn icon="keyboard" :active="showShortcuts" :label="`${t('shortcuts')} (Ctrl+K)`" @click="showShortcuts = !showShortcuts" />
-      </div>
-      <div v-if="showShortcuts" class="mt-2 text-sm text-neutral-600 dark:text-neutral-300">
-        Ctrl/Cmd+K hiện/ẩn phím tắt · Alt+↓/↑ thay đổi sau/trước · Alt+1/Alt+2 merge trái/phải · Ctrl/Cmd+Enter so sánh · Ctrl/Cmd+Shift+U đổi hai cột/một cột · Esc huỷ
       </div>
       <div v-if="showHistory" class="mt-3 space-y-2">
         <p v-if="!history.length" class="text-sm">{{ t('historyEmpty') }}</p>
@@ -893,5 +890,6 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
         />
       </details>
     </div>
+    <ShortcutModal v-if="showShortcuts" @close="showShortcuts = false" />
   </section>
 </template>
