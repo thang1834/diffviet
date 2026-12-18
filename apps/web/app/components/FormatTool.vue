@@ -1013,15 +1013,13 @@ async function loadSample() {
               <span class="w-12 text-center">{{ Math.round(imageZoom * 100) }}%</span>
               <button type="button" class="px-1" :title="vi ? 'Xoay 90°' : 'Rotate 90°'" :aria-label="vi ? 'Xoay 90°' : 'Rotate 90°'" @click="imageRotate = (imageRotate + 90) % 360">↻</button>
               <span>{{ imageRotate }}°</span>
-              <button type="button" class="px-1 text-teal-700 dark:text-teal-300" @click="resetImageView">{{ vi ? 'Đặt lại' : 'Reset' }}</button>
+              <button type="button" class="rounded-full p-1" :class="alignCenter ? 'bg-teal-600 text-white' : 'text-neutral-500 hover:text-teal-700 dark:hover:text-teal-300'" :aria-pressed="alignCenter" :title="vi ? 'Căn chỉnh ảnh (căn giữa khi khác kích thước)' : 'Align images (center different sizes)'" :aria-label="vi ? 'Căn chỉnh ảnh' : 'Align images'" @click="alignCenter = !alignCenter">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2v20"/><path d="M7 8h10"/><path d="M5 16h14"/></svg>
+              </button>
+              <button type="button" class="p-1 text-neutral-500 hover:text-teal-700 dark:hover:text-teal-300" :title="vi ? 'Vừa khung (đặt lại zoom/xoay/vị trí)' : 'Fit (reset zoom/rotate/position)'" :aria-label="vi ? 'Vừa khung' : 'Fit'" @click="resetImageView">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3H5a2 2 0 0 0-2 2v3"/><path d="M21 8V5a2 2 0 0 0-2-2h-3"/><path d="M3 16v3a2 2 0 0 0 2 2h3"/><path d="M16 21h3a2 2 0 0 0 2-2v-3"/></svg>
+              </button>
             </div>
-          </div>
-          <div class="flex flex-wrap gap-2 text-sm">
-            <button type="button" class="rounded-md border border-neutral-300 px-3 py-1.5 hover:bg-neutral-100 dark:border-neutral-700 dark:hover:bg-neutral-800" :aria-pressed="alignCenter" @click="alignCenter = !alignCenter">
-              {{ vi ? 'Căn chỉnh ảnh' : 'Align images' }}{{ alignCenter ? ' ✓' : '' }}
-            </button>
-            <button type="button" class="rounded-md border border-neutral-300 px-3 py-1.5 hover:bg-neutral-100 dark:border-neutral-700 dark:hover:bg-neutral-800" @click="resetImageView">{{ vi ? 'Đặt lại' : 'Reset' }}</button>
-            <span class="ml-auto"><DownloadMenu align="right" :label="vi ? 'Xuất' : 'Export'" :options="downloadOptions" @select="onDownloadSelect" /></span>
           </div>
           <div v-if="exifChanges.length" class="text-sm">
             <strong>EXIF:</strong>
