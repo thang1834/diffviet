@@ -362,6 +362,20 @@ function swap() {
   nextTick(() => { syncGutter('left'); syncGutter('right') })
 }
 
+// Single download button with a dropdown: merged result first
+// (default, extension follows the language), then HTML report, patch.
+const downloadOptions = computed(() => [
+  { id: 'merged', label: t('downloadText'), detail: mergedFileName.value, icon: 'file-text' },
+  { id: 'html', label: t('downloadHtml'), detail: 'diffviet-diff.html', icon: 'file-code' },
+  { id: 'patch', label: t('downloadPatch'), detail: 'diffviet.patch', icon: 'download' },
+])
+
+function onDownloadSelect(id: string) {
+  if (id === 'merged') download(mergedFileName.value, mergedText.value)
+  else if (id === 'html') void exportHtml()
+  else if (id === 'patch') void exportPatch(true)
+}
+
 function download(name: string, content: string, type = 'text/plain;charset=utf-8') {
   const url = URL.createObjectURL(new Blob([content], { type }))
   const anchor = document.createElement('a')
@@ -524,7 +538,12 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
       <IconBtn icon="sample" :label="t('sample')" @click="loadSample" />
       <IconBtn icon="swap" :label="t('swap')" @click="swap" />
       <IconBtn icon="trash" danger :label="t('clear')" @click="left = ''; right = ''; result = null" />
-      <IconBtn icon="compare" primary :loading="running" :label="running ? t('computing') : t('compare')" :text="running ? t('computing') : t('compare')" @click="runDiff" />
+      <!-- No Compare button: diff re-runs automatically (350ms debounce);
+           Ctrl/Cmd+Enter still forces a run. -->
+      <span v-if="running" role="status" class="inline-flex items-center gap-1.5 text-sm text-neutral-500 dark:text-neutral-400">
+        <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="animate-spin"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/></svg>
+        {{ t('computing') }}
+      </span>
       <IconBtn v-if="running" icon="x" danger :label="t('cancel')" @click="cancel" />
       <span class="mx-1 hidden h-6 w-px bg-neutral-300 dark:bg-neutral-700 sm:block" />
       <IconBtn icon="columns" :active="viewMode === 'side'" :label="t('sideBySide')" @click="viewMode = 'side'" />
@@ -845,9 +864,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
         <IconBtn icon="arrow-right" danger :label="t('rejectAll')" @click="decideAll('left')" />
         <IconBtn icon="undo" :disabled="!undoStack.length" :label="t('undo')" @click="undoMerge" />
         <IconBtn icon="copy" :label="t('copyPatch')" @click="exportPatch(false)" />
-        <IconBtn icon="download" :label="t('downloadPatch')" @click="exportPatch(true)" />
-        <IconBtn icon="file-code" :label="t('downloadHtml')" @click="exportHtml" />
-        <IconBtn icon="file-text" :label="t('downloadText')" @click="download(mergedFileName, mergedText)" />
+        <DownloadMenu :label="t('download')" :options="downloadOptions" @select="onDownloadSelect" />
         <IconBtn icon="share" primary :label="t('share')" @click="shareLink" />
         <IconBtn icon="lock" :active="showShareCreate" :label="t('shareLink')" @click="showShareCreate = !showShareCreate" />
       </div>
@@ -864,8 +881,8 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
         <summary class="flex cursor-pointer items-center gap-2 font-medium">
           <span>{{ t('mergedResult') }}</span>
           <span class="text-sm font-normal text-neutral-500">({{ mergedFileName }})</span>
-          <span class="ml-auto" @click.prevent.stop="download(mergedFileName, mergedText)">
-            <IconBtn icon="download" :label="locale === 'vi' ? `Tải xuống ${mergedFileName}` : `Download ${mergedFileName}`" />
+          <span class="ml-auto" @click.prevent.stop>
+            <DownloadMenu align="right" :label="t('download')" :options="downloadOptions" @select="onDownloadSelect" />
           </span>
         </summary>
         <textarea

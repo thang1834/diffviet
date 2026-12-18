@@ -612,6 +612,23 @@ async function exportPdfReport() {
   download('diffviet-report.pdf', report.createPdfFromJpegs(pages) as BlobPart, 'application/pdf')
 }
 
+// Single download dropdown: image diffs default to the PNG overlay,
+// every other format defaults to the HTML report, then PDF.
+const downloadOptions = computed(() => {
+  const html = { id: 'html', label: vi.value ? 'Tải báo cáo HTML' : 'Download HTML report', detail: 'diffviet-report.html', icon: 'file-code' }
+  const pdf = { id: 'pdf', label: vi.value ? 'Tải báo cáo PDF' : 'Download PDF report', detail: 'diffviet-report.pdf', icon: 'file-text' }
+  if (mode.value === 'image' && overlayUrl.value) {
+    return [{ id: 'png', label: vi.value ? 'Tải ảnh diff PNG' : 'Download diff PNG', detail: 'diffviet-image-diff.png', icon: 'image' }, html, pdf]
+  }
+  return [html, pdf]
+})
+
+function onDownloadSelect(id: string) {
+  if (id === 'png') exportOverlayPng()
+  else if (id === 'pdf') void exportPdfReport()
+  else void exportHtmlReport()
+}
+
 function exportOverlayPng() {
   if (!overlayUrl.value) return
   const anchor = document.createElement('a')
@@ -787,7 +804,6 @@ function loadSample() {
           <li v-for="change in exifChanges" :key="change.key">{{ change.key }}: {{ change.left ?? '—' }} → {{ change.right ?? '—' }}</li>
         </ul>
       </div>
-      <IconBtn icon="image" :label="vi ? 'Tải ảnh diff PNG' : 'Download diff PNG'" @click="exportOverlayPng" />
     </div>
 
     <!-- Result tables are built with escaped content only (esc()). -->
@@ -863,8 +879,7 @@ function loadSample() {
     </div>
 
     <div v-if="reportData" class="flex flex-wrap gap-2">
-      <IconBtn icon="file-code" :label="vi ? 'Tải báo cáo HTML' : 'Download HTML report'" @click="exportHtmlReport" />
-      <IconBtn icon="file-text" :label="vi ? 'Tải báo cáo PDF' : 'Download PDF report'" @click="exportPdfReport" />
+      <DownloadMenu :label="vi ? 'Tải xuống' : 'Download'" :options="downloadOptions" @select="onDownloadSelect" />
     </div>
   </section>
 </template>
