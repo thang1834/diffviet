@@ -16,15 +16,24 @@ const props = withDefaults(defineProps<{
   accept?: string
   /** Readonly result pane: click copies the whole content (drag-select wins). */
   copyAllOnClick?: boolean
-}>(), { sublabel: '', placeholder: '', rows: 12, readonly: false, vi: true, accept: undefined, copyAllOnClick: false })
+  /** Hide the label/expand header row (parent renders its own title row). */
+  hideHeader?: boolean
+  /** Controlled expanded state; omit for internal state. */
+  expanded?: boolean
+}>(), { sublabel: '', placeholder: '', rows: 12, readonly: false, vi: true, accept: undefined, copyAllOnClick: false, hideHeader: false, expanded: undefined })
 
 const emit = defineEmits<{
   'update:modelValue': [value: string]
+  'update:expanded': [value: boolean]
   pick: [event: Event]
   input: []
 }>()
 
-const expanded = ref(false)
+const expandedInternal = ref(false)
+const expanded = computed({
+  get: () => props.expanded ?? expandedInternal.value,
+  set: (value: boolean) => { expandedInternal.value = value; emit('update:expanded', value) },
+})
 const gutterScroll = ref(0)
 const expandedGutterScroll = ref(0)
 const count = computed(() => lineCount(props.modelValue))
@@ -63,7 +72,7 @@ const iconBtnCls = 'rounded-md p-1.5 text-neutral-500 hover:bg-neutral-100 hover
 
 <template>
   <div>
-    <div class="mb-2 flex items-center justify-between gap-2">
+    <div v-if="!hideHeader" class="mb-2 flex items-center justify-between gap-2">
       <span class="text-sm font-medium">
         {{ label }}
         <span v-if="sublabel" class="text-sm font-normal text-neutral-500">({{ sublabel }})</span>

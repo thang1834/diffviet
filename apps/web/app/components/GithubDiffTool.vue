@@ -46,7 +46,6 @@ const L = computed(() => locale.value === 'vi' ? {
   badLink: 'Link chưa hợp lệ: dán link GitHub (blob/raw/commit/PR) hoặc URL công khai bắt đầu bằng https://.',
   githubError: 'GitHub trả lỗi',
   loaded: 'Đã nạp nội dung',
-  content: 'Nội dung (sửa được trước khi so sánh)',
   compare: 'So sánh hai phía', added: 'dòng thêm', removed: 'dòng xoá', changed: 'dòng sửa',
   noDiff: 'Không có khác biệt.', showMore: 'Hiện thêm dòng',
   mergeLink: 'Merge 3 chiều base/ours/theirs',
@@ -66,7 +65,6 @@ const L = computed(() => locale.value === 'vi' ? {
   badLink: 'Not a usable link yet: paste a GitHub link (blob/raw/commit/PR) or a public https:// URL.',
   githubError: 'GitHub returned an error',
   loaded: 'Content loaded',
-  content: 'Content (editable before comparing)',
   compare: 'Compare both sides', added: 'added', removed: 'removed', changed: 'changed',
   noDiff: 'No differences.', showMore: 'Show more rows',
   mergeLink: '3-way merge base/ours/theirs',
@@ -75,6 +73,7 @@ const L = computed(() => locale.value === 'vi' ? {
 type Side = 'left' | 'right'
 const links = reactive<Record<Side, string>>({ left: '', right: '' })
 const contents = reactive<Record<Side, string>>({ left: '', right: '' })
+const expandedSide = reactive<Record<Side, boolean>>({ left: false, right: false })
 const sourceInfo = reactive<Record<Side, string>>({ left: '', right: '' })
 const changedFiles = reactive<Record<Side, GitHubChangedFile[]>>({ left: [], right: [] })
 const pickedFile = reactive<Record<Side, string>>({ left: '', right: '' })
@@ -335,7 +334,18 @@ const visibleRows = computed(() => diff.value ? diff.value.rows.slice(0, renderL
 
     <div class="grid gap-4 lg:grid-cols-2">
       <section v-for="side in (['left', 'right'] as const)" :key="side" class="space-y-3 rounded-lg border border-neutral-200 p-4 dark:border-neutral-800">
-        <h2 class="font-semibold">{{ side === 'left' ? L.left : L.right }}</h2>
+        <div class="flex items-center justify-between gap-2">
+          <h2 class="font-semibold">{{ side === 'left' ? L.left : L.right }}</h2>
+          <button
+            type="button"
+            class="rounded-md p-1.5 text-neutral-500 hover:bg-neutral-100 hover:text-teal-700 dark:hover:bg-neutral-800 dark:hover:text-teal-300"
+            :title="locale === 'vi' ? 'Phóng to để xem' : 'Expand to view'"
+            :aria-label="locale === 'vi' ? 'Phóng to để xem' : 'Expand to view'"
+            @click="expandedSide[side] = true"
+          >
+            <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 3 21 3 21 9" /><polyline points="9 21 3 21 3 15" /><line x1="21" x2="14" y1="3" y2="10" /><line x1="3" x2="10" y1="21" y2="14" /></svg>
+          </button>
+        </div>
         <form @submit.prevent="loadLinkNow(side)">
           <label class="block text-sm">{{ L.link }}</label>
           <div class="relative mt-1">
@@ -369,7 +379,7 @@ const visibleRows = computed(() => diff.value ? diff.value.rows.slice(0, renderL
         <p v-if="errors[side]" role="alert" class="rounded-md bg-red-50 p-3 text-sm text-red-800 dark:bg-red-950 dark:text-red-200">
           {{ errors[side] }}
         </p>
-        <EditorPane v-model="contents[side]" :label="L.content" :vi="locale === 'vi'" />
+        <EditorPane v-model="contents[side]" v-model:expanded="expandedSide[side]" hide-header :label="side === 'left' ? L.left : L.right" :vi="locale === 'vi'" />
       </section>
     </div>
 
