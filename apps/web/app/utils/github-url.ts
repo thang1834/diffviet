@@ -138,3 +138,27 @@ export function githubHeaders(token: string, raw: boolean): Record<string, strin
   if (token.trim()) headers.Authorization = `Bearer ${token.trim()}`
   return headers
 }
+
+export type DiffLink =
+  | { kind: 'github', link: GitHubLink }
+  | { kind: 'public', url: string }
+
+/**
+ * Classify one pasted link for the single-input UI: a GitHub
+ * blob/raw/commit/PR link is fetched by the browser directly; any other
+ * http(s) URL is a public URL for the server /url-fetch endpoint.
+ * Returns null while the text is not a usable link yet.
+ */
+export function classifyDiffLink(input: string): DiffLink | null {
+  const link = parseGitHubUrl(input)
+  if (link) return { kind: 'github', link }
+  let url: URL
+  try {
+    url = new URL(input.trim())
+  } catch {
+    return null
+  }
+  if (url.protocol !== 'https:' && url.protocol !== 'http:') return null
+  if (!url.hostname.includes('.')) return null
+  return { kind: 'public', url: url.toString() }
+}

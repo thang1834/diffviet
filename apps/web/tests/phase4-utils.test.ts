@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { merge3Local, resolveMergeLocal, runMerge3, runResolveMerge } from '../app/utils/merge3.ts'
-import { extractChangedFiles, githubHeaders, parseGitHubUrl } from '../app/utils/github-url.ts'
+import { classifyDiffLink, extractChangedFiles, githubHeaders, parseGitHubUrl } from '../app/utils/github-url.ts'
 
 test('merge3: non-overlapping edits merge cleanly', () => {
   const result = merge3Local(
@@ -124,4 +124,20 @@ test('adapter: runMerge3 + runResolveMerge resolve a conflict end-to-end', () =>
   const id = result.conflicts[0]!.id
   assert.equal(runResolveMerge(result, { [id]: 'theirs' }).replace(/\n$/, ''), 'x\n125\ny')
   assert.match(runResolveMerge(result, {}), /<<<<<<</)
+})
+
+test('classifyDiffLink: GitHub links vs public URLs vs junk', () => {
+  assert.equal(classifyDiffLink('https://github.com/o/r/blob/main/x.txt')?.kind, 'github')
+  assert.equal(classifyDiffLink('https://raw.githubusercontent.com/o/r/main/x.txt')?.kind, 'github')
+  assert.equal(classifyDiffLink('https://github.com/o/r/pull/7')?.kind, 'github')
+  assert.deepEqual(
+    classifyDiffLink('https://example.com/file.txt'),
+    { kind: 'public', url: 'https://example.com/file.txt' },
+  )
+  // A github.com link that is not blob/raw/commit/PR falls back to public.
+  assert.equal(classifyDiffLink('https://github.com/o/r')?.kind, 'public')
+  assert.equal(classifyDiffLink('not a url'), null)
+  assert.equal(classifyDiffLink('ftp://example.com/x'), null)
+  assert.equal(classifyDiffLink('https://localhost/x'), null)
+  assert.equal(classifyDiffLink(''), null)
 })

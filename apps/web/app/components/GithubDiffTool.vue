@@ -7,7 +7,7 @@
 // backend is enabled.
 import { computeDiff } from '@diffviet/diff-core'
 import type { DiffResult } from '@diffviet/diff-core'
-import { extractChangedFiles, githubHeaders, parseGitHubUrl } from '../utils/github-url'
+import { classifyDiffLink, extractChangedFiles, githubHeaders } from '../utils/github-url'
 import type { GitHubChangedFile } from '../utils/github-url'
 import { translateApiError } from '../composables/useApi'
 
@@ -32,18 +32,18 @@ const TOKEN_KEY = 'diffviet-github-token'
 
 const L = computed(() => locale.value === 'vi' ? {
   title: 'Diff từ GitHub / URL công khai',
-  intro: 'Dán link file GitHub (blob/raw), link commit hoặc pull request cho mỗi phía; trình duyệt tải nội dung thẳng từ GitHub. Hoặc dán URL công khai để máy chủ DiffViet tải hộ qua /url-fetch (có chống SSRF).',
+  intro: 'Dán một link cho mỗi phía — link GitHub (blob/raw/commit/PR) trình duyệt tự tải thẳng từ GitHub, URL công khai máy chủ DiffViet tải hộ qua /url-fetch (có chống SSRF). Dán xong là tự tải.',
   left: 'Phía trái (bản gốc)', right: 'Phía phải (bản mới)',
-  githubLink: 'Link GitHub (blob / raw / commit / PR)',
-  fetchGithub: 'Tải từ GitHub', pickFile: 'Chọn file đã thay đổi trong commit/PR này',
-  loadFile: 'Nạp file đã chọn',
-  publicUrl: 'URL công khai (qua máy chủ /url-fetch)',
-  fetchUrl: 'Tải URL qua máy chủ',
-  urlFetchDisabled: 'Máy chủ chưa bật nên /url-fetch chưa dùng được; tải từ GitHub ở trên vẫn chạy vì trình duyệt gọi thẳng GitHub.',
+  link: 'Link GitHub (blob / raw / commit / PR) hoặc URL công khai',
+  pickFile: 'Chọn file đã thay đổi trong commit/PR này',
+  urlFetchDisabled: 'URL công khai cần máy chủ DiffViet tải hộ (/url-fetch) nhưng máy chủ chưa bật ở bản này. Hãy dán link GitHub blob/raw thay thế — trình duyệt tải thẳng từ GitHub.',
+  loading: 'Đang tải…',
+  settings: 'Cài đặt token GitHub', fetchNow: 'Tải / tải lại nội dung từ link',
+  sample: 'Ví dụ mẫu', sampleFallback: 'Không tải được từ GitHub (mạng?) — đã nạp nội dung mẫu dự phòng để xem diff.',
   token: 'Token GitHub (tuỳ chọn, cho repo riêng)',
   tokenNote: 'Token chỉ lưu trong sessionStorage của tab này (đóng tab là mất) và chỉ gửi thẳng tới api.github.com / raw.githubusercontent.com — không bao giờ gửi lên máy chủ DiffViet.',
   clearToken: 'Xoá token', tokenCleared: 'Đã xoá token khỏi sessionStorage.',
-  badLink: 'Link không phải dạng GitHub blob/raw/commit/PR hợp lệ.',
+  badLink: 'Link chưa hợp lệ: dán link GitHub (blob/raw/commit/PR) hoặc URL công khai bắt đầu bằng https://.',
   githubError: 'GitHub trả lỗi',
   loaded: 'Đã nạp nội dung',
   content: 'Nội dung (sửa được trước khi so sánh)',
@@ -52,18 +52,18 @@ const L = computed(() => locale.value === 'vi' ? {
   mergeLink: 'Merge 3 chiều base/ours/theirs',
 } : {
   title: 'Diff from GitHub / public URL',
-  intro: 'Paste a GitHub file link (blob/raw), commit or pull request link per side; your browser fetches content directly from GitHub. Or paste a public URL for the DiffViet server to fetch via /url-fetch (SSRF-guarded).',
+  intro: 'Paste one link per side — GitHub links (blob/raw/commit/PR) are fetched by your browser directly from GitHub, public URLs via the DiffViet server /url-fetch (SSRF-guarded). Pasting loads it automatically.',
   left: 'Left side (original)', right: 'Right side (modified)',
-  githubLink: 'GitHub link (blob / raw / commit / PR)',
-  fetchGithub: 'Fetch from GitHub', pickFile: 'Pick a changed file from this commit/PR',
-  loadFile: 'Load selected file',
-  publicUrl: 'Public URL (via server /url-fetch)',
-  fetchUrl: 'Fetch URL via server',
-  urlFetchDisabled: 'The server is not enabled, so /url-fetch is unavailable; GitHub fetching above still works because the browser calls GitHub directly.',
+  link: 'GitHub link (blob / raw / commit / PR) or public URL',
+  pickFile: 'Pick a changed file from this commit/PR',
+  urlFetchDisabled: 'Public URLs need the DiffViet server to fetch them (/url-fetch), which is not enabled in this build. Paste a GitHub blob/raw link instead — your browser fetches it directly from GitHub.',
+  loading: 'Loading…',
+  settings: 'GitHub token settings', fetchNow: 'Fetch / reload content from link',
+  sample: 'Load sample', sampleFallback: 'Could not fetch from GitHub (network?) — loaded fallback sample content so you can still see a diff.',
   token: 'GitHub token (optional, for private repos)',
   tokenNote: 'The token is kept only in this tab sessionStorage (gone when the tab closes) and sent only to api.github.com / raw.githubusercontent.com — never to the DiffViet server.',
   clearToken: 'Clear token', tokenCleared: 'Token removed from sessionStorage.',
-  badLink: 'This is not a valid GitHub blob/raw/commit/PR link.',
+  badLink: 'Not a usable link yet: paste a GitHub link (blob/raw/commit/PR) or a public https:// URL.',
   githubError: 'GitHub returned an error',
   loaded: 'Content loaded',
   content: 'Content (editable before comparing)',
@@ -73,14 +73,14 @@ const L = computed(() => locale.value === 'vi' ? {
 })
 
 type Side = 'left' | 'right'
-const githubLinks = reactive<Record<Side, string>>({ left: '', right: '' })
-const publicUrls = reactive<Record<Side, string>>({ left: '', right: '' })
+const links = reactive<Record<Side, string>>({ left: '', right: '' })
 const contents = reactive<Record<Side, string>>({ left: '', right: '' })
 const sourceInfo = reactive<Record<Side, string>>({ left: '', right: '' })
 const changedFiles = reactive<Record<Side, GitHubChangedFile[]>>({ left: [], right: [] })
 const pickedFile = reactive<Record<Side, string>>({ left: '', right: '' })
 const errors = reactive<Record<Side, string>>({ left: '', right: '' })
-const busy = ref('')
+const busy = reactive<Record<Side, boolean>>({ left: false, right: false })
+const showTokenModal = ref(false)
 const token = ref('')
 const tokenNotice = ref('')
 const diff = ref<DiffResult | null>(null)
@@ -120,71 +120,154 @@ async function githubFetchText(url: string, raw: boolean): Promise<string> {
   return response.text()
 }
 
-async function fetchGithub(side: Side) {
+const fetchTimers: Record<Side, ReturnType<typeof setTimeout> | null> = { left: null, right: null }
+const fetchSeq: Record<Side, number> = { left: 0, right: 0 }
+const lastFetchedLink: Record<Side, string> = { left: '', right: '' }
+
+/** Typing/pasting a link loads it automatically (debounced); Enter
+ *  (form submit) loads immediately. */
+function onLinkInput(side: Side) {
   errors[side] = ''
-  changedFiles[side] = []
-  const link = parseGitHubUrl(githubLinks[side])
-  if (!link) {
+  if (fetchTimers[side]) clearTimeout(fetchTimers[side])
+  if (!links[side].trim()) {
+    changedFiles[side] = []
+    sourceInfo[side] = ''
+    lastFetchedLink[side] = ''
+    fetchSeq[side]++
+    busy[side] = false
+    return
+  }
+  fetchTimers[side] = setTimeout(() => loadLink(side), 700)
+}
+
+function loadLinkNow(side: Side) {
+  if (fetchTimers[side]) clearTimeout(fetchTimers[side])
+  loadLink(side, true)
+}
+
+async function loadLink(side: Side, force = false) {
+  const raw = links[side].trim()
+  if (!raw) return
+  if (!force && raw === lastFetchedLink[side]) return
+  const classified = classifyDiffLink(raw)
+  if (!classified) {
     errors[side] = L.value.badLink
     return
   }
-  busy.value = `github-${side}`
+  errors[side] = ''
+  changedFiles[side] = []
+  const seq = ++fetchSeq[side]
+  busy[side] = true
   try {
+    if (classified.kind === 'public') {
+      if (!api.enabled.value) {
+        errors[side] = L.value.urlFetchDisabled
+        return
+      }
+      const data = await api.request<{ content: string, contentType?: string, size?: number, finalUrl?: string }>(
+        '/url-fetch',
+        { method: 'POST', body: { url: classified.url } },
+      )
+      if (seq !== fetchSeq[side]) return
+      contents[side] = data.content ?? ''
+      sourceInfo[side] = [data.finalUrl, data.contentType, data.size !== undefined ? `${data.size} B` : '']
+        .filter(Boolean).join(' · ')
+      diff.value = null
+      lastFetchedLink[side] = raw
+      return
+    }
+    const link = classified.link
     if (link.kind === 'file') {
       // With a token, go through api.github.com contents (private repos);
       // without, raw.githubusercontent.com is enough for public repos.
       const url = token.value.trim() && link.apiContentsUrl ? link.apiContentsUrl : link.rawUrl!
-      contents[side] = await githubFetchText(url, !!token.value.trim())
+      const text = await githubFetchText(url, !!token.value.trim())
+      if (seq !== fetchSeq[side]) return
+      contents[side] = text
       sourceInfo[side] = `${link.owner}/${link.repo}@${link.ref} · ${link.path}`
       diff.value = null
+      lastFetchedLink[side] = raw
     } else {
       const response = await fetch(link.apiFilesUrl!, { headers: githubHeaders(token.value, false) })
       if (!response.ok) throw new Error(`${L.value.githubError} HTTP ${response.status}`)
-      changedFiles[side] = extractChangedFiles(await response.json())
-      pickedFile[side] = changedFiles[side][0]?.rawUrl ?? ''
-      sourceInfo[side] = `${link.owner}/${link.repo} · ${link.kind} ${link.id} · ${changedFiles[side].length} files`
+      const files = extractChangedFiles(await response.json())
+      if (seq !== fetchSeq[side]) return
+      changedFiles[side] = files
+      pickedFile[side] = files[0]?.rawUrl ?? ''
+      sourceInfo[side] = `${link.owner}/${link.repo} · ${link.kind} ${link.id} · ${files.length} files`
+      lastFetchedLink[side] = raw
+      if (pickedFile[side]) await loadPickedFile(side, seq)
     }
   } catch (err) {
-    errors[side] = err instanceof Error ? err.message : String(err)
+    if (seq !== fetchSeq[side]) return
+    // Includes server SSRF rejections, shown verbatim/translated.
+    errors[side] = classified.kind === 'public'
+      ? translateApiError(err, locale.value)
+      : err instanceof Error ? err.message : String(err)
   } finally {
-    busy.value = ''
+    if (seq === fetchSeq[side]) busy[side] = false
   }
 }
 
-async function loadPickedFile(side: Side) {
+async function loadPickedFile(side: Side, seq = ++fetchSeq[side]) {
   if (!pickedFile[side]) return
   errors[side] = ''
-  busy.value = `github-${side}`
+  busy[side] = true
   try {
-    contents[side] = await githubFetchText(pickedFile[side], false)
+    const text = await githubFetchText(pickedFile[side], false)
+    if (seq !== fetchSeq[side]) return
+    contents[side] = text
     const file = changedFiles[side].find(item => item.rawUrl === pickedFile[side])
     if (file) sourceInfo[side] = file.filename
     diff.value = null
   } catch (err) {
-    errors[side] = err instanceof Error ? err.message : String(err)
+    if (seq === fetchSeq[side]) errors[side] = err instanceof Error ? err.message : String(err)
   } finally {
-    busy.value = ''
+    if (seq === fetchSeq[side]) busy[side] = false
   }
 }
 
-async function fetchPublicUrl(side: Side) {
-  errors[side] = ''
-  busy.value = `url-${side}`
-  try {
-    const data = await api.request<{ content: string, contentType?: string, size?: number, finalUrl?: string }>(
-      '/url-fetch',
-      { method: 'POST', body: { url: publicUrls[side].trim() } },
-    )
-    contents[side] = data.content ?? ''
-    sourceInfo[side] = [data.finalUrl, data.contentType, data.size !== undefined ? `${data.size} B` : '']
-      .filter(Boolean).join(' · ')
-    diff.value = null
-  } catch (err) {
-    // Includes server SSRF rejections, shown verbatim/translated.
-    errors[side] = translateApiError(err, locale.value)
-  } finally {
-    busy.value = ''
+function onTokenKeydown(event: KeyboardEvent) {
+  if (event.key === 'Escape' && showTokenModal.value) {
+    event.preventDefault()
+    showTokenModal.value = false
   }
+}
+
+onMounted(() => window.addEventListener('keydown', onTokenKeydown))
+onBeforeUnmount(() => {
+  window.removeEventListener('keydown', onTokenKeydown)
+  for (const side of ['left', 'right'] as const) {
+    if (fetchTimers[side]) clearTimeout(fetchTimers[side])
+  }
+})
+
+const SAMPLE_LINKS: Record<Side, string> = {
+  left: 'https://github.com/thang1834/diffviet/blob/922ae50/README.md',
+  right: 'https://github.com/thang1834/diffviet/blob/2841234/README.md',
+}
+const SAMPLE_FALLBACK: Record<Side, string> = {
+  left: '# DiffViet\n\nSo sánh diff đa định dạng.\nGiá Pro: 79.000đ/tháng.\n',
+  right: '# DiffViet\n\nSo sánh diff đa định dạng, 100% tại trình duyệt.\nGiá Pro: 89.000đ/tháng.\nThêm merge từng dòng.\n',
+}
+
+/** Sample: the same README.md at two real commits; falls back to local
+ *  sample content when GitHub is unreachable so a diff still shows. */
+async function loadSample() {
+  links.left = SAMPLE_LINKS.left
+  links.right = SAMPLE_LINKS.right
+  await Promise.all([loadLink('left', true), loadLink('right', true)])
+  let fellBack = false
+  for (const side of ['left', 'right'] as const) {
+    if (!contents[side]) {
+      contents[side] = SAMPLE_FALLBACK[side]
+      sourceInfo[side] = L.value.sampleFallback
+      errors[side] = ''
+      fellBack = true
+    }
+  }
+  if (fellBack) diff.value = null
+  compare()
 }
 
 function compare() {
@@ -197,63 +280,89 @@ const visibleRows = computed(() => diff.value ? diff.value.rows.slice(0, renderL
 
 <template>
   <section class="space-y-6">
-    <div>
-      <h1 class="text-2xl font-bold">{{ L.title }}</h1>
-      <p class="mt-1 max-w-3xl text-sm text-neutral-600 dark:text-neutral-300">{{ L.intro }}</p>
-      <p class="mt-2 text-sm">
-        <NuxtLink :to="`${prefix}/merge`" class="underline">{{ L.mergeLink }}</NuxtLink>
-      </p>
+    <div class="flex items-start justify-between gap-3">
+      <div>
+        <h1 class="text-2xl font-bold">{{ L.title }}</h1>
+        <p class="mt-1 max-w-3xl text-sm text-neutral-600 dark:text-neutral-300">{{ L.intro }}</p>
+        <p class="mt-2 text-sm">
+          <NuxtLink :to="`${prefix}/merge`" class="underline">{{ L.mergeLink }}</NuxtLink>
+        </p>
+      </div>
+      <span class="flex shrink-0 gap-2">
+        <IconBtn icon="sample" :label="L.sample" @click="loadSample" />
+        <IconBtn icon="settings" :active="!!token || showTokenModal" :label="L.settings" @click="showTokenModal = true" />
+      </span>
     </div>
 
-    <section class="space-y-2 rounded-lg border border-neutral-200 p-4 dark:border-neutral-800">
-      <label class="block max-w-xl text-sm">{{ L.token }}
-        <input
-          v-model="token" type="password" autocomplete="off" spellcheck="false"
-          :class="`${inputCls} font-mono text-xs`" @input="saveToken"
+    <Teleport to="body">
+      <div
+        v-if="showTokenModal"
+        class="fixed inset-0 z-[60] flex items-start justify-center bg-neutral-950/40 p-4 backdrop-blur-sm"
+        @click.self="showTokenModal = false"
+      >
+        <div
+          role="dialog" aria-modal="true" :aria-label="L.token"
+          class="mt-[8vh] w-full min-w-0 max-w-xl overflow-x-hidden rounded-xl bg-white shadow-2xl ring-1 ring-neutral-200 dark:bg-neutral-900 dark:ring-neutral-700"
         >
-      </label>
-      <p class="max-w-3xl text-xs text-neutral-500">{{ L.tokenNote }}</p>
-      <div class="flex items-center gap-2">
-        <IconBtn icon="trash" danger :disabled="!token" :label="L.clearToken" @click="clearToken" />
-        <span v-if="tokenNotice" role="status" class="text-sm">{{ tokenNotice }}</span>
+          <div class="flex items-center justify-between gap-3 border-b border-neutral-200 px-4 py-3 dark:border-neutral-700">
+            <h2 class="font-semibold">{{ L.token }}</h2>
+            <button
+              type="button"
+              class="shrink-0 rounded-md p-1.5 text-neutral-500 hover:bg-neutral-100 hover:text-neutral-800 dark:hover:bg-neutral-800 dark:hover:text-neutral-100"
+              :title="locale === 'vi' ? 'Đóng (Esc)' : 'Close (Esc)'"
+              :aria-label="locale === 'vi' ? 'Đóng' : 'Close'"
+              @click="showTokenModal = false"
+            >
+              <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+            </button>
+          </div>
+          <div class="space-y-3 px-4 py-4">
+            <label class="block text-sm">{{ L.token }}
+              <input
+                v-model="token" type="password" autocomplete="off" spellcheck="false"
+                :class="`${inputCls} font-mono text-xs`" @input="saveToken"
+              >
+            </label>
+            <p class="text-xs text-neutral-500">{{ L.tokenNote }}</p>
+            <div class="flex items-center gap-2">
+              <IconBtn icon="trash" danger :disabled="!token" :label="L.clearToken" @click="clearToken" />
+              <span v-if="tokenNotice" role="status" class="text-sm">{{ tokenNotice }}</span>
+            </div>
+          </div>
+        </div>
       </div>
-    </section>
-
-    <p v-if="!api.enabled.value" role="status" class="rounded-md bg-amber-50 p-3 text-sm text-amber-900 dark:bg-amber-950 dark:text-amber-100">
-      {{ L.urlFetchDisabled }}
-    </p>
+    </Teleport>
 
     <div class="grid gap-4 lg:grid-cols-2">
       <section v-for="side in (['left', 'right'] as const)" :key="side" class="space-y-3 rounded-lg border border-neutral-200 p-4 dark:border-neutral-800">
         <h2 class="font-semibold">{{ side === 'left' ? L.left : L.right }}</h2>
-        <form class="space-y-2" @submit.prevent="fetchGithub(side)">
-          <label class="block text-sm">{{ L.githubLink }}
+        <form @submit.prevent="loadLinkNow(side)">
+          <label class="block text-sm">{{ L.link }}</label>
+          <div class="relative mt-1">
             <input
-              v-model="githubLinks[side]" type="url" spellcheck="false"
-              placeholder="https://github.com/owner/repo/blob/main/path/file.txt" :class="inputCls"
+              v-model="links[side]" type="text" inputmode="url" spellcheck="false" :aria-label="L.link"
+              placeholder="https://github.com/owner/repo/blob/main/path/file.txt"
+              class="w-full rounded-md border border-neutral-300 bg-transparent py-2 pr-11 pl-3 dark:border-neutral-700"
+              @input="onLinkInput(side)"
             >
-          </label>
-          <IconBtn type="submit" icon="cloud-download" primary :loading="busy === `github-${side}`" :disabled="!githubLinks[side].trim()" :label="L.fetchGithub" :text="L.fetchGithub" />
+            <span class="absolute top-1/2 right-1 -translate-y-1/2">
+              <IconBtn
+                type="submit" icon="download" :loading="busy[side]"
+                :disabled="!links[side].trim()" :label="L.fetchNow"
+              />
+            </span>
+          </div>
         </form>
+        <p v-if="busy[side]" role="status" class="text-sm text-neutral-500">{{ L.loading }}</p>
         <div v-if="changedFiles[side].length" class="space-y-2">
           <label class="block text-sm">{{ L.pickFile }}
-            <select v-model="pickedFile[side]" :class="inputCls">
+            <select v-model="pickedFile[side]" :class="inputCls" @change="loadPickedFile(side)">
               <option v-for="file in changedFiles[side]" :key="file.rawUrl" :value="file.rawUrl">
                 {{ file.filename }}{{ file.status ? ` (${file.status})` : '' }}
               </option>
             </select>
           </label>
-          <IconBtn icon="download" :loading="busy === `github-${side}`" :label="L.loadFile" @click="loadPickedFile(side)" />
         </div>
-        <form class="space-y-2" @submit.prevent="fetchPublicUrl(side)">
-          <label class="block text-sm">{{ L.publicUrl }}
-            <input v-model="publicUrls[side]" type="url" spellcheck="false" placeholder="https://example.com/file.txt" :class="inputCls">
-          </label>
-          <IconBtn
-            type="submit" icon="cloud-download" :loading="busy === `url-${side}`"
-            :disabled="!api.enabled.value || !publicUrls[side].trim()" :label="L.fetchUrl" :text="L.fetchUrl"
-          />
-        </form>
         <p v-if="sourceInfo[side]" role="status" class="break-all text-sm text-teal-800 dark:text-teal-200">
           {{ L.loaded }}: {{ sourceInfo[side] }}
         </p>
