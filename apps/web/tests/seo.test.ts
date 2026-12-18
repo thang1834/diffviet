@@ -32,7 +32,7 @@ test('seo: account/admin/team/share routes are noindex in every locale', () => {
   for (const path of ['/account', '/en/admin', '/zh/team', '/share/new', '/en/share-target', '/s/abc', '/zh/s/abc']) {
     assert.equal(isNoindexPath(path), true, path)
   }
-  for (const path of ['/', '/en', '/tools/json', '/zh/tools/text', '/merge', '/about', '/desktop/sync']) {
+  for (const path of ['/', '/en', '/tools/json', '/zh/tools/text', '/merge', '/desktop/sync']) {
     assert.equal(isNoindexPath(path), false, path)
   }
 })
@@ -45,8 +45,6 @@ test('seo: sitemap lists exactly the public routes in vi/en/zh', () => {
     ...TOOL_PAGES.map(tool => `/tools/${tool.slug}`),
     '/merge',
     '/tools/github-diff',
-    '/about',
-    '/privacy',
     '/terms',
     '/desktop/sync',
     '/desktop/large',

@@ -29,6 +29,8 @@ const { running, compute, cancel } = useDiffWorker()
 const left = ref(props.initialLeft)
 const right = ref(props.initialRight)
 const leftName = ref(props.initialLeftName || 'original.txt')
+// Placeholder names stay internal (patch/history); only real files show.
+const displayFileName = (name: string) => name === 'original.txt' || name === 'modified.txt' ? '' : name
 const rightName = ref(props.initialRightName || 'modified.txt')
 const result = ref<DiffResult | null>(null)
 const errorMessage = ref('')
@@ -67,7 +69,7 @@ const history = ref<HistoryEntry[]>([])
 const showShareCreate = ref(false)
 const showHistory = ref(false)
 const showShortcuts = ref(false)
-const optionsOpen = ref(false)
+const showOptions = ref(false)
 const dragSide = ref<'left' | 'right' | null>(null)
 const expandedSide = ref<'left' | 'right' | null>(null)
 // Line-number gutter scroll offsets, kept in sync with each textarea.
@@ -466,6 +468,7 @@ function rowSign(row: DiffRow, side: 'left' | 'right'): string {
 
 function onKeydown(event: KeyboardEvent) {
   if (event.key === 'Escape' && showShortcuts.value) { event.preventDefault(); showShortcuts.value = false }
+  else if (event.key === 'Escape' && showOptions.value) { event.preventDefault(); showOptions.value = false }
   else if (event.altKey && event.key === 'ArrowDown') { event.preventDefault(); goToHunk(1) }
   else if (event.altKey && event.key === 'ArrowUp') { event.preventDefault(); goToHunk(-1) }
   else if (event.altKey && event.key === '1' && result.value?.hunks[currentHunk.value]) decide(result.value.hunks[currentHunk.value]!.id, 'left')
@@ -541,11 +544,46 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
       <span class="mx-1 hidden h-6 w-px bg-neutral-300 dark:bg-neutral-700 sm:block" />
       <IconBtn icon="type" :active="editorMode === 'textarea'" :label="t('editorTextarea')" @click="editorMode = 'textarea'" />
       <IconBtn icon="code" :active="editorMode === 'codemirror'" :label="t('editorCodeMirror')" @click="editorMode = 'codemirror'" />
-        <IconBtn icon="history" :active="showHistory" :label="`${t('history')} (${history.length})`" @click="showHistory = !showHistory; if (showHistory) optionsOpen = true"><span class="text-xs">{{ history.length }}</span></IconBtn>
+        <IconBtn icon="history" :active="showHistory" :label="`${t('history')} (${history.length})`" @click="showHistory = !showHistory"><span class="text-xs">{{ history.length }}</span></IconBtn>
+      <IconBtn icon="settings" :active="showOptions" :label="locale === 'vi' ? 'Tuỳ chọn so sánh' : 'Comparison options'" @click="showOptions = true" />
     </div>
 
-    <details :open="optionsOpen" class="rounded-lg border border-neutral-200 p-3 dark:border-neutral-800" @toggle="optionsOpen = ($event.target as HTMLDetailsElement).open">
-      <summary class="cursor-pointer text-sm font-medium">{{ locale === 'vi' ? 'Tuỳ chọn so sánh' : 'Comparison options' }}</summary>
+    <div v-if="showHistory" class="rounded-lg border border-neutral-200 p-3 dark:border-neutral-800">
+      <div v-if="showHistory" class="space-y-2">
+        <p v-if="!history.length" class="text-sm">{{ t('historyEmpty') }}</p>
+        <div v-for="entry in history" :key="entry.id" class="flex items-center gap-2 text-sm">
+          <button class="underline" @click="restoreHistory(entry)">{{ entry.title }}</button>
+          <span class="text-neutral-500">{{ new Date(entry.createdAt).toLocaleString(locale === 'vi' ? 'vi-VN' : 'en-US') }}</span>
+          <UButton size="xs" color="error" variant="ghost" @click="deleteHistory(entry.id).then(async () => history = await listHistory())">×</UButton>
+        </div>
+        <IconBtn v-if="history.length" icon="trash" danger :label="t('deleteAll')" @click="clearHistory().then(() => history = [])" />
+      </div>
+    </div>
+
+    <Teleport to="body">
+      <div
+        v-if="showOptions"
+        class="fixed inset-0 z-[60] flex items-start justify-center bg-neutral-950/40 p-4 backdrop-blur-sm"
+        @click.self="showOptions = false"
+      >
+        <div
+          role="dialog" aria-modal="true"
+          :aria-label="locale === 'vi' ? 'Tuỳ chọn so sánh' : 'Comparison options'"
+          class="mt-[8vh] max-h-[84vh] w-full max-w-2xl overflow-y-auto rounded-xl bg-white shadow-2xl ring-1 ring-neutral-200 dark:bg-neutral-900 dark:ring-neutral-700"
+        >
+          <div class="flex items-center justify-between gap-3 border-b border-neutral-200 px-4 py-3 dark:border-neutral-700">
+            <h2 class="font-semibold">{{ locale === 'vi' ? 'Tuỳ chọn so sánh' : 'Comparison options' }}</h2>
+            <button
+              type="button"
+              class="shrink-0 rounded-md p-1.5 text-neutral-500 hover:bg-neutral-100 hover:text-neutral-800 dark:hover:bg-neutral-800 dark:hover:text-neutral-100"
+              :title="locale === 'vi' ? 'Đóng (Esc)' : 'Close (Esc)'"
+              :aria-label="locale === 'vi' ? 'Đóng' : 'Close'"
+              @click="showOptions = false"
+            >
+              <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+            </button>
+          </div>
+          <div class="px-4 pb-4">
       <div class="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
       <label class="text-sm">{{ t('granularity') }}
         <select v-model="granularity" class="ml-1 rounded-md border border-neutral-300 bg-transparent px-2 py-1 dark:border-neutral-700">
@@ -592,16 +630,10 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
       <div class="mt-3 flex flex-wrap gap-2">
         <IconBtn icon="save" :label="t('saveProfile')" @click="saveProfile" />
       </div>
-      <div v-if="showHistory" class="mt-3 space-y-2">
-        <p v-if="!history.length" class="text-sm">{{ t('historyEmpty') }}</p>
-        <div v-for="entry in history" :key="entry.id" class="flex items-center gap-2 text-sm">
-          <button class="underline" @click="restoreHistory(entry)">{{ entry.title }}</button>
-          <span class="text-neutral-500">{{ new Date(entry.createdAt).toLocaleString(locale === 'vi' ? 'vi-VN' : 'en-US') }}</span>
-          <UButton size="xs" color="error" variant="ghost" @click="deleteHistory(entry.id).then(async () => history = await listHistory())">×</UButton>
+          </div>
         </div>
-        <IconBtn v-if="history.length" icon="trash" danger :label="t('deleteAll')" @click="clearHistory().then(() => history = [])" />
       </div>
-    </details>
+    </Teleport>
 
     <div v-if="editorMode === 'codemirror'" class="space-y-2">
       <div class="grid gap-4 lg:grid-cols-2">
@@ -613,7 +645,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
         >
           <span class="font-medium">
             {{ side === 'left' ? t('original') : t('modified') }}
-            <span class="text-sm font-normal text-neutral-500">({{ side === 'left' ? leftName : rightName }})</span>
+            <span v-if="displayFileName(side === 'left' ? leftName : rightName)" class="text-sm font-normal text-neutral-500">({{ displayFileName(side === 'left' ? leftName : rightName) }})</span>
           </span>
           <span class="flex items-center gap-1">
           <button type="button" class="rounded-md p-1.5 text-neutral-500 hover:bg-neutral-100 hover:text-teal-700 dark:hover:bg-neutral-800 dark:hover:text-teal-300" :title="locale === 'vi' ? 'Phóng to để xem' : 'Expand to view'" :aria-label="locale === 'vi' ? 'Phóng to để xem' : 'Expand to view'" @click="expandedSide = side">
@@ -629,8 +661,8 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
       </div>
       <LazyCodeMirrorMerge
         :left="left" :right="right"
-        :left-label="`${t('original')} (${leftName})`"
-        :right-label="`${t('modified')} (${rightName})`"
+        :left-label="displayFileName(leftName) ? `${t('original')} (${leftName})` : t('original')"
+        :right-label="displayFileName(rightName) ? `${t('modified')} (${rightName})` : t('modified')"
         @update:left="left = $event"
         @update:right="right = $event"
       />
@@ -646,7 +678,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
         <div class="mb-2 flex items-center justify-between gap-2">
           <label :for="`dv-${side}`" class="font-medium">
             {{ side === 'left' ? t('original') : t('modified') }}
-            <span class="text-sm font-normal text-neutral-500">({{ side === 'left' ? leftName : rightName }})</span>
+            <span v-if="displayFileName(side === 'left' ? leftName : rightName)" class="text-sm font-normal text-neutral-500">({{ displayFileName(side === 'left' ? leftName : rightName) }})</span>
           </label>
           <span class="flex items-center gap-1">
           <button type="button" class="rounded-md p-1.5 text-neutral-500 hover:bg-neutral-100 hover:text-teal-700 dark:hover:bg-neutral-800 dark:hover:text-teal-300" :title="locale === 'vi' ? 'Phóng to để xem' : 'Expand to view'" :aria-label="locale === 'vi' ? 'Phóng to để xem' : 'Expand to view'" @click="expandedSide = side">
@@ -690,7 +722,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
       <div class="mb-3 flex items-center justify-between gap-2">
         <span class="font-medium">
           {{ expandedSide === 'left' ? t('original') : t('modified') }}
-          <span class="text-sm font-normal text-neutral-500">({{ expandedSide === 'left' ? leftName : rightName }})</span>
+          <span v-if="displayFileName(expandedSide === 'left' ? leftName : rightName)" class="text-sm font-normal text-neutral-500">({{ displayFileName(expandedSide === 'left' ? leftName : rightName) }})</span>
         </span>
         <button type="button" class="rounded-md p-1.5 text-neutral-500 hover:bg-neutral-100 hover:text-teal-700 dark:hover:bg-neutral-800 dark:hover:text-teal-300" :title="locale === 'vi' ? 'Thu nhỏ (Esc)' : 'Close (Esc)'" :aria-label="locale === 'vi' ? 'Thu nhỏ' : 'Close'" @click="expandedSide = null">
           <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="4 14 10 14 10 20"/><polyline points="20 10 14 10 14 4"/><line x1="14" x2="21" y1="10" y2="3"/><line x1="3" x2="10" y1="21" y2="14"/></svg>
