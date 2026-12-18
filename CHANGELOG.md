@@ -9,6 +9,23 @@ dụng nên các mục dưới đây ghi thay đổi tài liệu và quyết đ�
 
 ## [Unreleased]
 
+### Changed (header tab, dropzone khung file, bảng nhiều bản, 18/12/2026)
+
+- Header thành tab Text / Ảnh / Tài liệu / Excel / Thư mục, tab đang mở
+  tô nổi; bỏ link JSON/Code riêng trên header (trang vẫn vào trực tiếp
+  được cho SEO). Icon sáng/tối dùng SVG mặt trời/mặt trăng riêng.
+- Khung Ảnh/Tài liệu/Excel/Thư mục: bỏ hàng tab mode, mỗi ô chưa nạp
+  file là vùng kéo-thả có icon, dòng định dạng hỗ trợ và nút Chọn file
+  (Thư mục thêm Chọn thư mục); số bản so sánh chuyển vào nút setting mở
+  modal Tuỳ chọn như khung text.
+- Kết quả 3+ bản thành một bảng nhiều cột (mỗi bản một cột, badge thống
+  kê riêng từng bản), chọn dòng từ bất kỳ bản nào vào kết quả merge,
+  nút lấy cả khối theo từng bản.
+- Lịch sử dạng timeline dọc (chấm mốc, "x phút trước", mục mới nhất nổi
+  bật); khôi phục mục lịch sử không còn tạo version trùng.
+- Badge thống kê không còn hiện tổng số dòng bên ngoài, chỉ trong popup
+  khi hover/focus.
+
 ### Added (undo/redo, tuỳ chọn Hiển thị/Xử lý, badge thống kê, 18/12/2026)
 
 - Undo/redo trên thanh công cụ và cụm nút Kết quả merge (Ctrl+Z /
