@@ -1,9 +1,10 @@
 # Đánh Giá CodeMirror 6 Cho Editor Sửa Trực Tiếp (#19)
 
 - Ngày đo: 2026-12-17
-- Trạng thái: đánh giá bằng số để chốt ADR-0004; **đã tích hợp** ở mảng
-  WEB (#19) theo đúng kịch bản A — xem mục "Trạng thái triển khai" cuối
-  file. Phần đo bundle ban đầu giữ nguyên làm bằng chứng quyết định.
+- Trạng thái: đánh giá bằng số để chốt ADR-0004; đã tích hợp ở mảng
+  WEB (#19) theo kịch bản A, rồi **gỡ bỏ 2026-12-18** theo quyết định
+  của Walter (ô nhập thường là editor duy nhất; chunk lazy ~304 KB /
+  gzip ~97 KB không còn trong bundle). File giữ làm bằng chứng quyết định.
 - Liên quan: [ADR-0004](../adr/0004-editor-codemirror-vs-monaco.md),
   ngân sách bundle trong
   [yêu cầu phi chức năng](../05-quality-process/nonfunctional-requirements.md)

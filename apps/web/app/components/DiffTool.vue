@@ -41,11 +41,6 @@ const errorMessage = ref('')
 const notice = ref('')
 
 const viewMode = ref<'side' | 'unified'>('side')
-// Live editor (#19): 'textarea' is the zero-bundle default; switching to
-// 'codemirror' lazy-loads MergeView (see CodeMirrorMerge.vue). Edits in
-// either editor write the same left/right refs, so the diff below
-// recomputes through the existing debounced watcher.
-const editorMode = ref<'textarea' | 'codemirror'>('textarea')
 const granularity = ref<Granularity>('word')
 const ignoreWhitespace = ref<'none' | 'trim' | 'all'>('none')
 const ignoreCase = ref(false)
@@ -679,8 +674,6 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
       <IconBtn icon="columns" :active="viewMode === 'side'" :label="t('sideBySide')" @click="viewMode = 'side'" />
       <IconBtn icon="rows" :active="viewMode === 'unified'" :label="t('unified')" @click="viewMode = 'unified'" />
       <span class="mx-1 hidden h-6 w-px bg-neutral-300 dark:bg-neutral-700 sm:block" />
-      <IconBtn icon="type" :active="editorMode === 'textarea'" :label="t('editorTextarea')" @click="editorMode = 'textarea'" />
-      <IconBtn icon="code" :active="editorMode === 'codemirror'" :label="t('editorCodeMirror')" @click="editorMode = 'codemirror'" />
         <IconBtn icon="history" :active="showHistory" :label="`${t('history')} (${history.length})`" @click="showHistory = !showHistory"><span class="text-xs">{{ history.length }}</span></IconBtn>
       <IconBtn icon="settings" :active="showOptions" :label="locale === 'vi' ? 'Tuỳ chọn so sánh' : 'Comparison options'" @click="showOptions = true" />
     </div>
@@ -800,63 +793,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
       </div>
     </Teleport>
 
-    <div v-if="editorMode === 'codemirror'" class="space-y-2">
-      <div class="grid gap-4 lg:grid-cols-2">
-        <div
-          v-for="side in (['left', 'right'] as const)" :key="side"
-          class="flex items-center justify-between gap-2 rounded-lg border-2 p-3"
-          :class="dragSide === side ? 'border-teal-500' : 'border-neutral-200 dark:border-neutral-800'"
-          @dragover.prevent="dragSide = side" @dragleave="dragSide = null" @drop="onDrop($event, side)"
-        >
-          <span class="font-medium">
-            {{ side === 'left' ? t('original') : t('modified') }}
-            <span v-if="displayFileName(side === 'left' ? leftName : rightName)" class="text-sm font-normal text-neutral-500">({{ displayFileName(side === 'left' ? leftName : rightName) }})</span>
-          </span>
-          <span class="flex items-center gap-1">
-          <button type="button" class="rounded-md p-1.5 text-neutral-500 hover:bg-neutral-100 hover:text-teal-700 dark:hover:bg-neutral-800 dark:hover:text-teal-300" :title="locale === 'vi' ? 'Phóng to để xem' : 'Expand to view'" :aria-label="locale === 'vi' ? 'Phóng to để xem' : 'Expand to view'" @click="expandedSide = side">
-            <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" x2="14" y1="3" y2="10"/><line x1="3" x2="10" y1="21" y2="14"/></svg>
-          </button>
-          <button type="button" class="rounded-md p-1.5 text-neutral-500 hover:bg-neutral-100 hover:text-teal-700 dark:hover:bg-neutral-800 dark:hover:text-teal-300" :title="locale === 'vi' ? 'Nhập từ link GitHub / URL' : 'Import from GitHub / URL link'" :aria-label="locale === 'vi' ? 'Nhập từ link GitHub / URL' : 'Import from GitHub / URL link'" @click="linkImportSide = side">
-            <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
-          </button>
-          <label class="cursor-pointer rounded-md p-1.5 text-neutral-500 hover:bg-neutral-100 hover:text-teal-700 dark:hover:bg-neutral-800 dark:hover:text-teal-300" :title="t('openFile')" :aria-label="t('openFile')">
-            <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" x2="12" y1="3" y2="15"/></svg>
-            <span class="sr-only">{{ t('openFile') }}</span>
-            <input type="file" class="sr-only" @change="onPick($event, side)">
-          </label>
-          </span>
-        </div>
-      </div>
-      <LazyCodeMirrorMerge
-        :left="left" :right="right"
-        :left-label="displayFileName(leftName) ? `${t('original')} (${leftName})` : t('original')"
-        :right-label="displayFileName(rightName) ? `${t('modified')} (${rightName})` : t('modified')"
-        @update:left="left = $event"
-        @update:right="right = $event"
-      />
-      <div v-if="visibleExtras.length" class="grid gap-4" :class="panesGridCls">
-        <div
-          v-for="index in visibleExtras" :key="`extra-cm-${index}`"
-          class="rounded-lg border-2 p-3"
-          :class="dragSide === index ? 'border-teal-500' : 'border-neutral-200 dark:border-neutral-800'"
-          @dragover.prevent="dragSide = index" @dragleave="dragSide = null" @drop="onDrop($event, index)"
-        >
-          <EditorPane
-            v-model="extraVersions[index - 2]!.text" :label="versionLabel(index + 1)"
-            :sublabel="displayFileName(extraVersions[index - 2]!.name)" accept="" :rows="12"
-            :vi="locale === 'vi'" :placeholder="t('pasteHere')" @pick="onPick($event, index)"
-          >
-            <template #actions>
-              <button type="button" class="rounded-md p-1.5 text-neutral-500 hover:bg-neutral-100 hover:text-teal-700 dark:hover:bg-neutral-800 dark:hover:text-teal-300" :title="locale === 'vi' ? 'Nhập từ link GitHub / URL' : 'Import from GitHub / URL link'" :aria-label="locale === 'vi' ? 'Nhập từ link GitHub / URL' : 'Import from GitHub / URL link'" @click="linkImportSide = index">
-                <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
-              </button>
-            </template>
-          </EditorPane>
-        </div>
-      </div>
-    </div>
-
-    <div v-else class="grid gap-4" :class="panesGridCls">
+    <div class="grid gap-4" :class="panesGridCls">
       <div
         v-for="side in (['left', 'right'] as const)" :key="side"
         class="rounded-lg border-2 p-3"

@@ -1,5 +1,4 @@
-// Local browser e2e for the web slice: #19 CodeMirror lazy editor,
-// #32 PDF vector canvas diff, #74 PWA share target POST through the
+// Local browser e2e for the web slice: #32 PDF vector canvas diff, #74 PWA share target POST through the
 // service worker. Serves the prerendered build (.output/public) on
 // localhost (a secure context, so the SW registers) and drives system
 // Chromium over CDP. Run `npm run build` first.
@@ -63,65 +62,6 @@ const clickButton = (sessionId, text) => cdp.evaluate(sessionId, `
 
 try {
   const { sessionId } = await cdp.newPage()
-
-  // ---- #19 CodeMirror MergeView lazy-load -------------------------------
-  await cdp.navigate(sessionId, `${base}/`)
-  await cdp.waitFor(sessionId, `document.body.innerText.includes('Editor sửa trực tiếp')`,
-    { label: 'editor toggle visible' })
-  const cmBefore = await cdp.evaluate(sessionId,
-    `performance.getEntriesByType('resource').filter(r => r.name.endsWith('.js')).length`)
-  checks.check('#19 no CodeMirror DOM before toggle',
-    await cdp.evaluate(sessionId, `!document.querySelector('.cm-mergeView')`))
-  checks.check('#19 sample loads', await clickButton(sessionId, 'Ví dụ mẫu'))
-  checks.check('#19 toggle to CodeMirror', await clickButton(sessionId, 'Editor sửa trực tiếp'))
-  await cdp.waitFor(sessionId, `document.querySelectorAll('.cm-mergeView .cm-editor').length === 2`,
-    { label: 'MergeView with two editors' })
-  checks.check('#19 MergeView mounted (2 editors)', true)
-  const cmAfter = await cdp.evaluate(sessionId,
-    `performance.getEntriesByType('resource').filter(r => r.name.endsWith('.js')).length`)
-  checks.check('#19 editor chunk fetched only after toggle', cmAfter > cmBefore,
-    `js resources ${cmBefore} -> ${cmAfter}`)
-  const chunkLabel = await cdp.waitFor(sessionId,
-    `document.body.innerText.match(/(\\d+) khối khác biệt trong editor/)?.[0]`,
-    { label: 'chunk count label' })
-  checks.check('#19 chunk count reported', /[1-9]\d* khối/.test(chunkLabel), chunkLabel)
-
-  // Type into the right editor; the Vue diff below must recompute.
-  const statsBefore = await cdp.evaluate(sessionId,
-    `document.body.innerText.match(/\\+\\d+ dòng thêm/)?.[0] ?? ''`)
-  await cdp.evaluate(sessionId, `
-    (() => {
-      const editors = document.querySelectorAll('.cm-mergeView .cm-content')
-      editors[1].focus()
-      const sel = window.getSelection()
-      sel.selectAllChildren(editors[1])
-      sel.collapseToEnd()
-      return true
-    })()`)
-  await cdp.send('Input.insertText', { text: '\nĐiều 6: Dòng thêm từ editor.' }, sessionId)
-  await cdp.waitFor(sessionId,
-    `document.body.innerText.includes('Điều 6: Dòng thêm từ editor.')`,
-    { label: 'typed line in diff output' })
-  checks.check('#19 typing in editor recomputes diff', true, `stats before: ${statsBefore}`)
-
-  // Accept first chunk (right -> left) via toolbar.
-  const leftBefore = await cdp.evaluate(sessionId,
-    `document.querySelectorAll('.cm-mergeView .cm-content')[0].innerText`)
-  checks.check('#19 accept-chunk button', await clickButton(sessionId, 'Nhận khối này'))
-  await cdp.waitFor(sessionId,
-    `document.querySelectorAll('.cm-mergeView .cm-content')[0].innerText !== ${JSON.stringify('__never__')}`,
-    { label: 'left editor present' })
-  await new Promise(resolve => setTimeout(resolve, 600))
-  const leftAfter = await cdp.evaluate(sessionId,
-    `document.querySelectorAll('.cm-mergeView .cm-content')[0].innerText`)
-  checks.check('#19 accept chunk changed left doc', leftAfter !== leftBefore)
-  await cdp.screenshot(sessionId, join(outDir, '19-codemirror.png'))
-
-  // Toggle back: textarea fallback path still works.
-  checks.check('#19 toggle back to textareas', await clickButton(sessionId, 'Ô nhập thường'))
-  await cdp.waitFor(sessionId, `!document.querySelector('.cm-mergeView') && document.querySelectorAll('textarea').length >= 2`,
-    { label: 'textareas back' })
-  checks.check('#19 textarea fallback restored', true)
 
   // ---- #32 PDF vector canvas diff ---------------------------------------
   await cdp.navigate(sessionId, `${base}/tools/pdf`)

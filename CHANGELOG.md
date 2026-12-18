@@ -9,6 +9,12 @@ dụng nên các mục dưới đây ghi thay đổi tài liệu và quyết đ�
 
 ## [Unreleased]
 
+### Removed (editor CodeMirror, 18/12/2026)
+
+- Bỏ editor CodeMirror MergeView và hai nút chuyển editor; ô nhập
+  thường là editor duy nhất. Gỡ dependency `@codemirror/*` (chunk
+  lazy ~304 KB, gzip ~97 KB).
+
 ### Added/Removed (số bản so sánh, bỏ trang Merge 3 chiều, 18/12/2026)
 
 - Setting "Số bản so sánh": DiffTool (text/code/JSON/CSV/log/markdown)
