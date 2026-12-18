@@ -1055,8 +1055,8 @@ async function loadSample() {
             </li>
           </ol>
         </aside>
-        <button v-else type="button" class="shrink-0 rounded-md border border-neutral-300 px-2 py-1.5 text-sm dark:border-neutral-700" @click="changePanelOpen = true">
-          « {{ vi ? 'Thay đổi' : 'Changes' }} ({{ imageRegions.length }})
+        <button v-else type="button" class="shrink-0 p-1 text-neutral-500 hover:text-teal-700 dark:hover:text-teal-300" :title="`${vi ? 'Danh sách thay đổi' : 'Change list'} (${imageRegions.length})`" :aria-label="`${vi ? 'Danh sách thay đổi' : 'Change list'} (${imageRegions.length})`" @click="changePanelOpen = true">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m11 17-5-5 5-5"/><path d="m18 17-5-5 5-5"/></svg>
         </button>
       </div>
     </div>
