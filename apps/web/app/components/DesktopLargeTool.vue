@@ -24,13 +24,19 @@ import type {
 
 const { locale, prefix } = useLocale()
 
-useSeoMeta({
-  title: () => locale.value === 'vi'
+const seoTitle = computed(() => locale.value === 'vi'
     ? 'File lớn & merge 3 chiều (Desktop) — DiffViet'
-    : 'Large files & 3-way merge (Desktop) — DiffViet',
-  description: () => locale.value === 'vi'
+    : 'Large files & 3-way merge (Desktop) — DiffViet')
+const seoDescription = computed(() => locale.value === 'vi'
     ? 'Diff file rất lớn dạng stream có tiến trình và huỷ, xem trước theo từng đoạn dòng, merge 3 chiều nối core Rust — trong ứng dụng DiffViet Desktop.'
-    : 'Streaming very-large-file diff with progress and cancel, chunked line preview, and 3-way merge on the Rust core — in the DiffViet Desktop app.',
+    : 'Streaming very-large-file diff with progress and cancel, chunked line preview, and 3-way merge on the Rust core — in the DiffViet Desktop app.')
+useSeoMeta({
+  title: seoTitle,
+  description: seoDescription,
+  ogTitle: seoTitle,
+  ogDescription: seoDescription,
+  twitterTitle: seoTitle,
+  twitterDescription: seoDescription,
 })
 useHead({ htmlAttrs: { lang: locale.value } })
 

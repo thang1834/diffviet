@@ -14,11 +14,17 @@ import { translateApiError } from '../composables/useApi'
 const { locale, prefix } = useLocale()
 const api = useApi()
 
-useSeoMeta({
-  title: () => locale.value === 'vi' ? 'Diff từ GitHub / URL — DiffViet' : 'Diff from GitHub / URL — DiffViet',
-  description: () => locale.value === 'vi'
+const seoTitle = computed(() => locale.value === 'vi' ? 'Diff từ GitHub / URL — DiffViet' : 'Diff from GitHub / URL — DiffViet')
+const seoDescription = computed(() => locale.value === 'vi'
     ? 'Dán hai link GitHub (blob/commit/PR) hoặc hai URL công khai để so sánh ngay trong trình duyệt.'
-    : 'Paste two GitHub links (blob/commit/PR) or two public URLs and compare them in your browser.',
+    : 'Paste two GitHub links (blob/commit/PR) or two public URLs and compare them in your browser.')
+useSeoMeta({
+  title: seoTitle,
+  description: seoDescription,
+  ogTitle: seoTitle,
+  ogDescription: seoDescription,
+  twitterTitle: seoTitle,
+  twitterDescription: seoDescription,
 })
 useHead({ htmlAttrs: { lang: locale.value } })
 

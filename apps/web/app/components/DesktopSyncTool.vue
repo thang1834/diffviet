@@ -15,13 +15,19 @@ import type { FolderDiffResult, SyncPlan, SyncReport } from '../utils/desktop'
 
 const { locale, prefix } = useLocale()
 
-useSeoMeta({
-  title: () => locale.value === 'vi'
+const seoTitle = computed(() => locale.value === 'vi'
     ? 'Đồng bộ thư mục (Desktop) — DiffViet'
-    : 'Folder sync (Desktop) — DiffViet',
-  description: () => locale.value === 'vi'
+    : 'Folder sync (Desktop) — DiffViet')
+const seoDescription = computed(() => locale.value === 'vi'
     ? 'So sánh và đồng bộ hai thư mục hai chiều trong ứng dụng DiffViet Desktop: xem kế hoạch trước, xác nhận mới ghi, luôn giữ bản sao lưu .bak, không bao giờ xoá file.'
-    : 'Compare and two-way sync two folders in the DiffViet Desktop app: preview the plan first, confirm before writing, .bak backups kept, files are never deleted.',
+    : 'Compare and two-way sync two folders in the DiffViet Desktop app: preview the plan first, confirm before writing, .bak backups kept, files are never deleted.')
+useSeoMeta({
+  title: seoTitle,
+  description: seoDescription,
+  ogTitle: seoTitle,
+  ogDescription: seoDescription,
+  twitterTitle: seoTitle,
+  twitterDescription: seoDescription,
 })
 useHead({ htmlAttrs: { lang: locale.value } })
 

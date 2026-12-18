@@ -1,0 +1,470 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- DiffViet sitemap: public indexable routes only (vi/en/zh).
+     Account/admin/team/share routes are intentionally absent.
+     Regenerate when tool pages change; apps/web/tests/seo.test.ts
+     pins this file to TOOL_PAGES so drift fails CI. -->
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"
+        xmlns:xhtml="http://www.w3.org/1999/xhtml">
+  <url>
+    <loc>https://thang1834.github.io/diffviet/</loc>
+    <xhtml:link rel="alternate" hreflang="vi" href="https://thang1834.github.io/diffviet/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://thang1834.github.io/diffviet/en/"/>
+    <xhtml:link rel="alternate" hreflang="zh" href="https://thang1834.github.io/diffviet/zh/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://thang1834.github.io/diffviet/"/>
+  </url>
+  <url>
+    <loc>https://thang1834.github.io/diffviet/tools/text/</loc>
+    <xhtml:link rel="alternate" hreflang="vi" href="https://thang1834.github.io/diffviet/tools/text/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://thang1834.github.io/diffviet/en/tools/text/"/>
+    <xhtml:link rel="alternate" hreflang="zh" href="https://thang1834.github.io/diffviet/zh/tools/text/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://thang1834.github.io/diffviet/tools/text/"/>
+  </url>
+  <url>
+    <loc>https://thang1834.github.io/diffviet/tools/code/</loc>
+    <xhtml:link rel="alternate" hreflang="vi" href="https://thang1834.github.io/diffviet/tools/code/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://thang1834.github.io/diffviet/en/tools/code/"/>
+    <xhtml:link rel="alternate" hreflang="zh" href="https://thang1834.github.io/diffviet/zh/tools/code/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://thang1834.github.io/diffviet/tools/code/"/>
+  </url>
+  <url>
+    <loc>https://thang1834.github.io/diffviet/tools/json/</loc>
+    <xhtml:link rel="alternate" hreflang="vi" href="https://thang1834.github.io/diffviet/tools/json/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://thang1834.github.io/diffviet/en/tools/json/"/>
+    <xhtml:link rel="alternate" hreflang="zh" href="https://thang1834.github.io/diffviet/zh/tools/json/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://thang1834.github.io/diffviet/tools/json/"/>
+  </url>
+  <url>
+    <loc>https://thang1834.github.io/diffviet/tools/csv/</loc>
+    <xhtml:link rel="alternate" hreflang="vi" href="https://thang1834.github.io/diffviet/tools/csv/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://thang1834.github.io/diffviet/en/tools/csv/"/>
+    <xhtml:link rel="alternate" hreflang="zh" href="https://thang1834.github.io/diffviet/zh/tools/csv/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://thang1834.github.io/diffviet/tools/csv/"/>
+  </url>
+  <url>
+    <loc>https://thang1834.github.io/diffviet/tools/log/</loc>
+    <xhtml:link rel="alternate" hreflang="vi" href="https://thang1834.github.io/diffviet/tools/log/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://thang1834.github.io/diffviet/en/tools/log/"/>
+    <xhtml:link rel="alternate" hreflang="zh" href="https://thang1834.github.io/diffviet/zh/tools/log/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://thang1834.github.io/diffviet/tools/log/"/>
+  </url>
+  <url>
+    <loc>https://thang1834.github.io/diffviet/tools/markdown/</loc>
+    <xhtml:link rel="alternate" hreflang="vi" href="https://thang1834.github.io/diffviet/tools/markdown/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://thang1834.github.io/diffviet/en/tools/markdown/"/>
+    <xhtml:link rel="alternate" hreflang="zh" href="https://thang1834.github.io/diffviet/zh/tools/markdown/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://thang1834.github.io/diffviet/tools/markdown/"/>
+  </url>
+  <url>
+    <loc>https://thang1834.github.io/diffviet/tools/yaml/</loc>
+    <xhtml:link rel="alternate" hreflang="vi" href="https://thang1834.github.io/diffviet/tools/yaml/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://thang1834.github.io/diffviet/en/tools/yaml/"/>
+    <xhtml:link rel="alternate" hreflang="zh" href="https://thang1834.github.io/diffviet/zh/tools/yaml/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://thang1834.github.io/diffviet/tools/yaml/"/>
+  </url>
+  <url>
+    <loc>https://thang1834.github.io/diffviet/tools/xml/</loc>
+    <xhtml:link rel="alternate" hreflang="vi" href="https://thang1834.github.io/diffviet/tools/xml/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://thang1834.github.io/diffviet/en/tools/xml/"/>
+    <xhtml:link rel="alternate" hreflang="zh" href="https://thang1834.github.io/diffviet/zh/tools/xml/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://thang1834.github.io/diffviet/tools/xml/"/>
+  </url>
+  <url>
+    <loc>https://thang1834.github.io/diffviet/tools/excel/</loc>
+    <xhtml:link rel="alternate" hreflang="vi" href="https://thang1834.github.io/diffviet/tools/excel/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://thang1834.github.io/diffviet/en/tools/excel/"/>
+    <xhtml:link rel="alternate" hreflang="zh" href="https://thang1834.github.io/diffviet/zh/tools/excel/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://thang1834.github.io/diffviet/tools/excel/"/>
+  </url>
+  <url>
+    <loc>https://thang1834.github.io/diffviet/tools/pdf/</loc>
+    <xhtml:link rel="alternate" hreflang="vi" href="https://thang1834.github.io/diffviet/tools/pdf/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://thang1834.github.io/diffviet/en/tools/pdf/"/>
+    <xhtml:link rel="alternate" hreflang="zh" href="https://thang1834.github.io/diffviet/zh/tools/pdf/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://thang1834.github.io/diffviet/tools/pdf/"/>
+  </url>
+  <url>
+    <loc>https://thang1834.github.io/diffviet/tools/word/</loc>
+    <xhtml:link rel="alternate" hreflang="vi" href="https://thang1834.github.io/diffviet/tools/word/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://thang1834.github.io/diffviet/en/tools/word/"/>
+    <xhtml:link rel="alternate" hreflang="zh" href="https://thang1834.github.io/diffviet/zh/tools/word/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://thang1834.github.io/diffviet/tools/word/"/>
+  </url>
+  <url>
+    <loc>https://thang1834.github.io/diffviet/tools/powerpoint/</loc>
+    <xhtml:link rel="alternate" hreflang="vi" href="https://thang1834.github.io/diffviet/tools/powerpoint/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://thang1834.github.io/diffviet/en/tools/powerpoint/"/>
+    <xhtml:link rel="alternate" hreflang="zh" href="https://thang1834.github.io/diffviet/zh/tools/powerpoint/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://thang1834.github.io/diffviet/tools/powerpoint/"/>
+  </url>
+  <url>
+    <loc>https://thang1834.github.io/diffviet/tools/image/</loc>
+    <xhtml:link rel="alternate" hreflang="vi" href="https://thang1834.github.io/diffviet/tools/image/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://thang1834.github.io/diffviet/en/tools/image/"/>
+    <xhtml:link rel="alternate" hreflang="zh" href="https://thang1834.github.io/diffviet/zh/tools/image/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://thang1834.github.io/diffviet/tools/image/"/>
+  </url>
+  <url>
+    <loc>https://thang1834.github.io/diffviet/tools/folder/</loc>
+    <xhtml:link rel="alternate" hreflang="vi" href="https://thang1834.github.io/diffviet/tools/folder/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://thang1834.github.io/diffviet/en/tools/folder/"/>
+    <xhtml:link rel="alternate" hreflang="zh" href="https://thang1834.github.io/diffviet/zh/tools/folder/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://thang1834.github.io/diffviet/tools/folder/"/>
+  </url>
+  <url>
+    <loc>https://thang1834.github.io/diffviet/merge/</loc>
+    <xhtml:link rel="alternate" hreflang="vi" href="https://thang1834.github.io/diffviet/merge/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://thang1834.github.io/diffviet/en/merge/"/>
+    <xhtml:link rel="alternate" hreflang="zh" href="https://thang1834.github.io/diffviet/zh/merge/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://thang1834.github.io/diffviet/merge/"/>
+  </url>
+  <url>
+    <loc>https://thang1834.github.io/diffviet/tools/github-diff/</loc>
+    <xhtml:link rel="alternate" hreflang="vi" href="https://thang1834.github.io/diffviet/tools/github-diff/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://thang1834.github.io/diffviet/en/tools/github-diff/"/>
+    <xhtml:link rel="alternate" hreflang="zh" href="https://thang1834.github.io/diffviet/zh/tools/github-diff/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://thang1834.github.io/diffviet/tools/github-diff/"/>
+  </url>
+  <url>
+    <loc>https://thang1834.github.io/diffviet/about/</loc>
+    <xhtml:link rel="alternate" hreflang="vi" href="https://thang1834.github.io/diffviet/about/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://thang1834.github.io/diffviet/en/about/"/>
+    <xhtml:link rel="alternate" hreflang="zh" href="https://thang1834.github.io/diffviet/zh/about/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://thang1834.github.io/diffviet/about/"/>
+  </url>
+  <url>
+    <loc>https://thang1834.github.io/diffviet/privacy/</loc>
+    <xhtml:link rel="alternate" hreflang="vi" href="https://thang1834.github.io/diffviet/privacy/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://thang1834.github.io/diffviet/en/privacy/"/>
+    <xhtml:link rel="alternate" hreflang="zh" href="https://thang1834.github.io/diffviet/zh/privacy/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://thang1834.github.io/diffviet/privacy/"/>
+  </url>
+  <url>
+    <loc>https://thang1834.github.io/diffviet/terms/</loc>
+    <xhtml:link rel="alternate" hreflang="vi" href="https://thang1834.github.io/diffviet/terms/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://thang1834.github.io/diffviet/en/terms/"/>
+    <xhtml:link rel="alternate" hreflang="zh" href="https://thang1834.github.io/diffviet/zh/terms/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://thang1834.github.io/diffviet/terms/"/>
+  </url>
+  <url>
+    <loc>https://thang1834.github.io/diffviet/desktop/sync/</loc>
+    <xhtml:link rel="alternate" hreflang="vi" href="https://thang1834.github.io/diffviet/desktop/sync/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://thang1834.github.io/diffviet/en/desktop/sync/"/>
+    <xhtml:link rel="alternate" hreflang="zh" href="https://thang1834.github.io/diffviet/zh/desktop/sync/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://thang1834.github.io/diffviet/desktop/sync/"/>
+  </url>
+  <url>
+    <loc>https://thang1834.github.io/diffviet/desktop/large/</loc>
+    <xhtml:link rel="alternate" hreflang="vi" href="https://thang1834.github.io/diffviet/desktop/large/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://thang1834.github.io/diffviet/en/desktop/large/"/>
+    <xhtml:link rel="alternate" hreflang="zh" href="https://thang1834.github.io/diffviet/zh/desktop/large/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://thang1834.github.io/diffviet/desktop/large/"/>
+  </url>
+  <url>
+    <loc>https://thang1834.github.io/diffviet/en/</loc>
+    <xhtml:link rel="alternate" hreflang="vi" href="https://thang1834.github.io/diffviet/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://thang1834.github.io/diffviet/en/"/>
+    <xhtml:link rel="alternate" hreflang="zh" href="https://thang1834.github.io/diffviet/zh/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://thang1834.github.io/diffviet/"/>
+  </url>
+  <url>
+    <loc>https://thang1834.github.io/diffviet/en/tools/text/</loc>
+    <xhtml:link rel="alternate" hreflang="vi" href="https://thang1834.github.io/diffviet/tools/text/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://thang1834.github.io/diffviet/en/tools/text/"/>
+    <xhtml:link rel="alternate" hreflang="zh" href="https://thang1834.github.io/diffviet/zh/tools/text/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://thang1834.github.io/diffviet/tools/text/"/>
+  </url>
+  <url>
+    <loc>https://thang1834.github.io/diffviet/en/tools/code/</loc>
+    <xhtml:link rel="alternate" hreflang="vi" href="https://thang1834.github.io/diffviet/tools/code/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://thang1834.github.io/diffviet/en/tools/code/"/>
+    <xhtml:link rel="alternate" hreflang="zh" href="https://thang1834.github.io/diffviet/zh/tools/code/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://thang1834.github.io/diffviet/tools/code/"/>
+  </url>
+  <url>
+    <loc>https://thang1834.github.io/diffviet/en/tools/json/</loc>
+    <xhtml:link rel="alternate" hreflang="vi" href="https://thang1834.github.io/diffviet/tools/json/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://thang1834.github.io/diffviet/en/tools/json/"/>
+    <xhtml:link rel="alternate" hreflang="zh" href="https://thang1834.github.io/diffviet/zh/tools/json/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://thang1834.github.io/diffviet/tools/json/"/>
+  </url>
+  <url>
+    <loc>https://thang1834.github.io/diffviet/en/tools/csv/</loc>
+    <xhtml:link rel="alternate" hreflang="vi" href="https://thang1834.github.io/diffviet/tools/csv/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://thang1834.github.io/diffviet/en/tools/csv/"/>
+    <xhtml:link rel="alternate" hreflang="zh" href="https://thang1834.github.io/diffviet/zh/tools/csv/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://thang1834.github.io/diffviet/tools/csv/"/>
+  </url>
+  <url>
+    <loc>https://thang1834.github.io/diffviet/en/tools/log/</loc>
+    <xhtml:link rel="alternate" hreflang="vi" href="https://thang1834.github.io/diffviet/tools/log/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://thang1834.github.io/diffviet/en/tools/log/"/>
+    <xhtml:link rel="alternate" hreflang="zh" href="https://thang1834.github.io/diffviet/zh/tools/log/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://thang1834.github.io/diffviet/tools/log/"/>
+  </url>
+  <url>
+    <loc>https://thang1834.github.io/diffviet/en/tools/markdown/</loc>
+    <xhtml:link rel="alternate" hreflang="vi" href="https://thang1834.github.io/diffviet/tools/markdown/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://thang1834.github.io/diffviet/en/tools/markdown/"/>
+    <xhtml:link rel="alternate" hreflang="zh" href="https://thang1834.github.io/diffviet/zh/tools/markdown/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://thang1834.github.io/diffviet/tools/markdown/"/>
+  </url>
+  <url>
+    <loc>https://thang1834.github.io/diffviet/en/tools/yaml/</loc>
+    <xhtml:link rel="alternate" hreflang="vi" href="https://thang1834.github.io/diffviet/tools/yaml/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://thang1834.github.io/diffviet/en/tools/yaml/"/>
+    <xhtml:link rel="alternate" hreflang="zh" href="https://thang1834.github.io/diffviet/zh/tools/yaml/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://thang1834.github.io/diffviet/tools/yaml/"/>
+  </url>
+  <url>
+    <loc>https://thang1834.github.io/diffviet/en/tools/xml/</loc>
+    <xhtml:link rel="alternate" hreflang="vi" href="https://thang1834.github.io/diffviet/tools/xml/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://thang1834.github.io/diffviet/en/tools/xml/"/>
+    <xhtml:link rel="alternate" hreflang="zh" href="https://thang1834.github.io/diffviet/zh/tools/xml/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://thang1834.github.io/diffviet/tools/xml/"/>
+  </url>
+  <url>
+    <loc>https://thang1834.github.io/diffviet/en/tools/excel/</loc>
+    <xhtml:link rel="alternate" hreflang="vi" href="https://thang1834.github.io/diffviet/tools/excel/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://thang1834.github.io/diffviet/en/tools/excel/"/>
+    <xhtml:link rel="alternate" hreflang="zh" href="https://thang1834.github.io/diffviet/zh/tools/excel/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://thang1834.github.io/diffviet/tools/excel/"/>
+  </url>
+  <url>
+    <loc>https://thang1834.github.io/diffviet/en/tools/pdf/</loc>
+    <xhtml:link rel="alternate" hreflang="vi" href="https://thang1834.github.io/diffviet/tools/pdf/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://thang1834.github.io/diffviet/en/tools/pdf/"/>
+    <xhtml:link rel="alternate" hreflang="zh" href="https://thang1834.github.io/diffviet/zh/tools/pdf/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://thang1834.github.io/diffviet/tools/pdf/"/>
+  </url>
+  <url>
+    <loc>https://thang1834.github.io/diffviet/en/tools/word/</loc>
+    <xhtml:link rel="alternate" hreflang="vi" href="https://thang1834.github.io/diffviet/tools/word/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://thang1834.github.io/diffviet/en/tools/word/"/>
+    <xhtml:link rel="alternate" hreflang="zh" href="https://thang1834.github.io/diffviet/zh/tools/word/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://thang1834.github.io/diffviet/tools/word/"/>
+  </url>
+  <url>
+    <loc>https://thang1834.github.io/diffviet/en/tools/powerpoint/</loc>
+    <xhtml:link rel="alternate" hreflang="vi" href="https://thang1834.github.io/diffviet/tools/powerpoint/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://thang1834.github.io/diffviet/en/tools/powerpoint/"/>
+    <xhtml:link rel="alternate" hreflang="zh" href="https://thang1834.github.io/diffviet/zh/tools/powerpoint/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://thang1834.github.io/diffviet/tools/powerpoint/"/>
+  </url>
+  <url>
+    <loc>https://thang1834.github.io/diffviet/en/tools/image/</loc>
+    <xhtml:link rel="alternate" hreflang="vi" href="https://thang1834.github.io/diffviet/tools/image/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://thang1834.github.io/diffviet/en/tools/image/"/>
+    <xhtml:link rel="alternate" hreflang="zh" href="https://thang1834.github.io/diffviet/zh/tools/image/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://thang1834.github.io/diffviet/tools/image/"/>
+  </url>
+  <url>
+    <loc>https://thang1834.github.io/diffviet/en/tools/folder/</loc>
+    <xhtml:link rel="alternate" hreflang="vi" href="https://thang1834.github.io/diffviet/tools/folder/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://thang1834.github.io/diffviet/en/tools/folder/"/>
+    <xhtml:link rel="alternate" hreflang="zh" href="https://thang1834.github.io/diffviet/zh/tools/folder/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://thang1834.github.io/diffviet/tools/folder/"/>
+  </url>
+  <url>
+    <loc>https://thang1834.github.io/diffviet/en/merge/</loc>
+    <xhtml:link rel="alternate" hreflang="vi" href="https://thang1834.github.io/diffviet/merge/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://thang1834.github.io/diffviet/en/merge/"/>
+    <xhtml:link rel="alternate" hreflang="zh" href="https://thang1834.github.io/diffviet/zh/merge/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://thang1834.github.io/diffviet/merge/"/>
+  </url>
+  <url>
+    <loc>https://thang1834.github.io/diffviet/en/tools/github-diff/</loc>
+    <xhtml:link rel="alternate" hreflang="vi" href="https://thang1834.github.io/diffviet/tools/github-diff/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://thang1834.github.io/diffviet/en/tools/github-diff/"/>
+    <xhtml:link rel="alternate" hreflang="zh" href="https://thang1834.github.io/diffviet/zh/tools/github-diff/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://thang1834.github.io/diffviet/tools/github-diff/"/>
+  </url>
+  <url>
+    <loc>https://thang1834.github.io/diffviet/en/about/</loc>
+    <xhtml:link rel="alternate" hreflang="vi" href="https://thang1834.github.io/diffviet/about/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://thang1834.github.io/diffviet/en/about/"/>
+    <xhtml:link rel="alternate" hreflang="zh" href="https://thang1834.github.io/diffviet/zh/about/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://thang1834.github.io/diffviet/about/"/>
+  </url>
+  <url>
+    <loc>https://thang1834.github.io/diffviet/en/privacy/</loc>
+    <xhtml:link rel="alternate" hreflang="vi" href="https://thang1834.github.io/diffviet/privacy/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://thang1834.github.io/diffviet/en/privacy/"/>
+    <xhtml:link rel="alternate" hreflang="zh" href="https://thang1834.github.io/diffviet/zh/privacy/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://thang1834.github.io/diffviet/privacy/"/>
+  </url>
+  <url>
+    <loc>https://thang1834.github.io/diffviet/en/terms/</loc>
+    <xhtml:link rel="alternate" hreflang="vi" href="https://thang1834.github.io/diffviet/terms/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://thang1834.github.io/diffviet/en/terms/"/>
+    <xhtml:link rel="alternate" hreflang="zh" href="https://thang1834.github.io/diffviet/zh/terms/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://thang1834.github.io/diffviet/terms/"/>
+  </url>
+  <url>
+    <loc>https://thang1834.github.io/diffviet/en/desktop/sync/</loc>
+    <xhtml:link rel="alternate" hreflang="vi" href="https://thang1834.github.io/diffviet/desktop/sync/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://thang1834.github.io/diffviet/en/desktop/sync/"/>
+    <xhtml:link rel="alternate" hreflang="zh" href="https://thang1834.github.io/diffviet/zh/desktop/sync/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://thang1834.github.io/diffviet/desktop/sync/"/>
+  </url>
+  <url>
+    <loc>https://thang1834.github.io/diffviet/en/desktop/large/</loc>
+    <xhtml:link rel="alternate" hreflang="vi" href="https://thang1834.github.io/diffviet/desktop/large/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://thang1834.github.io/diffviet/en/desktop/large/"/>
+    <xhtml:link rel="alternate" hreflang="zh" href="https://thang1834.github.io/diffviet/zh/desktop/large/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://thang1834.github.io/diffviet/desktop/large/"/>
+  </url>
+  <url>
+    <loc>https://thang1834.github.io/diffviet/zh/</loc>
+    <xhtml:link rel="alternate" hreflang="vi" href="https://thang1834.github.io/diffviet/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://thang1834.github.io/diffviet/en/"/>
+    <xhtml:link rel="alternate" hreflang="zh" href="https://thang1834.github.io/diffviet/zh/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://thang1834.github.io/diffviet/"/>
+  </url>
+  <url>
+    <loc>https://thang1834.github.io/diffviet/zh/tools/text/</loc>
+    <xhtml:link rel="alternate" hreflang="vi" href="https://thang1834.github.io/diffviet/tools/text/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://thang1834.github.io/diffviet/en/tools/text/"/>
+    <xhtml:link rel="alternate" hreflang="zh" href="https://thang1834.github.io/diffviet/zh/tools/text/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://thang1834.github.io/diffviet/tools/text/"/>
+  </url>
+  <url>
+    <loc>https://thang1834.github.io/diffviet/zh/tools/code/</loc>
+    <xhtml:link rel="alternate" hreflang="vi" href="https://thang1834.github.io/diffviet/tools/code/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://thang1834.github.io/diffviet/en/tools/code/"/>
+    <xhtml:link rel="alternate" hreflang="zh" href="https://thang1834.github.io/diffviet/zh/tools/code/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://thang1834.github.io/diffviet/tools/code/"/>
+  </url>
+  <url>
+    <loc>https://thang1834.github.io/diffviet/zh/tools/json/</loc>
+    <xhtml:link rel="alternate" hreflang="vi" href="https://thang1834.github.io/diffviet/tools/json/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://thang1834.github.io/diffviet/en/tools/json/"/>
+    <xhtml:link rel="alternate" hreflang="zh" href="https://thang1834.github.io/diffviet/zh/tools/json/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://thang1834.github.io/diffviet/tools/json/"/>
+  </url>
+  <url>
+    <loc>https://thang1834.github.io/diffviet/zh/tools/csv/</loc>
+    <xhtml:link rel="alternate" hreflang="vi" href="https://thang1834.github.io/diffviet/tools/csv/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://thang1834.github.io/diffviet/en/tools/csv/"/>
+    <xhtml:link rel="alternate" hreflang="zh" href="https://thang1834.github.io/diffviet/zh/tools/csv/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://thang1834.github.io/diffviet/tools/csv/"/>
+  </url>
+  <url>
+    <loc>https://thang1834.github.io/diffviet/zh/tools/log/</loc>
+    <xhtml:link rel="alternate" hreflang="vi" href="https://thang1834.github.io/diffviet/tools/log/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://thang1834.github.io/diffviet/en/tools/log/"/>
+    <xhtml:link rel="alternate" hreflang="zh" href="https://thang1834.github.io/diffviet/zh/tools/log/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://thang1834.github.io/diffviet/tools/log/"/>
+  </url>
+  <url>
+    <loc>https://thang1834.github.io/diffviet/zh/tools/markdown/</loc>
+    <xhtml:link rel="alternate" hreflang="vi" href="https://thang1834.github.io/diffviet/tools/markdown/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://thang1834.github.io/diffviet/en/tools/markdown/"/>
+    <xhtml:link rel="alternate" hreflang="zh" href="https://thang1834.github.io/diffviet/zh/tools/markdown/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://thang1834.github.io/diffviet/tools/markdown/"/>
+  </url>
+  <url>
+    <loc>https://thang1834.github.io/diffviet/zh/tools/yaml/</loc>
+    <xhtml:link rel="alternate" hreflang="vi" href="https://thang1834.github.io/diffviet/tools/yaml/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://thang1834.github.io/diffviet/en/tools/yaml/"/>
+    <xhtml:link rel="alternate" hreflang="zh" href="https://thang1834.github.io/diffviet/zh/tools/yaml/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://thang1834.github.io/diffviet/tools/yaml/"/>
+  </url>
+  <url>
+    <loc>https://thang1834.github.io/diffviet/zh/tools/xml/</loc>
+    <xhtml:link rel="alternate" hreflang="vi" href="https://thang1834.github.io/diffviet/tools/xml/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://thang1834.github.io/diffviet/en/tools/xml/"/>
+    <xhtml:link rel="alternate" hreflang="zh" href="https://thang1834.github.io/diffviet/zh/tools/xml/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://thang1834.github.io/diffviet/tools/xml/"/>
+  </url>
+  <url>
+    <loc>https://thang1834.github.io/diffviet/zh/tools/excel/</loc>
+    <xhtml:link rel="alternate" hreflang="vi" href="https://thang1834.github.io/diffviet/tools/excel/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://thang1834.github.io/diffviet/en/tools/excel/"/>
+    <xhtml:link rel="alternate" hreflang="zh" href="https://thang1834.github.io/diffviet/zh/tools/excel/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://thang1834.github.io/diffviet/tools/excel/"/>
+  </url>
+  <url>
+    <loc>https://thang1834.github.io/diffviet/zh/tools/pdf/</loc>
+    <xhtml:link rel="alternate" hreflang="vi" href="https://thang1834.github.io/diffviet/tools/pdf/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://thang1834.github.io/diffviet/en/tools/pdf/"/>
+    <xhtml:link rel="alternate" hreflang="zh" href="https://thang1834.github.io/diffviet/zh/tools/pdf/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://thang1834.github.io/diffviet/tools/pdf/"/>
+  </url>
+  <url>
+    <loc>https://thang1834.github.io/diffviet/zh/tools/word/</loc>
+    <xhtml:link rel="alternate" hreflang="vi" href="https://thang1834.github.io/diffviet/tools/word/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://thang1834.github.io/diffviet/en/tools/word/"/>
+    <xhtml:link rel="alternate" hreflang="zh" href="https://thang1834.github.io/diffviet/zh/tools/word/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://thang1834.github.io/diffviet/tools/word/"/>
+  </url>
+  <url>
+    <loc>https://thang1834.github.io/diffviet/zh/tools/powerpoint/</loc>
+    <xhtml:link rel="alternate" hreflang="vi" href="https://thang1834.github.io/diffviet/tools/powerpoint/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://thang1834.github.io/diffviet/en/tools/powerpoint/"/>
+    <xhtml:link rel="alternate" hreflang="zh" href="https://thang1834.github.io/diffviet/zh/tools/powerpoint/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://thang1834.github.io/diffviet/tools/powerpoint/"/>
+  </url>
+  <url>
+    <loc>https://thang1834.github.io/diffviet/zh/tools/image/</loc>
+    <xhtml:link rel="alternate" hreflang="vi" href="https://thang1834.github.io/diffviet/tools/image/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://thang1834.github.io/diffviet/en/tools/image/"/>
+    <xhtml:link rel="alternate" hreflang="zh" href="https://thang1834.github.io/diffviet/zh/tools/image/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://thang1834.github.io/diffviet/tools/image/"/>
+  </url>
+  <url>
+    <loc>https://thang1834.github.io/diffviet/zh/tools/folder/</loc>
+    <xhtml:link rel="alternate" hreflang="vi" href="https://thang1834.github.io/diffviet/tools/folder/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://thang1834.github.io/diffviet/en/tools/folder/"/>
+    <xhtml:link rel="alternate" hreflang="zh" href="https://thang1834.github.io/diffviet/zh/tools/folder/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://thang1834.github.io/diffviet/tools/folder/"/>
+  </url>
+  <url>
+    <loc>https://thang1834.github.io/diffviet/zh/merge/</loc>
+    <xhtml:link rel="alternate" hreflang="vi" href="https://thang1834.github.io/diffviet/merge/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://thang1834.github.io/diffviet/en/merge/"/>
+    <xhtml:link rel="alternate" hreflang="zh" href="https://thang1834.github.io/diffviet/zh/merge/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://thang1834.github.io/diffviet/merge/"/>
+  </url>
+  <url>
+    <loc>https://thang1834.github.io/diffviet/zh/tools/github-diff/</loc>
+    <xhtml:link rel="alternate" hreflang="vi" href="https://thang1834.github.io/diffviet/tools/github-diff/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://thang1834.github.io/diffviet/en/tools/github-diff/"/>
+    <xhtml:link rel="alternate" hreflang="zh" href="https://thang1834.github.io/diffviet/zh/tools/github-diff/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://thang1834.github.io/diffviet/tools/github-diff/"/>
+  </url>
+  <url>
+    <loc>https://thang1834.github.io/diffviet/zh/about/</loc>
+    <xhtml:link rel="alternate" hreflang="vi" href="https://thang1834.github.io/diffviet/about/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://thang1834.github.io/diffviet/en/about/"/>
+    <xhtml:link rel="alternate" hreflang="zh" href="https://thang1834.github.io/diffviet/zh/about/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://thang1834.github.io/diffviet/about/"/>
+  </url>
+  <url>
+    <loc>https://thang1834.github.io/diffviet/zh/privacy/</loc>
+    <xhtml:link rel="alternate" hreflang="vi" href="https://thang1834.github.io/diffviet/privacy/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://thang1834.github.io/diffviet/en/privacy/"/>
+    <xhtml:link rel="alternate" hreflang="zh" href="https://thang1834.github.io/diffviet/zh/privacy/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://thang1834.github.io/diffviet/privacy/"/>
+  </url>
+  <url>
+    <loc>https://thang1834.github.io/diffviet/zh/terms/</loc>
+    <xhtml:link rel="alternate" hreflang="vi" href="https://thang1834.github.io/diffviet/terms/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://thang1834.github.io/diffviet/en/terms/"/>
+    <xhtml:link rel="alternate" hreflang="zh" href="https://thang1834.github.io/diffviet/zh/terms/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://thang1834.github.io/diffviet/terms/"/>
+  </url>
+  <url>
+    <loc>https://thang1834.github.io/diffviet/zh/desktop/sync/</loc>
+    <xhtml:link rel="alternate" hreflang="vi" href="https://thang1834.github.io/diffviet/desktop/sync/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://thang1834.github.io/diffviet/en/desktop/sync/"/>
+    <xhtml:link rel="alternate" hreflang="zh" href="https://thang1834.github.io/diffviet/zh/desktop/sync/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://thang1834.github.io/diffviet/desktop/sync/"/>
+  </url>
+  <url>
+    <loc>https://thang1834.github.io/diffviet/zh/desktop/large/</loc>
+    <xhtml:link rel="alternate" hreflang="vi" href="https://thang1834.github.io/diffviet/desktop/large/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://thang1834.github.io/diffviet/en/desktop/large/"/>
+    <xhtml:link rel="alternate" hreflang="zh" href="https://thang1834.github.io/diffviet/zh/desktop/large/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://thang1834.github.io/diffviet/desktop/large/"/>
+  </url>
+</urlset>

@@ -27,6 +27,14 @@ try {
 // the Pages workflow sets NUXT_APP_BASE_URL=/diffviet/.
 const baseSegment = (nodeEnv.NUXT_APP_BASE_URL ?? '/').trim().replace(/^\/+|\/+$/g, '')
 const appBaseUrl = baseSegment ? `/${baseSegment}/` : '/'
+// Canonical origin for SEO meta (canonical/og:url/og:image, hreflang).
+// Defaults to the live GitHub Pages project site; a deployment on its
+// own domain sets NUXT_PUBLIC_SITE_URL at build time (no trailing
+// slash needed). Keep in sync with DEFAULT_SITE_URL in app/utils/seo.ts
+// and the static public/robots.txt + public/sitemap.xml.
+const siteUrl = (nodeEnv.NUXT_PUBLIC_SITE_URL ?? '').trim().replace(/\/+$/, '')
+  || 'https://thang1834.github.io/diffviet'
+const ogImage = `${siteUrl}/icons/icon-512.png`
 const csp = [
   "default-src 'self'",
   // 'wasm-unsafe-eval' lets the Rust/WASM diff core (#68) compile; it does
@@ -51,6 +59,7 @@ export default defineNuxtConfig({
       aiProviderLabel: nodeEnv.NUXT_PUBLIC_AI_PROVIDER_LABEL ?? '',
       aiProviderKind: nodeEnv.NUXT_PUBLIC_AI_PROVIDER_KIND ?? '',
       aiEndpoint,
+      siteUrl,
     },
   },
   css: ['~/assets/css/main.css'],
@@ -67,6 +76,18 @@ export default defineNuxtConfig({
         { name: 'description', content: 'So sánh text, code, JSON, CSV ngay trong trình duyệt. Nội dung không rời khỏi máy của bạn, không cần tài khoản, có bỏ qua dấu tiếng Việt.' },
         { 'http-equiv': 'Content-Security-Policy', content: csp },
         { name: 'theme-color', content: '#0f766e' },
+        // Social cards: per-page og:title/og:description/twitter:title/
+        // twitter:description come from each page's useSeoMeta; the
+        // site-wide type/name/image/card live here, og:url + canonical
+        // are per-route in app.vue.
+        { property: 'og:type', content: 'website' },
+        { property: 'og:site_name', content: 'DiffViet' },
+        { property: 'og:image', content: ogImage },
+        { property: 'og:image:width', content: '512' },
+        { property: 'og:image:height', content: '512' },
+        { property: 'og:image:alt', content: 'DiffViet' },
+        { name: 'twitter:card', content: 'summary' },
+        { name: 'twitter:image', content: ogImage },
       ],
       link: [
         { rel: 'manifest', href: `${appBaseUrl}manifest.webmanifest` },

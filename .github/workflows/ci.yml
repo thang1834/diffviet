@@ -2,7 +2,9 @@ name: CI
 
 on:
   push:
-    branches: [main]
+    # claude/** branches get the same CI as main so the exact head is
+    # verified green before merging (there is no auto-PR workflow).
+    branches: [main, "claude/**"]
   pull_request:
 
 permissions:

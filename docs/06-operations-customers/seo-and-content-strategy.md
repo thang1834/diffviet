@@ -96,3 +96,20 @@ việc, công cụ đặt sẵn đúng chế độ của trang đó.
   desktop và cộng đồng dev, không chỉ một kênh tìm kiếm.
 - Tên sản phẩm DiffViet đã chốt tên chờ chốt; đổi tên phải có kế hoạch chuyển
   hướng URL và giữ thứ hạng, quyết định trước khi đầu tư nội dung lớn.
+
+## 8. Trạng thái triển khai trên GitHub Pages (18/12/2026)
+
+- Đã có: `robots.txt` + `sitemap.xml` tĩnh trong `apps/web/public/`
+  (66 URL vi/en/zh, chỉ trang công khai, kèm hreflang alternate),
+  canonical/`og:url` theo route, hreflang tuyệt đối trailing-slash,
+  OG/Twitter title/description theo trang và ảnh icon 512. Origin
+  canonical mặc định `https://thang1834.github.io/diffviet`, ghi đè
+  bằng `NUXT_PUBLIC_SITE_URL` khi chốt domain riêng (đồng thời cập
+  nhật hai file tĩnh và bỏ tiền tố `/diffviet` trong robots).
+- Giới hạn đã biết: crawler chỉ đọc `robots.txt` ở gốc host
+  (`thang1834.github.io/robots.txt`) nên file trong `/diffviet/`
+  chưa chặn được gì trên Pages; trang account/admin/team/share dựa
+  vào meta `noindex`. Sitemap cần nộp thủ công qua Google Search
+  Console/Bing Webmaster (chưa có tài khoản/quyền xác minh).
+- Chưa làm: dữ liệu có cấu trúc (JSON-LD), ảnh OG riêng 1200×630,
+  trang đích theo nhu cầu (mục 2), đo lường Search Console (mục 6).

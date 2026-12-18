@@ -14,6 +14,7 @@ import { asArray, translateApiError } from '../composables/useApi'
 import type { AccountSettings, DiffDefaults } from '../composables/useAccount'
 
 const { locale, prefix } = useLocale()
+useHead({ meta: [{ name: 'robots', content: 'noindex, nofollow' }] })
 const api = useApi()
 const acct = useAccount()
 const { state, account, planLabel } = acct

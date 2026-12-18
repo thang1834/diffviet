@@ -43,6 +43,7 @@ jobs:
       - name: Generate prerender với base path /diffviet/
         env:
           NUXT_APP_BASE_URL: /diffviet/
+          NUXT_PUBLIC_SITE_URL: https://thang1834.github.io/diffviet
         run: npm run generate -w @diffviet/web
       - name: Kiểm tra asset URL chứa base path
         run: |
@@ -50,6 +51,12 @@ jobs:
           grep -q '/diffviet/manifest.webmanifest' apps/web/.output/public/index.html
           test -f apps/web/.output/public/sw.js
           test -f apps/web/.output/public/manifest.webmanifest
+          test -f apps/web/.output/public/robots.txt
+          test -f apps/web/.output/public/sitemap.xml
+          grep -q 'rel="canonical" href="https://thang1834.github.io/diffviet/"' apps/web/.output/public/index.html
+          grep -q 'property="og:url" content="https://thang1834.github.io/diffviet/"' apps/web/.output/public/index.html
+          grep -q 'name="twitter:card"' apps/web/.output/public/index.html
+          grep -q '<loc>https://thang1834.github.io/diffviet/tools/json/</loc>' apps/web/.output/public/sitemap.xml
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:

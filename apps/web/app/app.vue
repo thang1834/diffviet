@@ -2,18 +2,28 @@
 const { t, prefix, locale } = useLocale()
 const colorMode = useColorMode()
 const route = useRoute()
-const base = useRuntimeConfig().app.baseURL.replace(/\/$/, '')
+const siteUrl = useRuntimeConfig().public.siteUrl as string
 // Same page in each locale (#73): vi at /, en at /en, zh at /zh.
 const localeLinks = computed(() => ([
   { code: 'vi' as const, label: 'VI', to: localizedPath(route.path, 'vi') },
   { code: 'en' as const, label: 'EN', to: localizedPath(route.path, 'en') },
   { code: 'zh' as const, label: '中文', to: localizedPath(route.path, 'zh') },
 ]))
+// Canonical + og:url point at the live origin (Pages /diffviet/ by
+// default, NUXT_PUBLIC_SITE_URL overrides) in trailing-slash form;
+// hreflang alternates are absolute too. Noindex routes (account,
+// admin, team, share) get neither canonical nor og:url.
+const canonical = computed(() =>
+  isNoindexPath(route.path) ? null : canonicalUrl(siteUrl, route.path))
 useHead({
   link: computed(() => [
-    ...localeLinks.value.map(link => ({ rel: 'alternate' as const, hreflang: link.code, href: `${base}${link.to}` })),
-    { rel: 'alternate' as const, hreflang: 'x-default', href: `${base}${localizedPath(route.path, 'vi')}` },
+    ...(canonical.value ? [{ rel: 'canonical' as const, href: canonical.value }] : []),
+    ...localeLinks.value.map(link => ({ rel: 'alternate' as const, hreflang: link.code, href: canonicalUrl(siteUrl, link.to) })),
+    { rel: 'alternate' as const, hreflang: 'x-default', href: canonicalUrl(siteUrl, localizedPath(route.path, 'vi')) },
   ]),
+  meta: computed(() => canonical.value
+    ? [{ property: 'og:url', content: canonical.value }]
+    : []),
 })
 </script>
 

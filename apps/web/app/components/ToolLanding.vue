@@ -1,9 +1,10 @@
 <script setup lang="ts">
 import type { ToolPage } from '../utils/tools'
+import { canonicalUrl } from '../utils/seo'
 
 const props = defineProps<{ tool: ToolPage }>()
 const { locale, prefix } = useLocale()
-const base = useRuntimeConfig().app.baseURL.replace(/\/$/, '')
+const siteUrl = useRuntimeConfig().public.siteUrl as string
 const title = computed(() => locale.value === 'vi' ? props.tool.titleVi : props.tool.titleEn)
 const intro = computed(() => locale.value === 'vi' ? props.tool.introVi : props.tool.introEn)
 const guide = computed(() => locale.value === 'vi' ? props.tool.guideVi : props.tool.guideEn)
@@ -13,13 +14,15 @@ useSeoMeta({
   description: () => intro.value,
   ogTitle: () => `${title.value} — DiffViet`,
   ogDescription: () => intro.value,
+  twitterTitle: () => `${title.value} — DiffViet`,
+  twitterDescription: () => intro.value,
 })
 useHead({
   htmlAttrs: { lang: locale.value },
   link: [
-    { rel: 'alternate', hreflang: 'vi', href: `${base}/tools/${props.tool.slug}` },
-    { rel: 'alternate', hreflang: 'en', href: `${base}/en/tools/${props.tool.slug}` },
-    { rel: 'alternate', hreflang: 'zh', href: `${base}/zh/tools/${props.tool.slug}` },
+    { rel: 'alternate', hreflang: 'vi', href: canonicalUrl(siteUrl, `/tools/${props.tool.slug}`) },
+    { rel: 'alternate', hreflang: 'en', href: canonicalUrl(siteUrl, `/en/tools/${props.tool.slug}`) },
+    { rel: 'alternate', hreflang: 'zh', href: canonicalUrl(siteUrl, `/zh/tools/${props.tool.slug}`) },
   ],
 })
 </script>

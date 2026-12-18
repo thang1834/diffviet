@@ -1,0 +1,29 @@
+# DiffViet — https://thang1834.github.io/diffviet/
+# Note: crawlers only honour robots.txt at the host root
+# (https://thang1834.github.io/robots.txt), which this project site
+# cannot control. This file documents the intended policy, is served
+# at /diffviet/robots.txt, and becomes effective as-is if the site
+# moves to its own domain root (drop the /diffviet prefix then).
+# Private routes additionally carry robots noindex meta tags.
+User-agent: *
+Allow: /diffviet/
+Disallow: /diffviet/account/
+Disallow: /diffviet/admin/
+Disallow: /diffviet/team/
+Disallow: /diffviet/share/
+Disallow: /diffviet/share-target/
+Disallow: /diffviet/s/
+Disallow: /diffviet/en/account/
+Disallow: /diffviet/en/admin/
+Disallow: /diffviet/en/team/
+Disallow: /diffviet/en/share/
+Disallow: /diffviet/en/share-target/
+Disallow: /diffviet/en/s/
+Disallow: /diffviet/zh/account/
+Disallow: /diffviet/zh/admin/
+Disallow: /diffviet/zh/team/
+Disallow: /diffviet/zh/share/
+Disallow: /diffviet/zh/share-target/
+Disallow: /diffviet/zh/s/
+
+Sitemap: https://thang1834.github.io/diffviet/sitemap.xml

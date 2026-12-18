@@ -7,11 +7,17 @@ import type { Merge3Result, MergeChoice } from '../utils/merge3'
 
 const { locale, prefix } = useLocale()
 
-useSeoMeta({
-  title: () => locale.value === 'vi' ? 'Merge 3 chiều (base/ours/theirs) — DiffViet' : '3-way merge (base/ours/theirs) — DiffViet',
-  description: () => locale.value === 'vi'
+const seoTitle = computed(() => locale.value === 'vi' ? 'Merge 3 chiều (base/ours/theirs) — DiffViet' : '3-way merge (base/ours/theirs) — DiffViet')
+const seoDescription = computed(() => locale.value === 'vi'
     ? 'Gộp ba bản văn bản/code ngay trong trình duyệt: chọn từng xung đột theo ours/theirs/base rồi tải kết quả.'
-    : 'Merge three versions of text/code in your browser: resolve each conflict as ours/theirs/base and download the result.',
+    : 'Merge three versions of text/code in your browser: resolve each conflict as ours/theirs/base and download the result.')
+useSeoMeta({
+  title: seoTitle,
+  description: seoDescription,
+  ogTitle: seoTitle,
+  ogDescription: seoDescription,
+  twitterTitle: seoTitle,
+  twitterDescription: seoDescription,
 })
 useHead({ htmlAttrs: { lang: locale.value } })
 

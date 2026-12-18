@@ -14,6 +14,7 @@ const props = withDefaults(defineProps<{
 }>(), { initialLeft: '', initialRight: '', initialLeftName: '', initialRightName: '', formatKind: 'text' })
 
 const { locale, prefix } = useLocale()
+useHead({ meta: [{ name: 'robots', content: 'noindex, nofollow' }] })
 const base = useRuntimeConfig().app.baseURL.replace(/\/$/, '')
 const api = useApi()
 const { ensureLoaded, state } = useAccount()

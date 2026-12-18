@@ -9,6 +9,24 @@ dụng nên các mục dưới đây ghi thay đổi tài liệu và quyết đ�
 
 ## [Unreleased]
 
+### Added (SEO cho bản GitHub Pages, 18/12/2026)
+
+- `apps/web/public/robots.txt` + `sitemap.xml` (66 URL công khai
+  vi/en/zh: trang chủ, 14 trang công cụ, merge, GitHub diff, giới
+  thiệu/privacy/terms, desktop; không có account/admin/team/share),
+  canonical + `og:url` theo từng route, hreflang tuyệt đối dạng
+  trailing-slash, OG/Twitter title/description theo từng trang,
+  `og:image`/`twitter:image` icon 512. Origin canonical mặc định là
+  <https://thang1834.github.io/diffviet>, đổi bằng
+  `NUXT_PUBLIC_SITE_URL` khi có domain riêng. Account/share-new thêm
+  `noindex`. Lưu ý: crawler chỉ đọc `robots.txt` ở gốc host nên bản
+  trong `/diffviet/` chưa có hiệu lực chặn thật trên Pages (trang
+  riêng vẫn có meta `noindex`); sitemap nộp thủ công qua Search
+  Console. Test `apps/web/tests/seo.test.ts` ghim sitemap/robots với
+  danh sách trang công cụ. CI chạy thêm trên nhánh `claude/**` để
+  kiểm chứng đúng head trước khi gộp `main`.
+
+
 ### Fixed (ghép cặp dòng trùng lặp, 18/12/2026)
 
 - Hậu xử lý `realignRows` trong diff-core (dùng chung jsdiff + WASM):
