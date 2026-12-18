@@ -34,3 +34,79 @@ export function zoomAroundCursor(state: ZoomState, cursor: { x: number, y: numbe
     },
   }
 }
+
+export interface RegionRect {
+  x: number
+  y: number
+  width: number
+  height: number
+}
+
+/** Rectangle an `object-contain` image actually occupies inside its box. */
+export function containRect(boxWidth: number, boxHeight: number, imageWidth: number, imageHeight: number) {
+  const scale = Math.min(boxWidth / imageWidth, boxHeight / imageHeight)
+  const width = imageWidth * scale
+  const height = imageHeight * scale
+  return { left: (boxWidth - width) / 2, top: (boxHeight - height) / 2, width, height, scale }
+}
+
+/**
+ * Region box in CSS pixels inside one viewer column, accounting for the
+ * object-contain letterbox. `offset` is where this side's image sits in
+ * the diff canvas (centre alignment of different-sized images).
+ */
+export function regionBoxInColumn(
+  boxWidth: number,
+  boxHeight: number,
+  imageWidth: number,
+  imageHeight: number,
+  region: RegionRect,
+  offset: { x: number, y: number } = { x: 0, y: 0 },
+) {
+  const rect = containRect(boxWidth, boxHeight, imageWidth, imageHeight)
+  return {
+    left: rect.left + (region.x - offset.x) * rect.scale,
+    top: rect.top + (region.y - offset.y) * rect.scale,
+    width: region.width * rect.scale,
+    height: region.height * rect.scale,
+  }
+}
+
+/**
+ * View (zoom + pan) that centres a change region in the frame.
+ * `centers` are the region centres in untransformed frame coordinates —
+ * one entry for single-image modes, two for the split view, where the
+ * midpoint is centred and zoom is capped so both copies stay visible.
+ * Screen offset of a content point p (from frame centre) is
+ * `pan + zoom * R(rotate) * p`, so pan = -zoom * R * p centres it.
+ */
+export function focusRegionView(input: {
+  frameWidth: number
+  frameHeight: number
+  centers: { x: number, y: number }[]
+  regionBox: { width: number, height: number }
+  columnWidth: number
+  rotateDeg: number
+}): ZoomState {
+  const { frameWidth, frameHeight, centers, regionBox, columnWidth, rotateDeg } = input
+  const mid = {
+    x: centers.reduce((sum, c) => sum + c.x, 0) / centers.length,
+    y: centers.reduce((sum, c) => sum + c.y, 0) / centers.length,
+  }
+  const fitWidth = centers.length > 1
+    ? (frameWidth * 0.92) / (columnWidth + Math.max(regionBox.width, 1))
+    : (frameWidth * 0.5) / Math.max(regionBox.width, 1)
+  const fitHeight = (frameHeight * 0.55) / Math.max(regionBox.height, 1)
+  const zoom = Math.min(IMAGE_ZOOM_MAX, Math.max(IMAGE_ZOOM_MIN, Math.min(fitWidth, fitHeight)))
+  const p = { x: mid.x - frameWidth / 2, y: mid.y - frameHeight / 2 }
+  const rad = (rotateDeg * Math.PI) / 180
+  const cos = Math.cos(rad)
+  const sin = Math.sin(rad)
+  return {
+    zoom,
+    pan: {
+      x: -zoom * (p.x * cos - p.y * sin),
+      y: -zoom * (p.x * sin + p.y * cos),
+    },
+  }
+}

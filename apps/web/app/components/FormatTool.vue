@@ -94,12 +94,38 @@ const imageZoom = ref(1)
 const imageRotate = ref(0)
 const imagePan = ref({ x: 0, y: 0 })
 const imageDims = ref({ width: 0, height: 0 })
+const leftImageDims = ref({ width: 0, height: 0 })
+const rightImageDims = ref({ width: 0, height: 0 })
+const imageFrame = ref<HTMLElement | null>(null)
+const frameSize = ref({ width: 0, height: 0 })
+let frameObserver: ResizeObserver | null = null
+watch(imageFrame, (el) => {
+  frameObserver?.disconnect()
+  if (!el) return
+  const update = () => { frameSize.value = { width: el.clientWidth, height: el.clientHeight } }
+  update()
+  frameObserver = new ResizeObserver(update)
+  frameObserver.observe(el)
+})
+onBeforeUnmount(() => frameObserver?.disconnect())
 const subtractUrl = ref('')
 const changePanelOpen = ref(true)
 const selectedRegion = ref(-1)
 let panStart: { x: number, y: number, panX: number, panY: number } | null = null
 const imageRegions = computed(() => mergeChangeRegions(imageClusters.value, Math.max(16, Math.round(Math.max(imageDims.value.width, imageDims.value.height) * 0.02))))
 function resetImageView() { imageZoom.value = 1; imageRotate.value = 0; imagePan.value = { x: 0, y: 0 }; selectedRegion.value = -1 }
+// Space fits the image view (Walter 18/12), unless typing or a control
+// has focus (Space must keep activating buttons / typing spaces there).
+function onImageSpaceKeydown(event: KeyboardEvent) {
+  if (event.code !== 'Space' || event.repeat || event.metaKey || event.ctrlKey || event.altKey) return
+  if (!imageFrame.value || mode.value !== 'image') return
+  const target = event.target as HTMLElement | null
+  if (target?.closest('input, textarea, select, button, a, [contenteditable]')) return
+  event.preventDefault()
+  resetImageView()
+}
+onMounted(() => window.addEventListener('keydown', onImageSpaceKeydown))
+onBeforeUnmount(() => window.removeEventListener('keydown', onImageSpaceKeydown))
 function onPanStart(event: PointerEvent) {
   panStart = { x: event.clientX, y: event.clientY, panX: imagePan.value.x, panY: imagePan.value.y }
   ;(event.currentTarget as HTMLElement).setPointerCapture(event.pointerId)
@@ -118,14 +144,66 @@ function onImageWheel(event: WheelEvent) {
   imageZoom.value = next.zoom
   imagePan.value = next.pan
 }
+function sideDims(side: Side) {
+  const dims = side === 'left' ? leftImageDims.value : rightImageDims.value
+  return dims.width ? dims : imageDims.value
+}
+function sideOffset(side: Side) {
+  if (!alignCenter.value) return { x: 0, y: 0 }
+  const dims = sideDims(side)
+  return {
+    x: Math.floor((imageDims.value.width - dims.width) / 2),
+    y: Math.floor((imageDims.value.height - dims.height) / 2),
+  }
+}
+// Dashed region box as % of its column, mapped through the object-contain
+// letterbox so it sits on the real pixels (Walter 18/12: it was offset).
+function regionOverlayStyle(side: Side) {
+  const region = imageRegions.value[selectedRegion.value]
+  // Highlight/subtract show the diff canvas itself, not a side image.
+  const canvasMode = imageMode.value === 'highlight' || imageMode.value === 'subtract'
+  const dims = canvasMode ? imageDims.value : sideDims(side)
+  if (!region || !dims.width || !frameSize.value.width) return {}
+  const columns = imageMode.value === 'split' ? 2 : 1
+  const colW = frameSize.value.width / columns
+  const box = regionBoxInColumn(colW, frameSize.value.height, dims.width, dims.height, region, canvasMode ? { x: 0, y: 0 } : sideOffset(side))
+  return {
+    left: `${box.left / colW * 100}%`,
+    top: `${box.top / frameSize.value.height * 100}%`,
+    width: `${box.width / colW * 100}%`,
+    height: `${box.height / frameSize.value.height * 100}%`,
+  }
+}
 function focusRegion(index: number) {
   const region = imageRegions.value[index]
   if (!region || !imageDims.value.width) return
   selectedRegion.value = index
-  imageMode.value = 'split'
-  const scale = Math.min(imageDims.value.width / Math.max(region.width, 1), imageDims.value.height / Math.max(region.height, 1))
-  imageZoom.value = Math.min(4, Math.max(1, scale * 0.7))
-  imagePan.value = { x: 0, y: 0 }
+  const frameW = imageFrame.value?.clientWidth || frameSize.value.width
+  const frameH = imageFrame.value?.clientHeight || frameSize.value.height
+  if (!frameW || !frameH) return
+  const split = imageMode.value === 'split'
+  const colW = split ? frameW / 2 : frameW
+  const canvasMode = imageMode.value === 'highlight' || imageMode.value === 'subtract'
+  const boxOf = (side: Side) => {
+    const dims = canvasMode ? imageDims.value : sideDims(side)
+    return regionBoxInColumn(colW, frameH, dims.width, dims.height, region, canvasMode ? { x: 0, y: 0 } : sideOffset(side))
+  }
+  const leftBox = boxOf('left')
+  const centers = [{ x: leftBox.left + leftBox.width / 2, y: leftBox.top + leftBox.height / 2 }]
+  if (split) {
+    const rightBox = boxOf('right')
+    centers.push({ x: colW + rightBox.left + rightBox.width / 2, y: rightBox.top + rightBox.height / 2 })
+  }
+  const view = focusRegionView({
+    frameWidth: frameW,
+    frameHeight: frameH,
+    centers,
+    regionBox: { width: leftBox.width, height: leftBox.height },
+    columnWidth: colW,
+    rotateDeg: imageRotate.value,
+  })
+  imageZoom.value = view.zoom
+  imagePan.value = view.pan
 }
 function cropStyle(url: string, region: { x: number, y: number, width: number, height: number }) {
   const scale = 72 / Math.max(region.height, 1)
@@ -578,6 +656,8 @@ async function compareImage() {
   canvas.getContext('2d')!.putImageData(new ImageData(new Uint8ClampedArray(result.overlay), result.width, result.height), 0, 0)
   overlayUrl.value = canvas.toDataURL('image/png')
   imageDims.value = { width: result.width, height: result.height }
+  leftImageDims.value = { width: leftRaw.width, height: leftRaw.height }
+  rightImageDims.value = { width: rightRaw.width, height: rightRaw.height }
   const sub = document.createElement('canvas')
   sub.width = result.width; sub.height = result.height
   const subCtx = sub.getContext('2d')!
@@ -969,6 +1049,7 @@ async function loadSample() {
       <div class="flex items-start gap-3">
         <div class="min-w-0 flex-1 space-y-2">
           <div
+            ref="imageFrame"
             class="relative h-[72vh] select-none overflow-hidden rounded-lg border border-neutral-200 bg-neutral-50 dark:border-neutral-800 dark:bg-neutral-900"
             :class="imageZoom > 1 ? 'cursor-grab active:cursor-grabbing' : 'cursor-zoom-in'"
             :title="vi ? 'Lăn chuột để thu phóng, kéo để di chuyển' : 'Scroll to zoom, drag to pan'"
@@ -987,12 +1068,7 @@ async function loadSample() {
                 <span
                   v-if="selectedRegion >= 0 && imageRegions[selectedRegion] && imageDims.width"
                   class="pointer-events-none absolute border-2 border-dashed border-orange-500"
-                  :style="{
-                    left: `${imageRegions[selectedRegion]!.x / imageDims.width * 100}%`,
-                    top: `${imageRegions[selectedRegion]!.y / imageDims.height * 100}%`,
-                    width: `${imageRegions[selectedRegion]!.width / imageDims.width * 100}%`,
-                    height: `${imageRegions[selectedRegion]!.height / imageDims.height * 100}%`,
-                  }"
+                  :style="regionOverlayStyle('left')"
                 />
               </div>
               <div v-if="imageMode === 'split'" class="relative min-w-0 flex-1 border-l border-neutral-200 dark:border-neutral-800">
@@ -1000,12 +1076,7 @@ async function loadSample() {
                 <span
                   v-if="selectedRegion >= 0 && imageRegions[selectedRegion] && imageDims.width"
                   class="pointer-events-none absolute border-2 border-dashed border-orange-500"
-                  :style="{
-                    left: `${imageRegions[selectedRegion]!.x / imageDims.width * 100}%`,
-                    top: `${imageRegions[selectedRegion]!.y / imageDims.height * 100}%`,
-                    width: `${imageRegions[selectedRegion]!.width / imageDims.width * 100}%`,
-                    height: `${imageRegions[selectedRegion]!.height / imageDims.height * 100}%`,
-                  }"
+                  :style="regionOverlayStyle('right')"
                 />
               </div>
             </div>
@@ -1015,7 +1086,6 @@ async function loadSample() {
               <button type="button" class="px-1" :aria-label="vi ? 'Phóng to' : 'Zoom in'" @click="imageZoom = Math.min(4, imageZoom + 0.25)">+</button>
               <span class="w-12 text-center">{{ Math.round(imageZoom * 100) }}%</span>
               <button type="button" class="px-1" :title="vi ? 'Xoay 90°' : 'Rotate 90°'" :aria-label="vi ? 'Xoay 90°' : 'Rotate 90°'" @click="imageRotate = (imageRotate + 90) % 360">↻</button>
-              <span>{{ imageRotate }}°</span>
               <button type="button" class="rounded-full p-1" :class="alignCenter ? 'bg-teal-600 text-white' : 'text-neutral-500 hover:text-teal-700 dark:hover:text-teal-300'" :aria-pressed="alignCenter" :title="vi ? 'Căn chỉnh ảnh (căn giữa khi khác kích thước)' : 'Align images (center different sizes)'" :aria-label="vi ? 'Căn chỉnh ảnh' : 'Align images'" @click="alignCenter = !alignCenter">
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2v20"/><path d="M7 8h10"/><path d="M5 16h14"/></svg>
               </button>
