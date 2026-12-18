@@ -207,6 +207,12 @@ function clearPane(state: SideState) {
   Object.assign(state, emptySide())
   resultHtml.value = ''
   summary.value = ''
+  extraResults.value = []
+  reportData.value = null
+  leftImageUrl.value = ''
+  rightImageUrl.value = ''
+  overlayUrl.value = ''
+  scheduleCompare()
 }
 
 function esc(text: unknown): string {
@@ -262,6 +268,7 @@ async function loadFile(file: File, state: SideState) {
       : 'JSON/YAML/XML are compared in the text/code frame (JSON page in the header) with structural compare.'
   }
   if (assessment.messageVi) notice.value = vi.value ? assessment.messageVi : assessment.messageEn
+  scheduleCompare()
 }
 
 async function loadFolder(files: FileList, state: SideState) {
@@ -277,6 +284,7 @@ async function loadFolder(files: FileList, state: SideState) {
   state.label = vi.value ? 'Thư mục' : 'Folder'
   state.bytes = null
   mode.value = 'archive'
+  scheduleCompare()
 }
 
 function onDrop(event: DragEvent, pane: { key: string, state: SideState }) {
@@ -629,7 +637,27 @@ async function runComparePair() {
   else await compareArchive()
 }
 
+// Auto-compare (Walter 18/12): no Compare button — loading both files
+// (or changing a file/option) reruns after a short debounce; a change
+// during a run queues exactly one rerun, never overlapping runs.
+let compareTimer: ReturnType<typeof setTimeout> | null = null
+let compareQueued = false
+function sideReady(state: SideState): boolean {
+  if (mode.value === 'table') return !!state.text.trim() || (!!state.bytes && ['csv', 'spreadsheet'].includes(state.kind))
+  if (mode.value === 'document') return !!state.bytes && ['pdf', 'docx', 'pptx'].includes(state.kind)
+  if (mode.value === 'image') return !!state.bytes && state.kind === 'image'
+  return state.folderFiles.length > 0 || (!!state.bytes && state.kind === 'archive')
+}
+function scheduleCompare() {
+  if (compareTimer) clearTimeout(compareTimer)
+  compareTimer = setTimeout(() => {
+    compareTimer = null
+    if (sideReady(sides.left) && sideReady(sides.right)) void compare()
+  }, 350)
+}
+
 async function compare() {
+  if (running.value) { compareQueued = true; return }
   errorMessage.value = ''
   notice.value = ''
   running.value = true
@@ -670,10 +698,11 @@ async function compare() {
     errorMessage.value = error instanceof Error ? error.message : String(error)
   } finally {
     running.value = false
+    if (compareQueued) { compareQueued = false; scheduleCompare() }
   }
 }
 
-watch([keyColumn], () => { if (mode.value === 'table' && workbookCache.value) compare() })
+watch([keyColumn, threshold, alignCenter, versionCount], () => scheduleCompare())
 watch([sides.left, sides.right], () => { workbookCache.value = null }, { deep: false })
 
 function download(name: string, content: BlobPart, type: string) {
@@ -818,7 +847,7 @@ async function loadSample() {
       sides[side].bytes = null
     }
   }
-  compare()
+  scheduleCompare()
 }
 
 </script>
@@ -828,13 +857,16 @@ async function loadSample() {
     <div class="flex flex-wrap gap-2">
       <IconBtn icon="sample" :label="vi ? 'Ví dụ mẫu' : 'Load sample'" @click="loadSample" />
       <IconBtn icon="settings" :active="showOptions" :label="vi ? 'Tuỳ chọn so sánh' : 'Comparison options'" @click="showOptions = true" />
-      <IconBtn icon="compare" primary :loading="running" :label="running ? (vi ? 'Đang so sánh…' : 'Comparing…') : (vi ? 'So sánh' : 'Compare')" :text="running ? (vi ? 'Đang so sánh…' : 'Comparing…') : (vi ? 'So sánh' : 'Compare')" @click="compare" />
+      <span v-if="running" role="status" class="flex items-center gap-2 text-sm text-neutral-500">
+        <span class="h-4 w-4 animate-spin rounded-full border-2 border-teal-600 border-t-transparent" aria-hidden="true" />
+        {{ vi ? 'Đang so sánh…' : 'Comparing…' }}
+      </span>
     </div>
 
     <div class="grid gap-4" :class="panesGridCls">
       <div
         v-for="pane in visiblePanes" :key="pane.key"
-        class="rounded-lg border-2 p-3"
+        class="group relative rounded-lg border-2 p-3"
         :class="dragSide === pane.key ? 'border-teal-500' : 'border-neutral-200 dark:border-neutral-800'"
         @dragover.prevent="dragSide = pane.key" @dragleave="dragSide = null" @drop="onDrop($event, pane)"
       >
@@ -857,19 +889,22 @@ async function loadSample() {
             </label>
           </span>
         </div>
-        <div v-else-if="mode !== 'table'" class="space-y-2">
+        <div v-else-if="mode !== 'table'" class="relative overflow-hidden rounded-md">
           <img v-if="pane.state.previewUrl" :src="pane.state.previewUrl" :alt="pane.state.name" class="mx-auto max-h-48 max-w-full rounded-md object-contain">
-          <p class="truncate text-center text-sm" :title="pane.state.name">{{ pane.state.name }}<span v-if="pane.state.label" class="text-neutral-500"> · {{ pane.state.label }}</span></p>
-          <span class="flex flex-wrap justify-center gap-2">
-            <label v-if="mode === 'archive'" class="cursor-pointer rounded-md border border-neutral-300 px-3 py-1.5 text-sm hover:bg-neutral-100 dark:border-neutral-700 dark:hover:bg-neutral-800">
+          <div v-else class="flex flex-col items-center gap-2 py-8 text-neutral-500">
+            <svg xmlns="http://www.w3.org/2000/svg" width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" v-html="DROPZONE[mode].icon" />
+            <p class="text-sm font-medium">{{ pane.state.label }}</p>
+          </div>
+          <span class="absolute inset-0 flex flex-wrap items-center justify-center gap-2 bg-black/45 opacity-0 transition focus-within:opacity-100 group-hover:opacity-100">
+            <label v-if="mode === 'archive'" class="cursor-pointer rounded-md bg-white px-3 py-1.5 text-sm text-neutral-800 hover:bg-neutral-100">
               {{ vi ? 'Đổi thư mục' : 'Change folder' }}
               <input type="file" class="sr-only" webkitdirectory @change="onPickFolder($event, pane)">
             </label>
-            <label class="cursor-pointer rounded-md border border-neutral-300 px-3 py-1.5 text-sm hover:bg-neutral-100 dark:border-neutral-700 dark:hover:bg-neutral-800">
+            <label class="cursor-pointer rounded-md bg-white px-3 py-1.5 text-sm text-neutral-800 hover:bg-neutral-100">
               {{ vi ? 'Đổi file' : 'Change file' }}
               <input type="file" class="sr-only" :accept="ACCEPT[mode]" @change="onPick($event, pane)">
             </label>
-            <button type="button" class="rounded-md border border-neutral-300 px-3 py-1.5 text-sm text-red-600 hover:bg-red-50 dark:border-neutral-700 dark:hover:bg-red-950" @click="clearPane(pane.state)">
+            <button type="button" class="rounded-md bg-white px-3 py-1.5 text-sm text-red-600 hover:bg-red-50" @click="clearPane(pane.state)">
               {{ vi ? 'Xoá' : 'Remove' }}
             </button>
           </span>
@@ -880,10 +915,10 @@ async function loadSample() {
           :label="paneLabel(pane.index)"
           :sublabel="pane.state.name ? `${pane.state.name}${pane.state.label ? ` · ${pane.state.label}` : ''}${pane.state.encoding ? ` · ${pane.state.encoding} · ${pane.state.lineEndings}` : ''}` : ''"
           :placeholder="vi ? 'Dán nội dung hoặc kéo-thả file vào đây…' : 'Paste content or drop a file here…'"
-          @pick="onPick($event, pane)" @input="workbookCache = null"
+          @pick="onPick($event, pane)" @input="workbookCache = null; scheduleCompare()"
         />
-        <div v-if="mode === 'table' && pane.state.name" class="mt-2 text-right">
-          <button type="button" class="rounded-md border border-neutral-300 px-3 py-1.5 text-sm text-red-600 hover:bg-red-50 dark:border-neutral-700 dark:hover:bg-red-950" @click="clearPane(pane.state); workbookCache = null">
+        <div v-if="mode === 'table' && pane.state.name" class="absolute bottom-2 right-2 opacity-0 transition focus-within:opacity-100 group-hover:opacity-100">
+          <button type="button" class="rounded-md border border-neutral-300 bg-white px-3 py-1.5 text-sm text-red-600 shadow hover:bg-red-50 dark:border-neutral-700 dark:bg-neutral-900 dark:hover:bg-red-950" @click="clearPane(pane.state); workbookCache = null">
             {{ vi ? 'Xoá file' : 'Remove file' }}
           </button>
         </div>
@@ -978,7 +1013,7 @@ async function loadSample() {
             </div>
           </div>
           <div class="flex flex-wrap gap-2 text-sm">
-            <button type="button" class="rounded-md border border-neutral-300 px-3 py-1.5 hover:bg-neutral-100 dark:border-neutral-700 dark:hover:bg-neutral-800" :aria-pressed="alignCenter" @click="alignCenter = !alignCenter; compare()">
+            <button type="button" class="rounded-md border border-neutral-300 px-3 py-1.5 hover:bg-neutral-100 dark:border-neutral-700 dark:hover:bg-neutral-800" :aria-pressed="alignCenter" @click="alignCenter = !alignCenter">
               {{ vi ? 'Căn chỉnh ảnh' : 'Align images' }}{{ alignCenter ? ' ✓' : '' }}
             </button>
             <button type="button" class="rounded-md border border-neutral-300 px-3 py-1.5 hover:bg-neutral-100 dark:border-neutral-700 dark:hover:bg-neutral-800" @click="resetImageView">{{ vi ? 'Đặt lại' : 'Reset' }}</button>
