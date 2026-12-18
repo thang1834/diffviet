@@ -580,8 +580,9 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
             {{ side === 'left' ? t('original') : t('modified') }}
             <span class="text-sm font-normal text-neutral-500">({{ side === 'left' ? leftName : rightName }})</span>
           </span>
-          <label class="cursor-pointer text-sm underline">
-            {{ t('openFile') }}
+          <label class="cursor-pointer rounded-md p-1.5 text-neutral-500 hover:bg-neutral-100 hover:text-teal-700 dark:hover:bg-neutral-800 dark:hover:text-teal-300" :title="t('openFile')" :aria-label="t('openFile')">
+            <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" x2="12" y1="3" y2="15"/></svg>
+            <span class="sr-only">{{ t('openFile') }}</span>
             <input type="file" class="sr-only" @change="onPick($event, side)">
           </label>
         </div>
@@ -607,8 +608,9 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
             {{ side === 'left' ? t('original') : t('modified') }}
             <span class="text-sm font-normal text-neutral-500">({{ side === 'left' ? leftName : rightName }})</span>
           </label>
-          <label class="cursor-pointer text-sm underline">
-            {{ t('openFile') }}
+          <label class="cursor-pointer rounded-md p-1.5 text-neutral-500 hover:bg-neutral-100 hover:text-teal-700 dark:hover:bg-neutral-800 dark:hover:text-teal-300" :title="t('openFile')" :aria-label="t('openFile')">
+            <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" x2="12" y1="3" y2="15"/></svg>
+            <span class="sr-only">{{ t('openFile') }}</span>
             <input type="file" class="sr-only" @change="onPick($event, side)">
           </label>
         </div>
