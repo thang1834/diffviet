@@ -11,10 +11,11 @@ dụng nên các mục dưới đây ghi thay đổi tài liệu và quyết đ�
 
 ### Fixed (Tới vùng ảnh lệch, Space fit, 18/12/2026)
 
-- Nút "Tới vùng" trong Danh sách thay đổi căn đúng vùng vào giữa khung
-  xem ở mọi chế độ (Hai ảnh căn giữa hai cột, zoom vừa để cả hai bản
-  của vùng đều thấy), tính cả letterbox object-contain và góc xoay;
-  viền nét đứt vùng khớp vị trí thật trên ảnh.
+- Nút "Tới vùng" trong Danh sách thay đổi đưa tâm vùng đúng vào giữa
+  khung xem cả ngang lẫn dọc, tính cả letterbox object-contain và góc
+  xoay; từ chế độ Hai ảnh nó chuyển sang Trượt (vẫn thấy cả hai bản
+  hai bên đường cắt) để vùng đủ lớn thay vì hai bản nhỏ sát hai mép
+  khung. Viền nét đứt vùng khớp vị trí thật trên ảnh.
 - Thanh zoom bỏ số độ xoay; phím Space vừa khung/đặt lại khung ảnh
   (không cướp Space khi đang gõ hoặc focus nút/ô nhập).
 

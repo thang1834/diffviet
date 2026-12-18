@@ -79,3 +79,43 @@ test('focus centres the region in single-image modes and when rotated', () => {
     assert.ok(Math.abs(at.y - frame.height / 2) < 1e-6, `rotate ${rotateDeg} y`)
   }
 })
+
+test('region centre lands on frame centre (<2px) across frame sizes', () => {
+  // Walter 18/12 follow-up: focus must put the region centre exactly on
+  // the frame centre, vertically included (letterbox accounted for).
+  for (const frame of [
+    { width: 1220, height: 650 },
+    { width: 1425, height: 887 },
+    { width: 900, height: 700 },
+    { width: 1600, height: 900 },
+    { width: 760, height: 540 },
+  ]) {
+    const box = regionBoxInColumn(frame.width, frame.height, 1280, 720, region)
+    const center = { x: box.left + box.width / 2, y: box.top + box.height / 2 }
+    const view = focusRegionView({ frameWidth: frame.width, frameHeight: frame.height, centers: [center], regionBox: box, columnWidth: frame.width, rotateDeg: 0 })
+    const at = screenCenter(view, frame, center)
+    assert.ok(Math.abs(at.x - frame.width / 2) < 2, `${frame.width}x${frame.height} x off by ${at.x - frame.width / 2}`)
+    assert.ok(Math.abs(at.y - frame.height / 2) < 2, `${frame.width}x${frame.height} y off by ${at.y - frame.height / 2}`)
+    // Zoom is no longer capped by keeping two split copies in frame:
+    // the small region is shown large.
+    assert.ok(view.zoom >= 2, `${frame.width}x${frame.height} zoom ${view.zoom}`)
+  }
+})
+
+test('split midpoint is centred and copies equidistant from frame centre', () => {
+  for (const frame of [{ width: 1425, height: 887 }, { width: 1000, height: 600 }]) {
+    const colW = frame.width / 2
+    const box = regionBoxInColumn(colW, frame.height, 1280, 720, region)
+    const centers = [
+      { x: box.left + box.width / 2, y: box.top + box.height / 2 },
+      { x: colW + box.left + box.width / 2, y: box.top + box.height / 2 },
+    ]
+    const view = focusRegionView({ frameWidth: frame.width, frameHeight: frame.height, centers, regionBox: box, columnWidth: colW, rotateDeg: 0 })
+    const left = screenCenter(view, frame, centers[0]!)
+    const right = screenCenter(view, frame, centers[1]!)
+    assert.ok(Math.abs((left.x + right.x) / 2 - frame.width / 2) < 2)
+    assert.ok(Math.abs(left.y - frame.height / 2) < 2)
+    assert.ok(Math.abs(right.y - frame.height / 2) < 2)
+    assert.ok(Math.abs((frame.width / 2 - left.x) - (right.x - frame.width / 2)) < 2)
+  }
+})
