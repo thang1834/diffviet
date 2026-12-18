@@ -666,6 +666,7 @@ function loadSample() {
 <template>
   <section class="space-y-4" :aria-label="vi ? 'So sánh định dạng' : 'Format comparison'">
     <div class="flex flex-wrap gap-2" role="tablist">
+      <IconBtn v-if="mode === 'structured' || mode === 'table'" icon="sample" :label="vi ? 'Ví dụ mẫu' : 'Load sample'" @click="loadSample" />
       <UButton
         v-for="item in MODES" :key="item.id" size="sm"
         :variant="mode === item.id ? 'solid' : 'soft'"
@@ -680,7 +681,6 @@ function loadSample() {
           <option value="xml">XML</option>
         </select>
       </label>
-      <IconBtn v-if="mode === 'structured' || mode === 'table'" icon="sample" :label="vi ? 'Ví dụ mẫu' : 'Load sample'" @click="loadSample" />
       <IconBtn icon="compare" primary :loading="running" :label="running ? (vi ? 'Đang so sánh…' : 'Comparing…') : (vi ? 'So sánh' : 'Compare')" :text="running ? (vi ? 'Đang so sánh…' : 'Comparing…') : (vi ? 'So sánh' : 'Compare')" @click="compare" />
     </div>
 
