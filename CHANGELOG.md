@@ -9,6 +9,22 @@ dụng nên các mục dưới đây ghi thay đổi tài liệu và quyết đ�
 
 ## [Unreleased]
 
+### Added (UI Tài liệu + Excel kiểu khung Ảnh, sample hợp đồng/sổ đăng ký, 18/12/2026)
+
+- Khung Tài liệu: thanh chế độ Văn bản giàu định dạng / Văn bản thường /
+  Redline / Hình ảnh trang / OCR / Chi tiết file; hai cột trang đồng bộ
+  cuộn, điều hướng trang, zoom; đoạn khác tô sáng tại chỗ; panel thẻ
+  thay đổi (Thêm/Xoá/Thay, Trước/Sau, nút ↑/↓ + phím mũi tên, ấn thẻ
+  nhảy tới trang/vị trí); tuỳ chọn Thông minh/Từ/Ký tự, bỏ qua khoảng
+  trắng/hoa thường. Sample: cặp PDF hợp đồng 5 trang tự soạn tiếng Việt
+  (font nhúng), thay đổi rải mọi trang.
+- Khung Excel: chế độ Bảng / Theo dòng / Chi tiết file; xem
+  Redline/Gốc/Đã đổi; tuỳ chọn Chuẩn/Công thức, Thông minh/Từ/Ký tự,
+  khớp cột theo tiêu đề, khoá hàng, bỏ qua khoảng trắng/hoa thường, ẩn
+  hàng/cột không đổi; panel thẻ thay đổi (Sửa/Thêm/Xoá + địa chỉ ô,
+  nút ↑/↓ + phím mũi tên, ấn thẻ nhảy tới ô). Parser XLSX/ODS nay giữ
+  lưới công thức. Sample: sổ đăng ký XLSX 40 hàng + sheet Tổng hợp.
+
 ### Added (OCR + chi tiết file khung Ảnh, chuyển vùng, 18/12/2026)
 
 - Thanh chế độ ảnh thành 9 tab kèm icon: Hai ảnh / Mờ dần / Nhấp nháy /

@@ -328,45 +328,12 @@ watch(imageMode, (value) => {
 })
 onBeforeUnmount(() => { if (blinkTimer) clearInterval(blinkTimer) })
 
-// PDF page-image compare
-const pdfImageInfo = ref('')
-const pdfLeftUrl = ref('')
-const pdfRightUrl = ref('')
-const pdfSlider = ref(50)
-
-// PDF vector compare (#32): primitives re-rendered on canvas per page,
-// slider overlays right over left; diff counts come from the primitive
-// multiset diff, not from pixels.
-const pdfVector = ref<{ left: any, right: any, byPage: any[] } | null>(null)
-const pdfVectorPage = ref(1)
-const pdfVectorSlider = ref(50)
-const pdfCanvasLeft = ref<HTMLCanvasElement | null>(null)
-const pdfCanvasRight = ref<HTMLCanvasElement | null>(null)
-const pdfVectorDiff = computed(() =>
-  pdfVector.value?.byPage.find((d: any) => d.page === pdfVectorPage.value) ?? null)
-const pdfVectorPages = computed(() => pdfVector.value?.byPage.map((d: any) => d.page) ?? [])
-
-async function renderPdfVector() {
-  if (!pdfVector.value) return
-  const pdf = await import('@diffviet/format-core/pdf')
-  await nextTick()
-  const draw = (canvas: HTMLCanvasElement | null, parsed: any) => {
-    if (!canvas) return
-    const page = parsed.pages.find((p: any) => p.index === pdfVectorPage.value)
-      ?? { width: 612, height: 792 }
-    canvas.width = 760
-    canvas.height = Math.round(760 * page.height / page.width)
-    const ctx = canvas.getContext('2d')
-    if (!ctx) return
-    pdf.drawPdfPrimitives(ctx as any, parsed.primitives.filter((p: any) => p.page === pdfVectorPage.value), {
-      pageWidth: page.width, pageHeight: page.height,
-      width: canvas.width, height: canvas.height, background: '#ffffff',
-    })
-  }
-  draw(pdfCanvasLeft.value, pdfVector.value.left)
-  draw(pdfCanvasRight.value, pdfVector.value.right)
-}
-watch(pdfVectorPage, renderPdfVector)
+// Document compare frame (Walter 18/12): parsed sides handed to
+// DocumentCompare (rich/plain/redline/page-image/OCR/details).
+const docLeft = ref<any>(null)
+const docRight = ref<any>(null)
+const sheetLeft = ref<any>(null)
+const sheetRight = ref<any>(null)
 
 const ACCEPT: Record<Mode, string> = {
   table: '.csv,.tsv,.xlsx,.xlsm,.xls,.ods',
@@ -392,6 +359,10 @@ function clearPane(state: SideState) {
   leftImageUrl.value = ''
   rightImageUrl.value = ''
   overlayUrl.value = ''
+  docLeft.value = null
+  docRight.value = null
+  sheetLeft.value = null
+  sheetRight.value = null
   scheduleCompare()
 }
 
@@ -565,151 +536,103 @@ async function loadWorkbookSide(side: Side): Promise<any[]> {
 }
 
 async function compareTable() {
-  const table = await import('@diffviet/format-core/table')
   if (!workbookCache.value) {
     workbookCache.value = { left: await loadWorkbookSide('left'), right: await loadWorkbookSide('right') }
   }
-  const diff = table.diffWorkbook(workbookCache.value.left, workbookCache.value.right, keyColumn.value || null)
-  sheetNames.value = diff.sheets.map(s => s.name)
-  if (!activeSheet.value || !sheetNames.value.includes(activeSheet.value)) activeSheet.value = sheetNames.value[0] ?? ''
-  const firstCompared = diff.sheets.find(s => s.diff)
-  tableHeaders.value = firstCompared?.diff?.headers ?? []
-  const summaryText = `+${diff.stats.added} / −${diff.stats.removed} / ~${diff.stats.changed} ${vi.value ? 'hàng' : 'rows'}`
-  const sections: any[] = []
-  let html = ''
-  for (const sheet of diff.sheets) {
-    if (sheet.status !== 'compared' || !sheet.diff) {
-      html += `<h3 class="mt-4 font-semibold">${esc(sheet.name)} — ${sheet.status === 'added' ? (vi.value ? 'sheet mới' : 'new sheet') : (vi.value ? 'sheet bị xoá' : 'removed sheet')}</h3>`
-      sections.push({ heading: sheet.name, lines: [{ type: sheet.status === 'added' ? 'added' : 'removed', text: sheet.status }] })
-      continue
-    }
-    const rows = sheet.diff.changes.map(change => {
-      const cells = change.type === 'changed'
-        ? change.cells.map(c => `${c.column}: ${c.left} → ${c.right}`).join(' · ')
-        : (change.right ?? change.left ?? []).join(' | ')
-      return `<tr class="${changeClass(change.type)}"><td>${changeSign(change.type)}</td><td class="font-mono">${esc(change.key)}</td><td>${esc(cells)}</td></tr>`
-    }).join('')
-    html += `<h3 class="mt-4 font-semibold">${esc(sheet.name)} <span class="text-sm font-normal">(+${sheet.diff.stats.added} / −${sheet.diff.stats.removed} / ~${sheet.diff.stats.changed})</span></h3>`
-      + (rows
-        ? `<table class="w-full text-sm"><tbody>${rows}</tbody></table>`
-        : `<p class="text-sm">${vi.value ? 'Không có hàng khác biệt.' : 'No row differences.'}</p>`)
-    sections.push({
-      heading: sheet.name,
-      lines: sheet.diff.changes.map(c => ({
-        type: c.type,
-        text: `${c.key}: ${c.type === 'changed' ? c.cells.map(cell => `${cell.column}: ${cell.left} → ${cell.right}`).join(' · ') : (c.right ?? c.left ?? []).join(' | ')}`,
-      })),
-    })
-  }
-  resultHtml.value = html
-  setReport('DiffViet CSV/Excel', summaryText, sections)
+  const sideData = (side: Side, sheets: any[]) => ({
+    name: sides[side].name || (side === 'left' ? 'sample-left.csv' : 'sample-right.csv'),
+    kind: sides[side].kind || 'csv',
+    sizeBytes: sides[side].bytes?.length ?? new TextEncoder().encode(sides[side].text).length,
+    sheets,
+  })
+  sheetLeft.value = sideData('left', workbookCache.value.left)
+  sheetRight.value = sideData('right', workbookCache.value.right)
+  sheetNames.value = [...new Set([...workbookCache.value.left, ...workbookCache.value.right].map((s: any) => s.name))]
+  tableHeaders.value = [...new Set([...workbookCache.value.left, ...workbookCache.value.right]
+    .flatMap((s: any) => s.table.headers).filter(Boolean))]
+  const { buildSpreadsheetDiff } = await import('../utils/spreadsheet-diff')
+  const result = buildSpreadsheetDiff(workbookCache.value.left, workbookCache.value.right, {
+    valueMode: 'value', granularity: 'smart', matchColumnsByHeader: true,
+    ignoreWhitespace: false, ignoreCase: false,
+    hideUnchangedRows: false, hideUnchangedCols: false,
+    keyColumn: keyColumn.value,
+  })
+  resultHtml.value = ''
+  const sections = result.sheets.map(sheet => ({
+    heading: sheet.name,
+    lines: result.changes.filter(c => c.sheet === sheet.name).map(c => ({
+      type: c.type === 'edited' ? 'changed' : c.type,
+      text: `${c.address}: ${c.type === 'added' ? c.after : c.type === 'removed' ? c.before : `${c.before} → ${c.after}`}`,
+    })),
+  }))
+  setReport('DiffViet CSV/Excel',
+    `~${result.stats.edited} / +${result.stats.added} / −${result.stats.removed} ${vi.value ? 'thay đổi' : 'changes'}`,
+    sections)
 }
 
-async function documentLines(side: Side): Promise<{ label: string, lines: string[] }[]> {
+async function parseDocumentSide(side: Side): Promise<any> {
   const state = sides[side]
   if (!state.bytes) throw new Error(vi.value ? 'Hãy mở file tài liệu cho cả hai phía.' : 'Open a document on both sides.')
+  const base = { name: state.name, kind: state.kind, sizeBytes: state.bytes.length, bytes: state.bytes, pdf: null as any }
   if (state.kind === 'pdf') {
     const parsed = await parseViaWorkerOrMain('pdf', state.bytes)
-    return parsed.pages.map((page: any) => ({ label: `${vi.value ? 'Trang' : 'Page'} ${page.index}`, lines: page.lines }))
+    return {
+      ...base,
+      pages: parsed.pages.map((page: any) => ({
+        label: `${vi.value ? 'Trang' : 'Page'} ${page.index}`,
+        lines: page.lines.map((text: string) => ({ text })),
+      })),
+      pdf: {
+        primitives: parsed.primitives ?? [],
+        pageDims: parsed.pages.map((page: any) => ({ width: page.width, height: page.height })),
+        embeddedImages: parsed.images?.length ?? 0,
+      },
+    }
   }
   if (state.kind === 'docx') {
     const parsed = await parseViaWorkerOrMain('docx', state.bytes)
-    return [{ label: 'DOCX', lines: parsed.lines }]
+    // Chunk blocks into pseudo-pages so page navigation still works.
+    const pages: any[] = []
+    for (let i = 0; i < Math.max(parsed.blocks.length, 1); i += 40) {
+      pages.push({
+        label: `${vi.value ? 'Trang' : 'Page'} ${pages.length + 1}`,
+        lines: parsed.blocks.slice(i, i + 40),
+      })
+    }
+    return { ...base, pages }
   }
   if (state.kind === 'pptx') {
     const parsed = await parseViaWorkerOrMain('pptx', state.bytes)
-    return parsed.slides.map((slide: any) => ({ label: `Slide ${slide.index}`, lines: slide.lines }))
+    return {
+      ...base,
+      pages: parsed.slides.map((slide: any) => ({
+        label: `Slide ${slide.index}`,
+        lines: slide.lines.map((text: string) => ({ text })),
+      })),
+    }
   }
   throw new Error(vi.value ? 'Định dạng tài liệu chưa hỗ trợ (chỉ PDF/DOCX/PPTX).' : 'Unsupported document format.')
 }
 
 async function compareDocument() {
-  const [leftSections, rightSections] = [await documentLines('left'), await documentLines('right')]
-  const core = await import('@diffviet/diff-core')
-  const count = Math.max(leftSections.length, rightSections.length)
-  let added = 0
-  let removed = 0
-  let changed = 0
-  let html = ''
-  const reportSections: any[] = []
-  for (let i = 0; i < count; i++) {
-    const left = leftSections[i]
-    const right = rightSections[i]
-    const label = right?.label ?? left?.label ?? `${i + 1}`
-    const result = core.computeDiff((left?.lines ?? []).join('\n'), (right?.lines ?? []).join('\n'), { granularity: 'word' })
-    added += result.stats.added
-    removed += result.stats.removed
-    changed += result.stats.changed
-    const rows = result.rows.filter(row => row.type !== 'equal').map(row => `
-      <tr class="${row.type === 'add' ? 'diff-row-add' : row.type === 'remove' ? 'diff-row-remove' : 'diff-row-change-right'}">
-      <td>${row.type === 'add' ? '+' : row.type === 'remove' ? '−' : '~'}</td>
-      <td>${esc(row.leftText ?? '')}</td><td>${esc(row.rightText ?? '')}</td></tr>`).join('')
-    html += `<h3 class="mt-4 font-semibold">${esc(label)}</h3>`
-      + (rows ? `<table class="w-full text-sm"><tbody>${rows}</tbody></table>`
-        : `<p class="text-sm">${vi.value ? 'Không khác biệt text.' : 'No text differences.'}</p>`)
-    reportSections.push({
-      heading: label,
-      lines: result.rows.filter(r => r.type !== 'equal').map(r => ({
-        type: r.type === 'add' ? 'added' : r.type === 'remove' ? 'removed' : 'changed',
-        text: `${r.leftText ?? ''} → ${r.rightText ?? ''}`,
-      })),
-    })
-  }
-  resultHtml.value = html
-  setReport('DiffViet PDF/Word/PowerPoint', `+${added} / −${removed} / ~${changed} ${vi.value ? 'dòng' : 'lines'}`, reportSections)
-  await comparePdfImages()
-}
-
-async function comparePdfImages() {
-  pdfImageInfo.value = ''
-  pdfLeftUrl.value = ''
-  pdfRightUrl.value = ''
-  pdfVector.value = null
-  if (sides.left.kind !== 'pdf' || sides.right.kind !== 'pdf' || !sides.left.bytes || !sides.right.bytes) return
-  const pdf = await import('@diffviet/format-core/pdf')
-  const [left, right] = [
-    await parseViaWorkerOrMain('pdf', sides.left.bytes),
-    await parseViaWorkerOrMain('pdf', sides.right.bytes),
-  ]
-  // Vector layer (#32): always available when primitives were parsed,
-  // including pure-vector PDFs with no embedded raster image.
-  if (left.primitives?.length || right.primitives?.length) {
-    pdfVector.value = {
-      left, right,
-      byPage: pdf.diffPdfPrimitivesByPage(left.primitives ?? [], right.primitives ?? []),
-    }
-    pdfVectorPage.value = pdfVector.value.byPage[0]?.page ?? 1
-    await renderPdfVector()
-  }
-  const normalize = (parsed: any) => parsed.images.map((image: any) => ({
-    ...image,
-    data: image.data instanceof Uint8Array ? image.data : new Uint8Array(image.data),
+  const [left, right] = [await parseDocumentSide('left'), await parseDocumentSide('right')]
+  docLeft.value = left
+  docRight.value = right
+  const { buildDocumentDiff } = await import('../utils/document-diff')
+  const result = buildDocumentDiff(left.pages, right.pages, {
+    granularity: 'smart', ignoreWhitespace: false, ignoreCase: false,
+  })
+  resultHtml.value = ''
+  const sections = result.pages.map(page => ({
+    heading: page.label,
+    lines: result.changes.filter(c => c.page === page.index).map(c => ({
+      type: c.type === 'replaced' ? 'changed' : c.type,
+      text: c.type === 'added' ? c.after : c.type === 'removed' ? c.before : `${c.before} → ${c.after}`,
+    })),
   }))
-  const leftImages = normalize(left)
-  const rightImages = normalize(right)
-  const toUrl = (image: any): string => {
-    if (image.filter === 'DCTDecode') {
-      return URL.createObjectURL(new Blob([image.data], { type: 'image/jpeg' }))
-    }
-    const rgba = pdf.embeddedImageToRgba(image)
-    if (!rgba) return ''
-    const canvas = document.createElement('canvas')
-    canvas.width = rgba.width
-    canvas.height = rgba.height
-    canvas.getContext('2d')!.putImageData(new ImageData(new Uint8ClampedArray(rgba.data), rgba.width, rgba.height), 0, 0)
-    return canvas.toDataURL('image/png')
-  }
-  if (leftImages.length && rightImages.length) {
-    pdfLeftUrl.value = toUrl(leftImages[0])
-    pdfRightUrl.value = toUrl(rightImages[0])
-    pdfImageInfo.value = vi.value
-      ? `Ảnh nhúng trong PDF: trái ${leftImages.length}, phải ${rightImages.length}. Slider dưới so ảnh nhúng đầu tiên; lớp vector từng trang ở mục tiếp theo.`
-      : `Embedded PDF images: left ${leftImages.length}, right ${rightImages.length}. The slider below compares the first embedded image; the per-page vector layer follows.`
-  } else {
-    pdfImageInfo.value = vi.value
-      ? 'PDF không có ảnh raster nhúng (PDF vector/text) — so bằng diff text phía trên và lớp vector từng trang bên dưới.'
-      : 'No embedded raster images (vector/text PDF) — compare via the text diff above and the per-page vector layer below.'
-  }
+  setReport('DiffViet PDF/Word/PowerPoint',
+    `+${result.stats.added} / −${result.stats.removed} / ~${result.stats.replaced} ${vi.value ? 'thay đổi' : 'changes'}`,
+    sections)
 }
 
 async function decodeImage(bytes: Uint8Array): Promise<{ width: number, height: number, data: Uint8ClampedArray }> {
@@ -964,33 +887,29 @@ function exportOverlayPng() {
   anchor.click()
 }
 
-/** Minimal one-page PDF with plain text lines, generated in-browser so
- *  the document sample needs no bundled binary fixture. */
-function samplePdf(lines: string[]): Uint8Array {
-  const esc = (text: string) => text.replace(/\\/g, '\\\\').replace(/\(/g, '\\(').replace(/\)/g, '\\)')
-  const content = ['BT /F1 14 Tf 56 780 Td',
-    ...lines.flatMap((line, i) => i ? ['0 -22 Td', `(${esc(line)}) Tj`] : [`(${esc(line)}) Tj`]),
-    'ET'].join('\n')
-  const objects = [
-    '<< /Type /Catalog /Pages 2 0 R >>',
-    '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
-    '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>',
-    `<< /Length ${content.length} >>\nstream\n${content}\nendstream`,
-    '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>',
-  ]
-  let pdf = '%PDF-1.4\n'
-  const offsets: number[] = []
-  objects.forEach((body, i) => { offsets.push(pdf.length); pdf += `${i + 1} 0 obj\n${body}\nendobj\n` })
-  const xref = pdf.length
-  pdf += `xref\n0 ${objects.length + 1}\n0000000000 65535 f \n`
-  for (const offset of offsets) pdf += `${String(offset).padStart(10, '0')} 00000 n \n`
-  pdf += `trailer\n<< /Size ${objects.length + 1} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF`
-  return new TextEncoder().encode(pdf)
-}
-
 /** Bundled sample photos (Walter 18/12): the modified copy carries one
  *  ten distinct marks, so the change list shows ten regions. Fetched
  *  from public/samples under the app base path (GitHub Pages subpath). */
+/** Bundled sample contract pair (Walter 18/12): five pages, changes on
+ *  every page. Fetched from public/samples under the app base path. */
+/** Bundled sample register pair (Walter 18/12): 40 rows, edits and
+ *  added/removed rows spread through the sheet, bonus formula column. */
+async function sampleSpreadsheet(name: string): Promise<File> {
+  const base = useRuntimeConfig().app.baseURL
+  const url = `${base.endsWith('/') ? base : `${base}/`}samples/${name}?v=sodangky-20261218`
+  const response = await fetch(url)
+  if (!response.ok) throw new Error(vi.value ? 'Không tải được bảng tính mẫu.' : 'Could not load the sample spreadsheet.')
+  return new File([await response.blob()], name, { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' })
+}
+
+async function sampleDocument(name: string): Promise<File> {
+  const base = useRuntimeConfig().app.baseURL
+  const url = `${base.endsWith('/') ? base : `${base}/`}samples/${name}?v=hopdong-20261218`
+  const response = await fetch(url)
+  if (!response.ok) throw new Error(vi.value ? 'Không tải được tài liệu mẫu.' : 'Could not load the sample document.')
+  return new File([await response.blob()], name, { type: 'application/pdf' })
+}
+
 async function sampleImage(name: string): Promise<File> {
   const base = useRuntimeConfig().app.baseURL
   const url = `${base.endsWith('/') ? base : `${base}/`}samples/${name}?v=10diff-20261218`
@@ -1001,16 +920,27 @@ async function sampleImage(name: string): Promise<File> {
 
 async function loadSample() {
   if (mode.value === 'table') {
-    sides.left.text = 'ma,ten,gia\nA01,Áo thun,150000\nA02,Quần jean,350000\n'
-    sides.right.text = 'ma,ten,gia\nA01,Áo thun,165000\nA03,Mũ lưỡi trai,90000\n'
-    sides.left.kind = 'csv'
-    sides.right.kind = 'csv'
-    sides.left.name = 'sample-left.csv'
-    sides.right.name = 'sample-right.csv'
-    workbookCache.value = null
+    try {
+      const [original, modified] = await Promise.all([
+        sampleSpreadsheet('so-dang-ky-goc.xlsx'), sampleSpreadsheet('so-dang-ky-moi.xlsx'),
+      ])
+      await loadFile(original, sides.left)
+      await loadFile(modified, sides.right)
+      workbookCache.value = null
+      if (!keyColumn.value) keyColumn.value = 'Mã NV'
+    } catch (error) {
+      errorMessage.value = error instanceof Error ? error.message : String(error)
+      return
+    }
   } else if (mode.value === 'document') {
-    await loadFile(new File([samplePdf(['Bao cao thang 11', 'Doanh thu 120 trieu.', 'Chi phi 45 trieu.']) as BlobPart], 'sample-left.pdf', { type: 'application/pdf' }), sides.left)
-    await loadFile(new File([samplePdf(['Bao cao thang 12', 'Doanh thu 138 trieu.', 'Chi phi 45 trieu.', 'Ghi chu: da ra soat.']) as BlobPart], 'sample-right.pdf', { type: 'application/pdf' }), sides.right)
+    try {
+      const [original, modified] = await Promise.all([sampleDocument('hop-dong-goc.pdf'), sampleDocument('hop-dong-moi.pdf')])
+      await loadFile(original, sides.left)
+      await loadFile(modified, sides.right)
+    } catch (error) {
+      errorMessage.value = error instanceof Error ? error.message : String(error)
+      return
+    }
   } else if (mode.value === 'image') {
     try {
       const [original, modified] = await Promise.all([sampleImage('sample-anh-goc.jpg'), sampleImage('sample-anh-moi.jpg')])
@@ -1279,58 +1209,12 @@ async function loadSample() {
       <div class="max-h-[72vh] overflow-auto" :title="vi ? 'Click vào dòng để copy' : 'Click a row to copy it'" @pointerdown="onLinePointerDown" @click="onResultClick" v-html="resultHtml" />
     </div>
 
-    <div v-if="mode === 'document' && pdfImageInfo" class="order-6 space-y-3">
-      <p class="text-sm text-neutral-600 dark:text-neutral-300">{{ pdfImageInfo }}</p>
-      <div v-if="pdfLeftUrl && pdfRightUrl">
-        <label class="text-sm">{{ vi ? 'Slider ảnh trang PDF' : 'PDF page image slider' }}
-          <input v-model.number="pdfSlider" type="range" min="0" max="100">
-        </label>
-        <div class="relative inline-block max-w-full overflow-hidden rounded-lg border border-neutral-200 dark:border-neutral-800">
-          <img :src="pdfLeftUrl" alt="PDF original" class="block max-w-full">
-          <img
-            :src="pdfRightUrl" alt="PDF modified"
-            class="absolute inset-0 h-full w-full object-contain"
-            :style="{ clipPath: `inset(0 0 0 ${pdfSlider}%)` }"
-          >
-        </div>
-      </div>
+    <div v-if="mode === 'table' && sheetLeft && sheetRight" class="order-4">
+      <SpreadsheetCompare :left="sheetLeft" :right="sheetRight" :vi="vi" :key-column="keyColumn" @update:key-column="keyColumn = $event" />
     </div>
 
-    <div v-if="mode === 'document' && pdfVector" class="order-7 space-y-3">
-      <h3 class="font-semibold">{{ vi ? 'Lớp vector PDF theo trang' : 'PDF vector layer by page' }}</h3>
-      <div class="flex flex-wrap items-center gap-2 text-sm">
-        <span>{{ vi ? 'Trang' : 'Page' }}:</span>
-        <UButton
-          v-for="page in pdfVectorPages" :key="page" size="xs"
-          :variant="pdfVectorPage === page ? 'solid' : 'soft'"
-          @click="pdfVectorPage = page"
-        >
-          {{ page }}
-        </UButton>
-        <label>{{ vi ? 'Slider chồng lớp' : 'Overlay slider' }}
-          <input v-model.number="pdfVectorSlider" type="range" min="0" max="100">
-        </label>
-      </div>
-      <p v-if="pdfVectorDiff" class="text-sm" aria-live="polite">
-        {{ vi ? 'Trang' : 'Page' }} {{ pdfVectorDiff.page }}:
-        <span class="text-green-700 dark:text-green-300">+{{ pdfVectorDiff.added.length }}</span> ·
-        <span class="text-red-700 dark:text-red-300">−{{ pdfVectorDiff.removed.length }}</span> ·
-        ={{ pdfVectorDiff.unchanged }} {{ vi ? 'primitive vector' : 'vector primitives' }}
-        <template v-if="pdfVectorDiff.identical"> — {{ vi ? 'giống hệt ở lớp vector' : 'identical vector layer' }}</template>
-      </p>
-      <div class="relative inline-block max-w-full overflow-hidden rounded-lg border border-neutral-200 dark:border-neutral-800">
-        <canvas ref="pdfCanvasLeft" class="block h-auto max-w-full" :aria-label="vi ? 'Vector PDF gốc' : 'Original PDF vector layer'" />
-        <canvas
-          ref="pdfCanvasRight" class="absolute inset-0 h-full w-full"
-          :style="{ clipPath: `inset(0 0 0 ${pdfVectorSlider}%)` }"
-          :aria-label="vi ? 'Vector PDF mới' : 'Modified PDF vector layer'"
-        />
-      </div>
-      <p class="max-w-3xl text-xs text-neutral-500">
-        {{ vi
-          ? 'Canvas vẽ lại từ primitive đã parse (đường thẳng/chữ nhật/Bézier, clipping cơ bản, transform, màu, text) — không phải render PDF đầy đủ: font thay bằng sans-serif hệ thống, chưa có shading/trong suốt/Form XObject/object stream.'
-          : 'Canvas is re-drawn from parsed primitives (lines/rects/Bézier, basic clipping, transforms, colors, text) — not a full PDF renderer: fonts fall back to system sans-serif; no shadings/transparency/Form XObjects/object streams yet.' }}
-      </p>
+    <div v-if="mode === 'document' && docLeft && docRight" class="order-4">
+      <DocumentCompare :left="docLeft" :right="docRight" :vi="vi" />
     </div>
 
     <ResultPanel

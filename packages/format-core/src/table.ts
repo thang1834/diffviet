@@ -132,7 +132,12 @@ export function diffTable(left: TableData, right: TableData, keyColumn?: string 
 }
 
 // --- Workbook (sheet) diff ----------------------------------------------
-export interface SheetData { name: string, table: TableData }
+export interface SheetData {
+  name: string
+  table: TableData
+  /** Formula grid aligned with [headers, ...rows]; '' where no formula. */
+  formulas?: string[][]
+}
 
 export interface WorkbookDiffResult {
   sheets: { name: string, status: 'added' | 'removed' | 'compared', diff?: TableDiffResult }[]

@@ -36,9 +36,12 @@ src-tauri/gen/
 uploads/
 *.docx
 *.xlsx
+!apps/web/public/samples/*.xlsx
 *.pptx
 *.pdf
+!apps/web/public/samples/*.pdf
 !docs/**/*.pdf
+!apps/web/public/samples/*.pdf
 *.dump
 *.sql.gz
 backups/
@@ -62,6 +65,9 @@ Desktop.ini
 # Ngoại lệ: fixture giả sinh bằng script cho kiểm thử định dạng (GĐ2)
 !packages/format-core/fixtures/*.docx
 !packages/format-core/fixtures/*.xlsx
+!apps/web/public/samples/*.xlsx
 !packages/format-core/fixtures/*.pptx
 !packages/format-core/fixtures/*.pdf
+!apps/web/public/samples/*.pdf
 !packages/diff-core/corpus/*.pdf
+!apps/web/public/samples/*.pdf

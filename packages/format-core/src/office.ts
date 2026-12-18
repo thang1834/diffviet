@@ -13,6 +13,11 @@ function columnIndex(reference: string): number {
   return index - 1
 }
 
+function normalizeGrid(rows: string[][]): string[][] {
+  const width = Math.max(0, ...rows.map(r => r.length))
+  return rows.map(r => [...r, ...Array<string>(width - r.length).fill('')])
+}
+
 function rowsToTable(rows: string[][]): TableData {
   const width = Math.max(0, ...rows.map(r => r.length))
   const normalized = rows.map(r => [...r, ...Array<string>(width - r.length).fill('')])
@@ -55,10 +60,12 @@ export async function parseXlsx(bytes: Uint8Array): Promise<SheetData[]> {
     if (!sheetEntry) { sheets.push({ name, table: { headers: [], rows: [] } }); continue }
     const root = parseXml(await readZipText(sheetEntry))
     const rows: string[][] = []
+    const formulaRows: string[][] = []
     for (const rowNode of findAll(root, 'row')) {
       const rowIndex = Number(rowNode.attrs.r ?? rows.length + 1) - 1
-      while (rows.length <= rowIndex) rows.push([])
+      while (rows.length <= rowIndex) { rows.push([]); formulaRows.push([]) }
       const row: string[] = []
+      const formulaRow: string[] = []
       for (const cell of rowNode.children.filter(c => c.local === 'c')) {
         const at = cell.attrs.r ? columnIndex(cell.attrs.r) : row.length
         while (row.length <= at) row.push('')
@@ -72,10 +79,13 @@ export async function parseXlsx(bytes: Uint8Array): Promise<SheetData[]> {
         else if (valueNode) value = valueNode.text
         else if (formulaNode) value = `=${formulaNode.text}`
         row[at] = value
+        while (formulaRow.length <= at) formulaRow.push('')
+        formulaRow[at] = formulaNode ? `=${formulaNode.text}` : ''
       }
       rows[rowIndex] = row
+      formulaRows[rowIndex] = formulaRow
     }
-    sheets.push({ name, table: rowsToTable(rows) })
+    sheets.push({ name, table: rowsToTable(rows), formulas: normalizeGrid(formulaRows) })
   }
   return sheets
 }
@@ -90,25 +100,28 @@ export async function parseOds(bytes: Uint8Array): Promise<SheetData[]> {
   for (const table of findAll(root, 'table')) {
     const name = attrByLocal(table, 'name') ?? `Sheet${sheets.length + 1}`
     const rows: string[][] = []
+    const formulaRows: string[][] = []
     const collectRows = (node: XmlNode) => {
       for (const child of node.children) {
         if (child.local === 'table-row') {
           const repeat = Math.min(Number(attrByLocal(child, 'number-rows-repeated') ?? 1), 1000)
           const row: string[] = []
+          const formulaRow: string[] = []
           for (const cell of child.children.filter(c => c.local === 'table-cell' || c.local === 'covered-table-cell')) {
             const cellRepeat = Math.min(Number(attrByLocal(cell, 'number-columns-repeated') ?? 1), 256)
             const value = findAll(cell, 'p').map(p => textOf(p)).join('\n')
               || attrByLocal(cell, 'value') || attrByLocal(cell, 'date-value') || ''
-            for (let i = 0; i < cellRepeat; i++) row.push(value)
+            const formula = attrByLocal(cell, 'formula') ?? ''
+            for (let i = 0; i < cellRepeat; i++) { row.push(value); formulaRow.push(formula) }
           }
-          for (let i = 0; i < repeat; i++) rows.push([...row])
+          for (let i = 0; i < repeat; i++) { rows.push([...row]); formulaRows.push([...formulaRow]) }
         } else if (child.local === 'table-header-rows' || child.local === 'table-rows') {
           collectRows(child)
         }
       }
     }
     collectRows(table)
-    sheets.push({ name, table: rowsToTable(rows) })
+    sheets.push({ name, table: rowsToTable(rows), formulas: normalizeGrid(formulaRows) })
   }
   return sheets
 }
