@@ -502,20 +502,6 @@ function hunkState(hunkId: number): MergeSide | 'mixed' {
   return hunkMergeState(result.value, { rows: rowDecisions.value }, hunkId)
 }
 
-function hunkSummary(hunkId: number): string {
-  const hunk = result.value?.hunks[hunkId]
-  if (!hunk || !result.value) return ''
-  const counts = { change: 0, remove: 0, add: 0 }
-  for (let index = hunk.rowStart; index < hunk.rowEnd; index++) {
-    const type = result.value.rows[index]!.type
-    if (type !== 'equal') counts[type]++
-  }
-  const parts: string[] = []
-  if (counts.change) parts.push(`${counts.change} ${t('changed')}`)
-  if (counts.remove) parts.push(`${counts.remove} ${t('removed')}`)
-  if (counts.add) parts.push(`${counts.add} ${t('added')}`)
-  return parts.join(' · ')
-}
 
 // Change statistics for the two-sided badges (Walter 18/12): lines and
 // characters removed/added, changed pairs counted on both sides.
@@ -1251,9 +1237,6 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
         </span>
         <span class="mx-auto inline-flex flex-wrap items-center gap-2">
           <span v-if="mainStats.changed" class="rounded-full bg-amber-100 px-2.5 py-1 text-sm font-medium text-amber-800 dark:bg-amber-950 dark:text-amber-200">~ {{ mainStats.changed }} {{ t('changed') }}</span>
-          <strong v-if="result.stats.hunks" class="text-sm">
-            {{ t('changeOf').replace('{current}', String(currentHunk + 1)).replace('{total}', String(result.stats.hunks)) }}
-          </strong>
           <IconBtn icon="first-change" :disabled="!result.stats.hunks" :label="locale === 'vi' ? 'Thay đổi đầu tiên (Alt+Home)' : 'First change (Alt+Home)'" @click="goToFirstHunk" />
           <IconBtn icon="chevron-up" :disabled="!result.stats.hunks" :label="t('prevChange')" @click="goToHunk(-1)" />
           <IconBtn icon="chevron-down" :disabled="!result.stats.hunks" :label="t('nextChange')" @click="goToHunk(1)" />
@@ -1289,10 +1272,6 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
               class="flex flex-wrap items-center gap-2 border-y border-neutral-200 bg-neutral-50 px-3 py-1 font-sans text-xs dark:border-neutral-800 dark:bg-neutral-900"
               :class="{ 'diff-current-hunk': currentHunk === item.row.hunkId }"
             >
-              <span class="font-medium">
-                {{ t('changeOf').replace('{current}', String(item.row.hunkId + 1)).replace('{total}', String(result.stats.hunks)) }}
-                <span class="font-normal text-neutral-500">({{ hunkSummary(item.row.hunkId) }})</span>
-              </span>
               <span class="ml-auto flex flex-wrap gap-2">
                 <IconBtn icon="chevron-left" danger :active="hunkState(item.row.hunkId) === 'left'" :label="t('acceptLeft')" @click="decide(item.row.hunkId, 'left')" />
                 <IconBtn icon="chevron-right" :active="hunkState(item.row.hunkId) === 'right'" :label="t('acceptRight')" @click="decide(item.row.hunkId, 'right')" />
@@ -1386,7 +1365,6 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
 
       <div v-if="isMulti && alignedRows.length" class="space-y-2">
         <div class="flex flex-wrap items-center gap-2 text-sm">
-          <strong v-if="multiGroups.length">{{ t('changeOf').replace('{current}', String(multiCurrent + 1)).replace('{total}', String(multiGroups.length)) }}</strong>
           <IconBtn icon="first-change" :disabled="!multiGroups.length" :label="locale === 'vi' ? 'Thay đổi đầu tiên' : 'First change'" @click="multiCurrent = -1; goToMultiGroup(1)" />
           <IconBtn icon="chevron-up" :disabled="!multiGroups.length" :label="t('prevChange')" @click="goToMultiGroup(-1)" />
           <IconBtn icon="chevron-down" :disabled="!multiGroups.length" :label="t('nextChange')" @click="goToMultiGroup(1)" />
@@ -1411,7 +1389,6 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
               <template v-for="(row, rowIndex) in alignedRows.slice(0, 1500)" :key="row.key">
                 <tr v-if="multiGroups.some(g => g.start === rowIndex)" :id="`dv-multi-${rowIndex}`" class="bg-neutral-50 font-sans text-xs dark:bg-neutral-900">
                   <td :colspan="versionCount" class="border-y border-neutral-200 px-3 py-1 dark:border-neutral-800">
-                    <span class="font-medium">{{ t('changeOf').replace('{current}', String(multiGroups.findIndex(g => g.start === rowIndex) + 1)).replace('{total}', String(multiGroups.length)) }}</span>
                     <span class="ml-2 inline-flex flex-wrap gap-1">
                       <button
                         v-for="v in versionCount" :key="v" type="button"

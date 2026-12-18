@@ -83,10 +83,46 @@ const activeSheet = ref('')
 const workbookCache = ref<{ left: any[], right: any[] } | null>(null)
 
 // Image options/results
-const imageMode = ref<'slider' | 'fade' | 'blink' | 'overlay'>('slider')
+const imageMode = ref<'split' | 'fade' | 'blink' | 'slider' | 'highlight' | 'subtract'>('split')
 const sliderPos = ref(50)
 const fadePos = ref(50)
 const blinkOn = ref(true)
+const imageZoom = ref(1)
+const imageRotate = ref(0)
+const imagePan = ref({ x: 0, y: 0 })
+const imageDims = ref({ width: 0, height: 0 })
+const subtractUrl = ref('')
+const changePanelOpen = ref(true)
+const selectedRegion = ref(-1)
+let panStart: { x: number, y: number, panX: number, panY: number } | null = null
+const imageRegions = computed(() => mergeChangeRegions(imageClusters.value, Math.max(16, Math.round(Math.max(imageDims.value.width, imageDims.value.height) * 0.02))))
+function resetImageView() { imageZoom.value = 1; imageRotate.value = 0; imagePan.value = { x: 0, y: 0 }; selectedRegion.value = -1 }
+function onPanStart(event: PointerEvent) {
+  panStart = { x: event.clientX, y: event.clientY, panX: imagePan.value.x, panY: imagePan.value.y }
+  ;(event.currentTarget as HTMLElement).setPointerCapture(event.pointerId)
+}
+function onPanMove(event: PointerEvent) {
+  if (!panStart) return
+  imagePan.value = { x: panStart.panX + event.clientX - panStart.x, y: panStart.panY + event.clientY - panStart.y }
+}
+function focusRegion(index: number) {
+  const region = imageRegions.value[index]
+  if (!region || !imageDims.value.width) return
+  selectedRegion.value = index
+  imageMode.value = 'split'
+  const scale = Math.min(imageDims.value.width / Math.max(region.width, 1), imageDims.value.height / Math.max(region.height, 1))
+  imageZoom.value = Math.min(4, Math.max(1, scale * 0.7))
+  imagePan.value = { x: 0, y: 0 }
+}
+function cropStyle(url: string, region: { x: number, y: number, width: number, height: number }) {
+  const scale = 72 / Math.max(region.height, 1)
+  return {
+    backgroundImage: `url(${url})`,
+    backgroundSize: `${imageDims.value.width * scale}px ${imageDims.value.height * scale}px`,
+    backgroundPosition: `${-region.x * scale}px ${-region.y * scale}px`,
+    width: `${Math.min(160, Math.max(48, region.width * scale))}px`,
+  }
+}
 const threshold = ref(10)
 const alignCenter = ref(false)
 const imageStats = ref('')
@@ -520,6 +556,22 @@ async function compareImage() {
   canvas.height = result.height
   canvas.getContext('2d')!.putImageData(new ImageData(new Uint8ClampedArray(result.overlay), result.width, result.height), 0, 0)
   overlayUrl.value = canvas.toDataURL('image/png')
+  imageDims.value = { width: result.width, height: result.height }
+  const sub = document.createElement('canvas')
+  sub.width = result.width; sub.height = result.height
+  const subCtx = sub.getContext('2d')!
+  const subData = subCtx.createImageData(result.width, result.height)
+  const la = alignImage(leftRaw, width, height).data
+  const ra = alignImage(rightRaw, width, height).data
+  for (let i = 0; i < subData.data.length; i += 4) {
+    subData.data[i] = Math.min(255, Math.abs(la[i]! - ra[i]!) * 3)
+    subData.data[i + 1] = Math.min(255, Math.abs(la[i + 1]! - ra[i + 1]!) * 3)
+    subData.data[i + 2] = Math.min(255, Math.abs(la[i + 2]! - ra[i + 2]!) * 3)
+    subData.data[i + 3] = 255
+  }
+  subCtx.putImageData(subData, 0, 0)
+  subtractUrl.value = sub.toDataURL('image/png')
+  resetImageView()
   leftImageUrl.value = URL.createObjectURL(new Blob([sides.left.bytes as BlobPart]))
   rightImageUrl.value = URL.createObjectURL(new Blob([sides.right.bytes as BlobPart]))
   imageClusters.value = result.clusters
@@ -857,20 +909,6 @@ async function loadSample() {
       </div>
     </div>
 
-    <div v-if="mode === 'image'" class="flex flex-wrap items-center gap-3 text-sm">
-      <div class="flex gap-1">
-        <UButton v-for="item in (['slider', 'fade', 'blink', 'overlay'] as const)" :key="item" size="xs" :variant="imageMode === item ? 'solid' : 'soft'" @click="imageMode = item">
-          {{ item }}
-        </UButton>
-      </div>
-      <label v-if="imageMode === 'slider'">{{ vi ? 'Vị trí slider' : 'Slider' }}
-        <input v-model.number="sliderPos" type="range" min="0" max="100">
-      </label>
-      <label v-if="imageMode === 'fade'">{{ vi ? 'Độ mờ' : 'Fade' }}
-        <input v-model.number="fadePos" type="range" min="0" max="100">
-      </label>
-      <IconBtn icon="refresh" :label="vi ? 'Tính lại' : 'Recompute'" @click="compare" />
-    </div>
 
     <p v-if="errorMessage" role="alert" class="rounded-md bg-red-50 p-3 text-sm text-red-800 dark:bg-red-950 dark:text-red-200">{{ errorMessage }}</p>
     <p v-if="notice" role="status" class="rounded-md bg-amber-50 p-3 text-sm text-amber-900 dark:bg-amber-950 dark:text-amber-100">{{ notice }}</p>
@@ -887,40 +925,132 @@ async function loadSample() {
     </div>
 
     <div v-if="mode === 'image' && leftImageUrl" class="space-y-3">
-      <p class="text-sm">{{ imageStats }}</p>
-      <div class="relative inline-block max-w-full overflow-hidden rounded-lg border border-neutral-200 dark:border-neutral-800">
-        <img :src="leftImageUrl" :alt="vi ? 'Ảnh gốc' : 'Original image'" class="block max-w-full">
-        <img
-          v-if="imageMode === 'slider'" :src="rightImageUrl" :alt="vi ? 'Ảnh mới' : 'Modified image'"
-          class="absolute inset-0 h-full w-full object-contain"
-          :style="{ clipPath: `inset(0 0 0 ${sliderPos}%)` }"
-        >
-        <img
-          v-else-if="imageMode === 'fade'" :src="rightImageUrl" alt=""
-          class="absolute inset-0 h-full w-full object-contain" :style="{ opacity: fadePos / 100 }"
-        >
-        <img
-          v-else-if="imageMode === 'blink' && blinkOn" :src="rightImageUrl" alt=""
-          class="absolute inset-0 h-full w-full object-contain"
-        >
-        <img
-          v-else-if="imageMode === 'overlay'" :src="overlayUrl" :alt="vi ? 'Ảnh vùng lệch' : 'Diff overlay'"
-          class="absolute inset-0 h-full w-full object-contain"
-        >
+      <div class="flex flex-wrap gap-1 rounded-lg bg-neutral-100 p-1 text-sm dark:bg-neutral-900" role="tablist" :aria-label="vi ? 'Chế độ xem ảnh' : 'Image view mode'">
+        <button
+          v-for="item in ([
+            { id: 'split', vi: 'Hai ảnh', en: 'Split' },
+            { id: 'fade', vi: 'Mờ dần', en: 'Fade' },
+            { id: 'blink', vi: 'Nhấp nháy', en: 'Flicker' },
+            { id: 'slider', vi: 'Trượt', en: 'Slider' },
+            { id: 'highlight', vi: 'Tô sáng vùng khác', en: 'Highlight' },
+            { id: 'subtract', vi: 'Trừ ảnh', en: 'Subtract' },
+          ] as const)" :key="item.id" type="button" role="tab" :aria-selected="imageMode === item.id"
+          class="flex-1 whitespace-nowrap rounded-md px-3 py-1.5"
+          :class="imageMode === item.id ? 'bg-white font-medium shadow-sm dark:bg-neutral-800' : 'text-neutral-500 hover:text-neutral-800 dark:hover:text-neutral-200'"
+          @click="imageMode = item.id"
+        >{{ vi ? item.vi : item.en }}</button>
       </div>
-      <div v-if="imageClusters.length" class="text-sm">
-        <strong>{{ vi ? 'Vùng lệch lớn nhất' : 'Largest change clusters' }}:</strong>
-        <ul class="list-disc pl-5">
-          <li v-for="(cluster, i) in imageClusters.slice(0, 10)" :key="i">
-            x={{ cluster.x }} y={{ cluster.y }} · {{ cluster.width }}×{{ cluster.height }} · {{ cluster.pixels }} pixel
-          </li>
-        </ul>
-      </div>
-      <div v-if="exifChanges.length" class="text-sm">
-        <strong>EXIF:</strong>
-        <ul class="list-disc pl-5">
-          <li v-for="change in exifChanges" :key="change.key">{{ change.key }}: {{ change.left ?? '—' }} → {{ change.right ?? '—' }}</li>
-        </ul>
+      <label v-if="imageMode === 'slider'" class="flex items-center gap-2 text-sm">{{ vi ? 'Vị trí trượt' : 'Slider position' }}
+        <input v-model.number="sliderPos" type="range" min="0" max="100" class="flex-1">
+      </label>
+      <label v-if="imageMode === 'fade'" class="flex items-center gap-2 text-sm">{{ vi ? 'Độ mờ ảnh mới' : 'Modified image opacity' }}
+        <input v-model.number="fadePos" type="range" min="0" max="100" class="flex-1">
+      </label>
+      <div class="flex items-start gap-3">
+        <div class="min-w-0 flex-1 space-y-2">
+          <div class="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
+            <span class="inline-flex min-w-0 items-center gap-2">
+              <span class="max-w-56 truncate font-medium" :title="sides.left.name">{{ sides.left.name || (vi ? 'Ảnh gốc' : 'Original') }}</span>
+              <label class="cursor-pointer text-teal-700 hover:underline dark:text-teal-300">{{ vi ? 'Mở file' : 'Open file' }}
+                <input type="file" class="sr-only" :accept="ACCEPT.image" @change="onPick($event, visiblePanes[0]!)">
+              </label>
+            </span>
+            <span class="ml-auto inline-flex min-w-0 items-center gap-2">
+              <span class="max-w-56 truncate font-medium" :title="sides.right.name">{{ sides.right.name || (vi ? 'Ảnh mới' : 'Modified') }}</span>
+              <label class="cursor-pointer text-teal-700 hover:underline dark:text-teal-300">{{ vi ? 'Mở file' : 'Open file' }}
+                <input type="file" class="sr-only" :accept="ACCEPT.image" @change="onPick($event, visiblePanes[1]!)">
+              </label>
+            </span>
+          </div>
+          <p class="text-sm text-neutral-500">{{ imageStats }}</p>
+          <div
+            class="relative select-none overflow-hidden rounded-lg border border-neutral-200 bg-neutral-50 dark:border-neutral-800 dark:bg-neutral-900"
+            :class="imageZoom > 1 ? 'cursor-grab active:cursor-grabbing' : ''"
+            @pointerdown="onPanStart" @pointermove="onPanMove" @pointerup="panStart = null"
+          >
+            <div class="flex" :style="{ transform: `translate(${imagePan.x}px, ${imagePan.y}px) scale(${imageZoom}) rotate(${imageRotate}deg)`, transformOrigin: 'center center' }">
+              <div class="relative min-w-0 flex-1">
+                <img :src="imageMode === 'highlight' ? overlayUrl : imageMode === 'subtract' ? subtractUrl : leftImageUrl" :alt="vi ? 'Ảnh gốc' : 'Original image'" class="block w-full" draggable="false">
+                <img v-if="imageMode === 'slider'" :src="rightImageUrl" alt="" class="absolute inset-0 h-full w-full object-cover" :style="{ clipPath: `inset(0 0 0 ${sliderPos}%)` }" draggable="false">
+                <img v-else-if="imageMode === 'fade'" :src="rightImageUrl" alt="" class="absolute inset-0 h-full w-full object-cover" :style="{ opacity: fadePos / 100 }" draggable="false">
+                <img v-else-if="imageMode === 'blink' && blinkOn" :src="rightImageUrl" alt="" class="absolute inset-0 h-full w-full object-cover" draggable="false">
+                <span
+                  v-if="selectedRegion >= 0 && imageRegions[selectedRegion] && imageDims.width"
+                  class="pointer-events-none absolute border-2 border-dashed border-orange-500"
+                  :style="{
+                    left: `${imageRegions[selectedRegion]!.x / imageDims.width * 100}%`,
+                    top: `${imageRegions[selectedRegion]!.y / imageDims.height * 100}%`,
+                    width: `${imageRegions[selectedRegion]!.width / imageDims.width * 100}%`,
+                    height: `${imageRegions[selectedRegion]!.height / imageDims.height * 100}%`,
+                  }"
+                />
+              </div>
+              <div v-if="imageMode === 'split'" class="relative min-w-0 flex-1 border-l border-neutral-200 dark:border-neutral-800">
+                <img :src="rightImageUrl" :alt="vi ? 'Ảnh mới' : 'Modified image'" class="block w-full" draggable="false">
+                <span
+                  v-if="selectedRegion >= 0 && imageRegions[selectedRegion] && imageDims.width"
+                  class="pointer-events-none absolute border-2 border-dashed border-orange-500"
+                  :style="{
+                    left: `${imageRegions[selectedRegion]!.x / imageDims.width * 100}%`,
+                    top: `${imageRegions[selectedRegion]!.y / imageDims.height * 100}%`,
+                    width: `${imageRegions[selectedRegion]!.width / imageDims.width * 100}%`,
+                    height: `${imageRegions[selectedRegion]!.height / imageDims.height * 100}%`,
+                  }"
+                />
+              </div>
+            </div>
+            <div class="absolute bottom-2 left-1/2 flex -translate-x-1/2 items-center gap-2 rounded-full bg-white/95 px-3 py-1.5 text-sm shadow ring-1 ring-neutral-200 dark:bg-neutral-900/95 dark:ring-neutral-700" @pointerdown.stop>
+              <button type="button" class="px-1" :aria-label="vi ? 'Thu nhỏ' : 'Zoom out'" @click="imageZoom = Math.max(0.25, imageZoom - 0.25)">−</button>
+              <input v-model.number="imageZoom" type="range" min="0.25" max="4" step="0.05" class="w-28" :aria-label="vi ? 'Thu phóng' : 'Zoom'">
+              <button type="button" class="px-1" :aria-label="vi ? 'Phóng to' : 'Zoom in'" @click="imageZoom = Math.min(4, imageZoom + 0.25)">+</button>
+              <span class="w-12 text-center">{{ Math.round(imageZoom * 100) }}%</span>
+              <button type="button" class="px-1" :title="vi ? 'Xoay 90°' : 'Rotate 90°'" :aria-label="vi ? 'Xoay 90°' : 'Rotate 90°'" @click="imageRotate = (imageRotate + 90) % 360">↻</button>
+              <span>{{ imageRotate }}°</span>
+              <button type="button" class="px-1 text-teal-700 dark:text-teal-300" @click="resetImageView">{{ vi ? 'Đặt lại' : 'Reset' }}</button>
+            </div>
+          </div>
+          <div class="flex flex-wrap gap-2 text-sm">
+            <button type="button" class="rounded-md border border-neutral-300 px-3 py-1.5 hover:bg-neutral-100 dark:border-neutral-700 dark:hover:bg-neutral-800" :aria-pressed="alignCenter" @click="alignCenter = !alignCenter; compare()">
+              {{ vi ? 'Căn chỉnh ảnh' : 'Align images' }}{{ alignCenter ? ' ✓' : '' }}
+            </button>
+            <button type="button" class="rounded-md border border-neutral-300 px-3 py-1.5 hover:bg-neutral-100 dark:border-neutral-700 dark:hover:bg-neutral-800" @click="resetImageView">{{ vi ? 'Đặt lại' : 'Reset' }}</button>
+            <span class="ml-auto"><DownloadMenu align="right" :label="vi ? 'Xuất' : 'Export'" :options="downloadOptions" @select="onDownloadSelect" /></span>
+          </div>
+          <div v-if="exifChanges.length" class="text-sm">
+            <strong>EXIF:</strong>
+            <ul class="list-disc pl-5">
+              <li v-for="change in exifChanges" :key="change.key">{{ change.key }}: {{ change.left ?? '—' }} → {{ change.right ?? '—' }}</li>
+            </ul>
+          </div>
+        </div>
+        <aside v-if="changePanelOpen" class="w-72 shrink-0 rounded-lg border border-neutral-200 dark:border-neutral-800">
+          <div class="flex items-center justify-between border-b border-neutral-200 px-3 py-2 dark:border-neutral-800">
+            <h4 class="text-sm font-semibold">{{ vi ? 'Danh sách thay đổi' : 'Change list' }} ({{ imageRegions.length }})</h4>
+            <button type="button" class="px-1 text-neutral-500" :aria-label="vi ? 'Thu gọn panel' : 'Collapse panel'" @click="changePanelOpen = false">»</button>
+          </div>
+          <p v-if="!imageRegions.length" class="p-3 text-sm text-neutral-500">{{ vi ? 'Không có vùng khác biệt.' : 'No differing regions.' }}</p>
+          <ol class="max-h-[70vh] space-y-2 overflow-y-auto p-2">
+            <li
+              v-for="(region, i) in imageRegions" :key="i"
+              class="rounded-md border p-2"
+              :class="selectedRegion === i ? 'border-orange-400 bg-orange-50 dark:bg-orange-950' : 'border-neutral-200 dark:border-neutral-800'"
+            >
+              <div class="mb-1 flex items-center gap-2 text-sm">
+                <span class="rounded bg-neutral-100 px-1.5 text-xs dark:bg-neutral-800">{{ i + 1 }}</span>
+                <span class="font-medium">{{ region.width }}×{{ region.height }}px</span>
+                <button type="button" class="ml-auto text-teal-700 hover:underline dark:text-teal-300" @click="focusRegion(i)">{{ vi ? 'Tới vùng' : 'Focus' }}</button>
+              </div>
+              <div class="flex gap-1 overflow-hidden">
+                <span class="h-[72px] shrink-0 rounded border border-neutral-200 bg-no-repeat dark:border-neutral-700" :style="cropStyle(leftImageUrl, region)" />
+                <span class="h-[72px] shrink-0 rounded border border-neutral-200 bg-no-repeat dark:border-neutral-700" :style="cropStyle(rightImageUrl, region)" />
+              </div>
+              <p class="mt-1 text-xs text-neutral-500">x={{ region.x }} y={{ region.y }} · {{ region.pixels.toLocaleString() }} pixel</p>
+            </li>
+          </ol>
+        </aside>
+        <button v-else type="button" class="shrink-0 rounded-md border border-neutral-300 px-2 py-1.5 text-sm dark:border-neutral-700" @click="changePanelOpen = true">
+          « {{ vi ? 'Thay đổi' : 'Changes' }} ({{ imageRegions.length }})
+        </button>
       </div>
     </div>
 
