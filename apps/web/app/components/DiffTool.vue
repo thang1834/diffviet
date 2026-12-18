@@ -184,6 +184,28 @@ const mergedText = computed(() => {
   return applyMerge(left.value, right.value, result.value, { rows: rowDecisions.value })
 })
 
+// Download name follows the detected/chosen language so the merged file
+// opens in the right editor (json -> .json, python -> .py, ...). A real
+// input file name wins over the language guess.
+const mergedFileName = computed(() => {
+  const extByLanguage: Record<string, string> = {
+    javascript: 'js', typescript: 'ts', python: 'py', java: 'java',
+    rust: 'rs', go: 'go', sql: 'sql', json: 'json', yaml: 'yaml',
+    xml: 'xml', bash: 'sh', markdown: 'md', log: 'log', plain: 'txt', auto: 'txt',
+  }
+  const fromName = [leftName.value, rightName.value]
+    .map(name => name.match(/\.([A-Za-z0-9]{1,10})$/)?.[1]?.toLowerCase())
+    .find(ext => ext && ext !== 'txt')
+  return `diffviet-merged.${fromName ?? extByLanguage[effectiveLanguage.value] ?? 'txt'}`
+})
+
+async function copyMerged() {
+  if (!mergedText.value) return
+  // A drag-selection inside the result wins over click-to-copy-all.
+  if (window.getSelection()?.toString()) return
+  await copyText(mergedText.value, locale.value === 'vi' ? 'Đã copy toàn bộ kết quả merge.' : 'Copied the whole merged result.')
+}
+
 function pushUndo() {
   undoStack.value.push({ ...rowDecisions.value })
 }
@@ -835,7 +857,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
         <IconBtn icon="copy" :label="t('copyPatch')" @click="exportPatch(false)" />
         <IconBtn icon="download" :label="t('downloadPatch')" @click="exportPatch(true)" />
         <IconBtn icon="file-code" :label="t('downloadHtml')" @click="exportHtml" />
-        <IconBtn icon="file-text" :label="t('downloadText')" @click="download('diffviet-merged.txt', mergedText)" />
+        <IconBtn icon="file-text" :label="t('downloadText')" @click="download(mergedFileName, mergedText)" />
         <IconBtn icon="share" primary :label="t('share')" @click="shareLink" />
         <IconBtn icon="lock" :active="showShareCreate" :label="t('shareLink')" @click="showShareCreate = !showShareCreate" />
       </div>
@@ -849,8 +871,19 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
       />
 
       <details v-if="result.stats.hunks" class="rounded-lg border border-neutral-200 p-3 dark:border-neutral-800">
-        <summary class="cursor-pointer font-medium">{{ t('mergedResult') }}</summary>
-        <textarea :value="mergedText" readonly rows="10" class="mt-2 w-full rounded-md border border-neutral-300 bg-transparent p-3 font-mono text-sm dark:border-neutral-700" />
+        <summary class="flex cursor-pointer items-center gap-2 font-medium">
+          <span>{{ t('mergedResult') }}</span>
+          <span class="text-sm font-normal text-neutral-500">({{ mergedFileName }})</span>
+          <span class="ml-auto" @click.prevent.stop="download(mergedFileName, mergedText)">
+            <IconBtn icon="download" :label="locale === 'vi' ? `Tải xuống ${mergedFileName}` : `Download ${mergedFileName}`" />
+          </span>
+        </summary>
+        <textarea
+          :value="mergedText" readonly rows="10"
+          class="mt-2 w-full cursor-copy rounded-md border border-neutral-300 bg-transparent p-3 font-mono text-sm dark:border-neutral-700"
+          :title="locale === 'vi' ? 'Click để copy toàn bộ kết quả' : 'Click to copy the whole result'"
+          @click="copyMerged"
+        />
       </details>
     </div>
   </section>
