@@ -9,6 +9,17 @@ dụng nên các mục dưới đây ghi thay đổi tài liệu và quyết đ�
 
 ## [Unreleased]
 
+### Changed (bù bookkeeping + README trạng thái 87 công cụ, 20/12/2026)
+
+- README cập nhật trạng thái hiện tại 20/12/2026: 87 công cụ IT tại
+  `/cong-cu` đã live, khung Ảnh 9 chế độ/OCR, khung Tài liệu/Excel,
+  service worker tự cập nhật, bỏ CodeMirror, repo public.
+- `scripts/create_it_tools_issues.py` bù bookkeeping qua workflow
+  `tao-issue-cong-cu.yml`: log bug issue service worker giữ bản cũ +
+  focus vùng ảnh lệch 18/12/2026 (đã sửa, đóng completed) và đóng
+  issue trùng #84 (locale en/zh, bỏ CDN, smoke test — đã có ở issue
+  rà soát đã đóng completed, commit `cb981e6`).
+
 ### Added (86 công cụ IT tham khảo IT-Tools, 19/12/2026)
 
 - Trang danh mục `/cong-cu` + tìm kiếm không dấu, header thêm mục Công cụ,

@@ -25,7 +25,7 @@ jobs:
         with:
           python-version: "3.12"
       - name: Biên dịch script (py_compile)
-        run: python -m py_compile scripts/check_links.py scripts/create_issues.py
+        run: python -m py_compile scripts/check_links.py scripts/create_issues.py scripts/create_it_tools_issues.py scripts/create_ui_issues.py
       - name: Kiểm tra link nội bộ và vệ sinh Markdown
         run: python scripts/check_links.py
       - name: Catalog đủ 74 tính năng (dry-run, không gọi API)
