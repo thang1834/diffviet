@@ -4,12 +4,21 @@ Công cụ so sánh diff đa định dạng **privacy-first, Việt hoá**: text
 JSON/YAML/CSV, Excel, PDF, ảnh, Word/PowerPoint và thư mục — xử lý **100%
 tại trình duyệt của người dùng** (kể cả DOCX/XLSX/PDF/ảnh), không cần tài
 khoản để so sánh, có ignore dấu tiếng Việt, share link mã hoá phía client
-kèm hết hạn, và desktop offline ở giai đoạn sau.
+kèm hết hạn, desktop offline, và **87 công cụ IT** tại `/cong-cu`
+(mã hoá/băm/JWT/OTP, chuyển đổi dữ liệu, mạng, QR, SVG chữ gõ...).
 
-> **Trạng thái hiện tại (18/12/2026): GĐ0–GĐ5 + hoàn thiện 12 mục
-> còn mở đã triển khai** — client-side diff/định dạng (kể cả PDF
-> vector Bézier/clipping + slider canvas), CodeMirror MergeView
-> lazy-load (chunk 96.846 B gzip, fallback textarea), backend Rust
+> **Trạng thái hiện tại (20/12/2026): GĐ0–GĐ5 + hoàn thiện 12 mục
+> còn mở + 87 công cụ IT đã triển khai và live trên GitHub Pages** —
+> client-side diff/định dạng (kể cả PDF
+> vector Bézier/clipping + slider canvas), ô nhập text thường
+> (đã bỏ CodeMirror theo quyết định Walter 18/12/2026), khung Ảnh
+> 9 chế độ gồm OCR tại trình duyệt, khung Tài liệu/Excel kiểu khung
+> Ảnh, service worker tự cập nhật bản deploy mới không cần Ctrl+F5,
+> 87 công cụ IT tại `/cong-cu` (86 công cụ tham khảo danh mục
+> CorentinTh/it-tools clean-room tự viết tiếng Việt + SVG chữ gõ
+> tham khảo readme-typing-svg; khung trang theo locale vi/en/zh,
+> bcrypt/BIP39/QR vendor vào repo chạy offline, smoke test 85
+> compute), backend Rust
 > Axum `apps/server` (tài khoản + OAuth Google/GitHub PKCE, share/
 > lịch sử mã hoá, team/API key/API diff/webhook/admin, thanh toán
 > Stripe/Paddle/VietQR adapter + webhook verify chữ ký, AI tóm tắt
@@ -117,7 +126,10 @@ khi thiếu `OAUTH_*`; `PAYMENT_PROVIDER=mock` là billing giả lập,
 
 Cố định **74 tính năng** đánh số 1–74
 ([feature-catalog.md](docs/01-product/feature-catalog.md) là nguồn duy nhất
-tạo issue/Project), P0 35 / P1 26 / P2 13:
+tạo issue/Project), P0 35 / P1 26 / P2 13. Ngoài catalog 74 tính năng,
+trang `/cong-cu` có **87 công cụ IT** (catalog riêng tại
+[it-tools-catalog.md](docs/01-product/it-tools-catalog.md), đã live
+19/12/2026):
 
 | Giai đoạn | Trọng tâm | Tính năng |
 |---|---|---:|
@@ -166,7 +178,7 @@ workflow `tao-issue.yml` sau khi repo được tạo và Walter đồng ý.
 
 Danh sách đầy đủ trong [brd.md](docs/01-product/brd.md) và
 [risk-register.md](docs/06-operations-customers/risk-register.md). Đã chốt:
-tên DiffViet, repo `thang1834/diffviet` private, triển khai theo giai đoạn
+tên DiffViet, repo `thang1834/diffviet` public, triển khai theo giai đoạn
 GĐ0–GĐ5, tiến hành các giai đoạn luôn (17/12/2026). Còn mở: kiểm tra trademark/domain trước khi công khai + **license**
 (chưa tạo file LICENSE vì chưa chốt); thị trường/ngôn ngữ ưu tiên và thanh
 toán (Stripe/Paddle vs VietQR); giá và giới hạn gói; thời hạn hết hạn share
