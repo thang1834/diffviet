@@ -67,6 +67,34 @@ ISSUES = [
             "Commit chính: `00a16c0`, `ecbcae8`."
         ),
     },
+    {
+        "title": "UI 18/12 tối · Khung Ảnh 9 chế độ: OCR, Chi tiết file, chuyển vùng",
+        "body": (
+            "Đợt UI khung Ảnh tối 18/12/2026 (đã hoàn thành, live GitHub Pages):\n\n"
+            "- Thanh chế độ đủ 9 tab: Hai ảnh / Mờ dần / Nhấp nháy / Trượt / Tô sáng vùng khác / Trừ ảnh / OCR giàu định dạng / OCR văn bản / Chi tiết file. OCR chạy tại trình duyệt (TextDetector, không thì Tesseract.js vie+eng nạp lazy), ảnh không gửi lên máy chủ.\n"
+            "- Ấn vào thẻ thay đổi là tới vùng (không cần nút riêng), Tới vùng giữ nguyên tab đang xem; nút ↑/↓ và phím mũi tên chuyển vùng trước/sau.\n"
+            "- Khung kéo-thả to hơn; bỏ tiêu đề/mô tả đầu mọi trang công cụ và dòng tổng kết ở mọi khung file.\n\n"
+            "Commit chính: `7956c4b`, `80c3a02`, `3e54b4d`, `c38420b`, `9b5bccb`."
+        ),
+    },
+    {
+        "title": "UI 18/12 tối · Khung Tài liệu + Excel kiểu khung Ảnh, sample",
+        "body": (
+            "Đợt UI Tài liệu/Excel tối 18/12/2026 (đã hoàn thành, live GitHub Pages):\n\n"
+            "- Tài liệu: 6 chế độ (Văn bản giàu định dạng / Văn bản thường / Redline / Hình ảnh trang / OCR / Chi tiết file), hai cột trang đồng bộ, panel thẻ thay đổi ấn là nhảy tới trang. Sample hợp đồng PDF 5 trang, 32 thay đổi.\n"
+            "- Excel: Bảng / Theo dòng / Chi tiết file, redline/gốc/đã đổi, panel tuỳ chọn + thẻ thay đổi theo địa chỉ ô. Sample sổ đăng ký 40 hàng có công thức.\n\n"
+            "Commit chính: `59e388c`."
+        ),
+    },
+    {
+        "title": "UI 18/12 tối · Bỏ modal 10 ví dụ, service worker tự cập nhật",
+        "body": (
+            "Đính chính/ghi chép tối 18/12/2026 (đã hoàn thành, live GitHub Pages):\n\n"
+            "- Bỏ modal chọn 10 ví dụ mẫu (thay phần tương ứng trong issue bộ ví dụ mẫu #78): nút ví dụ mỗi khung nạp một mẫu của khung đó như trước, ảnh mẫu vẫn là cặp 10 điểm khác nhau, kèm chống cache cho ảnh mẫu.\n"
+            "- Service worker: bản deploy mới tự thay bản cũ, không cần Ctrl+F5 nữa.\n\n"
+            "Commit chính: `a8ba0b2`, `728b057`, `e4d8fb7`, `2620b82`."
+        ),
+    },
 ]
 
 
